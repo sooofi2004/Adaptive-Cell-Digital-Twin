@@ -6,11 +6,13 @@ vector is time-major: block ``i`` is frame ``i`` and, within a frame, ``x``
 varies fastest. A C-order reshape to ``(T, ny, nx)`` therefore recovers the
 fields with axis 1 = y and axis 2 = x.
 
-Grid extent (4380 um) and frame interval (20 min) are the values hard-coded in
-the original notebook; they could not be checked against the dataset's own
-metadata (see ``reports/audit/AUDIT.md``). Density values are consistent with
-cells per mm^2 (smallest positive value 293.2, i.e. one cell per 0.00341 mm^2)
-but the unit is likewise unverified.
+Grid and units are verified against the dataset paper (Liu et al.,
+arXiv:2309.01476) and the Zenodo record (CC BY 4.0): 20-min imaging, a
+4380 µm square field of view, and nuclei counted in 58.4 µm boxes with 50 %
+overlap, giving 150 boxes per side at 29.2 µm spacing. One cell per box is
+293.2 cells mm⁻², the smallest positive value in the files, so densities are
+cells mm⁻². The processed files equal the transposed frames of the official
+CSV export (density(x_i, y_j)), checked frame by frame for all 616 frames.
 """
 
 from __future__ import annotations

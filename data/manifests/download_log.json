@@ -52,5 +52,29 @@
         "bytes": 1036649
       }
     ]
+  },
+  {
+    "dataset": "a549_mv3",
+    "date": "2026-12-11",
+    "files": [
+      {
+        "file": "data/raw/a549_mv3/Rahman_Anouk_ECM_spheroids_2024.zip",
+        "url": "https://data.4tu.nl/file/3af75b5a-db30-419c-97ab-a5f632812a6c/1e6c8a9a-f121-429d-b58e-d8cc893610c8",
+        "md5": "2eb521e1c24563650d8e588c68fb797a",
+        "bytes": 851860211,
+        "extracted": 485
+      }
+    ]
+  },
+  {
+    "dataset": "interstitial_flow",
+    "date": "2026-12-11",
+    "files": [
+      {
+        "url": "https://data.4tu.nl/file/971b58bd-3da6-42fc-bc6f-6b5cc978db31/e67b8dbf-ba90-4039-9aab-8ad159d83036",
+        "member_prefix": "Files for LOC - with data/Figure 2_CAGA_GFP/30 mbar TGF-b 10 ngmL/Experiment 1/",
+        "extracted": 31
+      }
+    ]
   }
 ]

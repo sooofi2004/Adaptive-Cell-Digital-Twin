@@ -12,8 +12,8 @@ observation scheduling, evaluation) with independent biological tracks:
 | Track | Data | Status |
 |-------|------|--------|
 | A | MDCK barrier-assay density fields (8 experiments) | implemented and evaluated |
-| B | A549/MV3 spheroid invasion and related cancer-spheroid datasets | blocked: data not obtained |
-| C | PREDICT-GBM longitudinal MRI | blocked: data not obtained |
+| B | MV3 spheroid invasion (A549 has no raw time-lapse in the release); other spheroid datasets catalogued | MV3 implemented and evaluated |
+| C | PREDICT-GBM MRI (pre-op + recurrence) | metadata checked, not started |
 
 Each track has its own data adapter, observation model, units, PDE and
 priors. Physical parameters are never shared across tracks.
