@@ -1,0 +1,19 @@
+comparison,mean_change,relative_pct,median_change,improved,worsened,folds
+persistence − offline_pde,326.2,104.59,326.2,0,2,2
+offline_pde_corrected − offline_pde,-5.74,-1.84,-5.74,2,0,2
+enkf_state − offline_pde,315.74,101.23,315.74,0,2,2
+enkf_state_params − offline_pde,118.13,37.88,118.13,0,2,2
+twin_param − offline_pde,22.43,7.19,22.43,0,2,2
+twin_param_corrected − offline_pde,15.5,4.97,15.5,0,2,2
+pod_enkf_reduced − offline_pde,131.58,42.19,131.58,0,2,2
+deeponet_physics_informed − offline_pde,509.23,163.27,509.23,0,2,2
+deeponet_data_only − offline_pde,244.65,78.44,244.65,0,2,2
+offline_pde − persistence,-326.2,-51.12,-326.2,2,0,2
+offline_pde_corrected − persistence,-331.94,-52.02,-331.94,2,0,2
+enkf_state − persistence,-10.46,-1.64,-10.46,1,1,2
+enkf_state_params − persistence,-208.06,-32.61,-208.06,2,0,2
+twin_param − persistence,-303.77,-47.61,-303.77,2,0,2
+twin_param_corrected − persistence,-310.69,-48.69,-310.69,2,0,2
+pod_enkf_reduced − persistence,-194.62,-30.5,-194.62,2,0,2
+deeponet_physics_informed − persistence,183.04,28.69,183.04,0,2,2
+deeponet_data_only − persistence,-81.54,-12.78,-81.54,2,0,2

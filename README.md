@@ -28,6 +28,10 @@ are never shared across tracks.
 Track A numbers follow protocol v2 ([reports/PHASE1_PROTOCOL_V2.md](reports/PHASE1_PROTOCOL_V2.md)),
 which corrected the grid spacing, fold exclusions, discrepancy model selection and
 calibration unit; earlier results are kept and labelled historical.
+All nine Track A baselines are compared under one pre-specified protocol by
+`scripts/evaluate_track_a.py`
+([reports/PHASE2_EVALUATION.md](reports/PHASE2_EVALUATION.md),
+tables in `reports/experiments/phase2/tables.md`).
 
 Negative results are reported as such: the PI-DeepONet is worse than persistence,
 information-based schedules give no gain over uniform ones, and sequential

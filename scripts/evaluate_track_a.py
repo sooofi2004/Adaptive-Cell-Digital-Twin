@@ -213,6 +213,61 @@ def summarize(part_dir: Path, order: list[str], refs: list[str]) -> str:
     return "\n".join(lines)
 
 
+def nested_summary(part_dir: Path) -> str:
+    """Inner selection per fold and each correction against its own uncorrected forecasts."""
+    rows, pairs = [], []
+    for path in sorted(part_dir.glob("fold_*.json")):
+        rec = json.loads(path.read_text())
+        for fc, diag in rec["nested"].items():
+            rows.append({"experiment": rec["experiment"], "forecaster": fc,
+                         "selected": diag["selected"],
+                         **{f"lambda_{s}": diag["best_lambda"][s].split(":")[1]
+                            for s in diag["best_lambda"]},
+                         "inner_wins": ", ".join(f"{k} {v}" for k, v in
+                                                 sorted(diag["inner_winner_counts"].items()))})
+            sc = diag["all_scores"]
+            pairs.append({"experiment": rec["experiment"], "forecaster": fc,
+                          "uncorrected": fold_metric(sc["none"], "rmse"),
+                          "corrected": fold_metric(sc["selected"], "rmse")})
+    if not rows:
+        return ""
+    sel = pd.DataFrame(rows)
+    pr = pd.DataFrame(pairs)
+    lines = ["Inner selection (nested validation on training experiments only):", "",
+             md(sel, False), "",
+             "Each correction against the same forecaster's uncorrected forecasts "
+             "(same seed and machinery):", "",
+             "| Forecaster | Uncorrected | Corrected | Mean change | Relative | Improved | "
+             "Worsened |", "|---|---:|---:|---:|---:|---:|---:|"]
+    for fc, g in pr.groupby("forecaster"):
+        d = g["corrected"] - g["uncorrected"]
+        lines.append(f"| {fc} | {g['uncorrected'].mean():.1f} | {g['corrected'].mean():.1f} | "
+                     f"{d.mean():.1f} | {100 * d.mean() / g['uncorrected'].mean():.1f} % | "
+                     f"{int((d < 0).sum())} | {int((d > 0).sum())} |")
+    return "\n".join(lines)
+
+
+def horizon_view(part_dir: Path, order: list[str], horizons=(3, 12, 24, 48)) -> str:
+    """Secondary view: RMSE at single horizons (frames), mean over the origins that reach
+    each horizon (all origins for 1 and 4 h; origins 2–12 h for 8 h; 2–8 h for 16 h), then
+    over seeds and folds."""
+    vals = {}
+    for path in sorted(part_dir.glob("fold_*.json")):
+        rec = json.loads(path.read_text())
+        for name, res in rec["methods"].items():
+            m = name.partition("@")[0]
+            for h in horizons:
+                r = [v["rmse"][h - 1] for v in res["origins"].values() if len(v["rmse"]) >= h]
+                vals.setdefault((m, h), []).append(np.mean(r))
+    head = " | ".join(f"{h * 20 / 60:g} h" for h in horizons)
+    lines = [f"| Model | {head} |", "|---|" + "---:|" * len(horizons)]
+    for m in order:
+        if (m, horizons[0]) in vals:
+            lines.append(f"| {m} | " + " | ".join(f"{np.mean(vals[(m, h)]):.1f}"
+                                                   for h in horizons) + " |")
+    return "\n".join(lines)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -237,7 +292,10 @@ def main() -> None:
             if body:
                 title = ("Leave-one-experiment-out, 8 folds" if part == "loo" else
                          "Operator block: experiments 2 and 7, both withheld from every method")
-                text += [f"## {title}", "", body, ""]
+                text += [f"## {title}", "", body, "", nested_summary(args.out_dir / part), ""]
+                text += ["RMSE by forecast horizon (secondary view, added after the primary "
+                         "results were seen; earlier reports evaluated the operators at 4 h):",
+                         "", horizon_view(args.out_dir / part, order), ""]
         (args.out_dir / "tables.md").write_text("\n".join(text))
         print("\n".join(text))
         return

@@ -1,0 +1,15 @@
+comparison,mean_change,relative_pct,median_change,improved,worsened,folds
+persistence − offline_pde,333.89,102.52,336.36,0,8,8
+offline_pde_corrected − offline_pde,-15.57,-4.78,-9.97,8,0,8
+enkf_state − offline_pde,285.23,87.58,284.35,0,8,8
+enkf_state_params − offline_pde,160.28,49.21,157.23,0,8,8
+twin_param − offline_pde,29.58,9.08,38.58,1,7,8
+twin_param_corrected − offline_pde,21.83,6.7,26.11,1,7,8
+pod_enkf_reduced − offline_pde,166.48,51.12,166.67,0,8,8
+persistence − offline_pde_corrected,349.46,112.69,353.49,0,8,8
+offline_pde − offline_pde_corrected,15.57,5.02,9.97,0,8,8
+enkf_state − offline_pde_corrected,300.8,97.0,299.25,0,8,8
+enkf_state_params − offline_pde_corrected,175.85,56.71,176.91,0,8,8
+twin_param − offline_pde_corrected,45.15,14.56,45.82,0,8,8
+twin_param_corrected − offline_pde_corrected,37.4,12.06,37.97,0,8,8
+pod_enkf_reduced − offline_pde_corrected,182.05,58.71,184.8,0,8,8

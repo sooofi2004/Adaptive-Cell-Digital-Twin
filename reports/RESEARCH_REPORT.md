@@ -21,6 +21,11 @@ here is a clinical model or has been clinically validated.
   experiments as the units, intervals cover 91–95 % of held-out pixels; the
   supported experiment-level level is 0.875, not 90 % (protocol v2).
 
+> **Phase 2.** `reports/PHASE2_EVALUATION.md` compares all nine baselines under one
+> pre-specified, nested protocol. Twin + nested correction: 347.5. It improves the twin
+> in 7/8 folds, but is worse than offline + correction (310.1) in 8/8. DeepONets on
+> experiments 2 and 7: data-only 556.5, physics-informed 821.1, vs solver 311.9.
+>
 > **Protocol v2.** `reports/PHASE1_PROTOCOL_V2.md` corrects the MDCK grid
 > spacing, the operator-twin fold exclusions, the discrepancy model selection
 > and the calibration unit. Sections 4.1–4.14 below are historical (pre-v2)
