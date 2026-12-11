@@ -80,7 +80,8 @@ def baseline_methods(exps, sim, cfg, proto, fits, k, held) -> dict:
 def corrected(fc, exps, cfg, proto, k, held, cache_dir) -> tuple[dict, dict]:
     d, e0 = proto["discrepancy"], exps[k]
     r = nested_fold(fc, exps, k, held, proto["origins"], train_origins=d["train_origins"],
-                    lams=d["lambdas"], strategies=d["strategies"], dt=e0.dt_h, dx=e0.dx_um,
+                    lams=[float(x) for x in d["lambdas"]], strategies=d["strategies"],
+                    dt=e0.dt_h, dx=e0.dx_um,
                     pix=d["pixels_per_frame"], seed=d["sampling_seed"],
                     front_threshold=cfg["evaluation"]["front_threshold"],
                     cache_dir=cache_dir)
