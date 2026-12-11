@@ -162,3 +162,29 @@ session's safety check); phase 7 therefore builds on the phase-6 branch.
 | `python scripts/inspect_gbm.py` | exit 0 |
 | `pytest -q` | 53 passed |
 | `ruff check .` | clean |
+
+## Merge of phases 6–7
+
+PRs #5 and #6 merged into `main` at the collaborator's explicit request (#6
+retargeted to `main` first).
+
+## Phase 8 — PREDICT-GBM growth model (`research/phase-8-gbm`)
+
+- `physics/glioma.py`: 3-D heterogeneous Fisher–KPP (zero flux at brain boundary),
+  growth to matched core volume, iso-volumetric plans; tests for conservation,
+  white-matter-preferential spread and plan volume.
+- `scripts/run_gbm_benchmark.py`: streams patients one at a time, fits λ to the
+  pre-op scan, scores recurrence coverage against the shipped plans.
+- Bug fix: label maps are stored with float scale factors; the loader now rounds
+  them. The phase-7 `gbm_pipeline_check.json` had recorded zero tumour voxels
+  (coverage values were unaffected); regenerated.
+- Result (114 of the first 120 patients): Fisher–KPP 0.812 vs standard 0.808 mean
+  coverage, Wilcoxon p = 0.91.
+
+| Command | Result |
+|---|---|
+| `python scripts/run_gbm_benchmark.py --max-patients 120` | exit 0, 3026 s |
+| `python scripts/inspect_gbm.py` | exit 0 |
+| `python scripts/summarize_results.py` | exit 0 |
+| `pytest -q` | 57 passed |
+| `ruff check .` | clean |

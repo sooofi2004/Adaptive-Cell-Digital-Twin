@@ -13,7 +13,7 @@ observation scheduling, evaluation) with independent biological tracks:
 |-------|------|--------|
 | A | MDCK barrier-assay density fields (8 experiments) | implemented and evaluated |
 | B | MV3 spheroid invasion (A549 has no raw time-lapse in the release); other spheroid datasets catalogued | MV3 implemented and evaluated |
-| C | PREDICT-GBM MRI (pre-op + recurrence) | metadata checked, not started |
+| C | PREDICT-GBM MRI (pre-op + recurrence) | heterogeneous Fisher–KPP recurrence benchmark |
 
 Each track has its own data adapter, observation model, units, PDE and
 priors. Physical parameters are never shared across tracks.
@@ -36,8 +36,16 @@ data/               raw data (not tracked) and manifests (tracked)
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev]"            # add ,app for the Streamlit monitor, ,gbm for NIfTI support
+python scripts/download_datasets.py mdck a549_mv3 interstitial_flow
 pytest
+```
+
+Replay monitor (historical replay only, no microscope connection):
+
+```bash
+pip install -e ".[app]"
+streamlit run app/streamlit_app.py
 ```
 
 The default experiments are sized to run on a laptop CPU.

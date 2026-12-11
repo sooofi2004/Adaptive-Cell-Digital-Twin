@@ -29,8 +29,11 @@ def _load(path: Path) -> np.ndarray:
 
 
 def load_patient(folder: str | Path) -> dict[str, np.ndarray]:
+    """Volumes of one patient. Label maps are rounded to integers: some files
+    store labels with a float scale factor (e.g. 1.00000002), which breaks
+    exact comparisons."""
     folder = Path(folder)
-    out = {name: _load(folder / f"{name}.nii.gz")
+    out = {name: np.rint(_load(folder / f"{name}.nii.gz")).astype(np.int16)
            for name in ("tumor_seg", "recurrence_preop", "t1c_bet_mask")}
     for tissue in ("wm", "gm", "csf"):
         out[f"{tissue}_pbmap"] = _load(folder / f"{tissue}_pbmap.nii.gz")
