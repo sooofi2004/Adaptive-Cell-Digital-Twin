@@ -6,6 +6,8 @@
                     data/raw/a549_mv3/
   interstitial_flow one condition read from the 14.5 GB 4TU archive with HTTP range
                     requests (the full archive is mostly COMSOL files)
+  predict_gbm       the first patients of the 19.5 GB PREDICT-GBM archive, read as a
+                    stream and stopped early (MIT licence, Hugging Face)
 
 Nothing is redistributed by this repository; see data/manifests/ for licences.
 """
@@ -36,6 +38,7 @@ A549_MEMBER_PREFIX = ("Rahman_Anouk_ECM_spheroids_2024/Spheroid_data/"
 FLOW_URL = ("https://data.4tu.nl/file/971b58bd-3da6-42fc-bc6f-6b5cc978db31/"
             "e67b8dbf-ba90-4039-9aab-8ad159d83036")
 FLOW_PREFIX = "Files for LOC - with data/Figure 2_CAGA_GFP/30 mbar TGF-b 10 ngmL/Experiment 1/"
+GBM_URL = "https://huggingface.co/datasets/LZimmer/PREDICT-GBM/resolve/main/predict_gbm.tar.gz"
 
 log = logging.getLogger("download")
 
@@ -136,6 +139,31 @@ def fetch_flow_subset(root: Path, manifests: Path) -> None:
                                            "extracted": n}])
 
 
+def fetch_gbm_subset(root: Path, manifests: Path, n_patients: int = 2) -> None:
+    """Stream the archive and extract the first n patient folders, then stop."""
+    import tarfile
+
+    out_dir = root / "predict_gbm"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    seen: list[str] = []
+    names = []
+    with urllib.request.urlopen(GBM_URL, timeout=300) as resp:
+        with tarfile.open(fileobj=resp, mode="r|gz") as tar:
+            for member in tar:
+                parts = Path(member.name).parts
+                if len(parts) < 2:
+                    continue
+                patient = "/".join(parts[:2]) if parts[0] != "." else "/".join(parts[1:3])
+                if patient not in seen:
+                    if len(seen) == n_patients:
+                        break
+                    seen.append(patient)
+                tar.extract(member, out_dir, filter="data")
+                names.append(member.name)
+    log.info("predict_gbm: %d members of %d patient folders extracted", len(names), len(seen))
+    _log(manifests, "predict_gbm", [{"url": GBM_URL, "patients": seen, "members": len(names)}])
+
+
 def _log(manifests: Path, dataset: str, files: list[dict]) -> None:
     log_path = manifests / "download_log.json"
     record = json.loads(log_path.read_text()) if log_path.exists() else []
@@ -169,11 +197,11 @@ def main() -> None:
     p.add_argument("--root", type=Path, default=Path("data/raw"))
     p.add_argument("--manifests", type=Path, default=Path("data/manifests"))
     p.add_argument("datasets", nargs="*", default=["mdck"],
-                   choices=["mdck", "a549_mv3", "interstitial_flow"])
+                   choices=["mdck", "a549_mv3", "interstitial_flow", "predict_gbm"])
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     fetchers = {"mdck": fetch_mdck, "a549_mv3": fetch_a549_mv3,
-                "interstitial_flow": fetch_flow_subset}
+                "interstitial_flow": fetch_flow_subset, "predict_gbm": fetch_gbm_subset}
     for name in args.datasets:
         fetchers[name](args.root, args.manifests)
 

@@ -1,0 +1,67 @@
+{
+ "n_patients": 2,
+ "patients": {
+  "tum_gbm_001": {
+   "tumor_seg_voxels": {
+    "1": 0,
+    "2": 0,
+    "3": 0
+   },
+   "recurrence_voxels": {
+    "1": 0,
+    "2": 35650,
+    "3": 10106,
+    "4": 0
+   },
+   "plan_volume_ml": {
+    "standard": 291.384,
+    "gliodil": 291.4,
+    "gliomap": 301.246,
+    "lmi": 291.908,
+    "sbtc": 291.4,
+    "pinngbm": 291.4,
+    "unet": 291.401
+   },
+   "coverage_necrosis_enhancing": {
+    "standard": 0.9999010488818524,
+    "gliodil": 0.9986146843459331,
+    "gliomap": 0.9872353057589551,
+    "lmi": 0.9916881060755987,
+    "sbtc": 0.9921828616663368,
+    "pinngbm": 1.0,
+    "unet": 0.9993073421729666
+   }
+  },
+  "tum_gbm_082": {
+   "tumor_seg_voxels": {
+    "1": 0,
+    "2": 0,
+    "3": 0
+   },
+   "recurrence_voxels": {
+    "1": 0,
+    "2": 90433,
+    "3": 13867,
+    "4": 0
+   },
+   "plan_volume_ml": {
+    "standard": 184.892,
+    "gliodil": 185.9,
+    "gliomap": 190.973,
+    "lmi": 184.84,
+    "sbtc": 184.892,
+    "pinngbm": 184.892,
+    "unet": 184.893
+   },
+   "coverage_necrosis_enhancing": {
+    "standard": 1.0,
+    "gliodil": 0.9992067498377443,
+    "gliomap": 0.9091367995961636,
+    "lmi": 0.8132977572654504,
+    "sbtc": 0.9765630633878993,
+    "pinngbm": 1.0,
+    "unet": 0.9960337491887215
+   }
+  }
+ }
+}

@@ -83,3 +83,13 @@ def test_extent_radius_survives_dispersal():
     ext = sp.extent_radius(frames)
     assert ext[1] > 2 * ext[0]          # extent grows with dispersal
     assert eff[1] < 1.3 * eff[0]        # connected area barely changes
+
+
+def test_diffusive_model_limits_and_fit():
+    t = np.arange(26.0)
+    truth = np.array([np.log(300.0), np.log(60.0)])  # D px^2/h, a px
+    g = curve(0.0, truth, t, "diffusive")[0]
+    assert g[0] == 0.0 and np.all(np.diff(np.diff(g)) < 0)  # decelerating
+    np.testing.assert_allclose(g[-1], np.sqrt(60.0**2 + 4 * 300 * 25) - 60.0)
+    est = fit_curve(80.0 + g + np.random.default_rng(5).normal(0, 0.2, t.size), t, "diffusive")
+    assert np.allclose(est, truth, atol=0.1)

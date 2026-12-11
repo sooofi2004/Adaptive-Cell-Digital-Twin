@@ -186,6 +186,7 @@ def fig_spheroids(res: dict, path: Path):
              ("linear", "linear", "constant", "#8172b3", "-"),
              ("twin", "twin, constant speed", "constant", "#c44e52", "--"),
              ("offline", "prior, decelerating", "decelerating", "#4c72b0", "-"),
+             ("offline", "prior, diffusive", "diffusive", "#55a868", "-"),
              ("twin", "twin, decelerating", "decelerating", "#c44e52", "-")]
     block = res["observables"]["effective"]
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.5))

@@ -40,7 +40,7 @@ interstitial_flow_spheroids:
   doi: https://doi.org/10.4121/971b58bd-3da6-42fc-bc6f-6b5cc978db31
   paper: https://doi.org/10.1021/acs.bioeng.3c00495
   licence: CC BY 4.0
-  status: listing read remotely (14.5 GB zip, 2023 entries); one condition extracted (30 mbar, TGF-beta 10 ng/mL, experiment 1, 31 files, 56 MB)
+  status: listing read remotely (14.5 GB zip, 2023 entries); one condition's images (31 files, 56 MB) and all 8 Figure 2 analysis tables extracted by range requests
   verified:
     signal: CAGA12-GFP (TGF-beta/Smad reporter) and VIM-RFP fluorescence, not cell density
     frames: same spheroids (S1, S2 per experiment) imaged every 5 h, t01..t71 (15 frames)
@@ -63,7 +63,7 @@ predict_gbm:
   track: C
   source: https://huggingface.co/datasets/LZimmer/PREDICT-GBM (MIT licence, not gated)
   code: https://github.com/BrainLesion/PredictGBM
-  status: metadata only
+  status: first 2 patients (tum_gbm_001, tum_gbm_082; 46 files, 160 MB) streamed from predict_gbm.tar.gz
   verified:
     content: 253 patients; pre-op modalities, tumour_seg (necrosis/edema/enhancing), recurrence
       segmentation registered to pre-op space, tissue probability maps, model predictions; 1 mm isotropic

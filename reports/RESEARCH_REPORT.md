@@ -253,6 +253,17 @@ Findings:
   but the observable is noisy and the numbers are small.
 - Fitted constant-speed estimates were lower with the MMP inhibitor (mean
   2.35 vs 3.84 px h⁻¹, n = 5 each); descriptive only.
+- **Mechanism test (phase 7).** The r → 0 limit of Fisher–KPP, spreading by
+  motility without net proliferation over the imaging window
+  (R = R₀ + sqrt(a² + 4Dt) − a), fits much better than constant speed (5.5 vs
+  12.5 px control; 2.9 vs 6.0 px MMP inhibitor) but worse than the exponential
+  slowdown (3.2 / 2.2 px). Motility-dominated sqrt(t) spreading therefore
+  accounts for most of the deceleration; the remainder is unexplained. Fitted
+  motility is lower with the MMP inhibitor (D = 33–60 vs 51–134 px² h⁻¹, means
+  43 vs 87, n = 5 each; groups do not overlap). Pixel size could not be
+  determined: the methods give a 5×/0.16 objective for the spheroid time-lapse
+  but no camera or pixel size (the 0.62 µm pixel stated in the paper belongs to
+  the microfluidic setup), so values stay in pixels.
 
 ### 4.7 Calibrated forecast intervals, Track A (`reports/experiments/conformal_twin.json`)
 
@@ -291,6 +302,61 @@ The frame-insertion twin wins against the offline model in 8.3 ± 1.2 of 40
 fold × origin cases. The conclusions of 4.2 do not depend on the seed; the
 EnKF state-update variants are the most seed-sensitive.
 
+### 4.9 Model-discrepancy correction, Track A (`reports/experiments/discrepancy*.json`)
+
+A ridge correction δ(features of the PDE forecast: density, its square,
+Laplacian, products with horizon) is fitted to observed − forecast residuals of
+training experiments only (penalty by leave-one-training-experiment-out CV;
+grid 10⁻⁴–10³, interior optimum in every fold), and applied to forecasts of the
+held-out experiment (prior-mean parameters, origins 2–16 h). Mean RMSE over
+origins and horizons:
+
+| Held-out | Geometry | Fisher–KPP | + correction (all 7) | + correction (same geometry) |
+|---|---|---|---|---|
+| 1 | circular | 353.1 | 343.6 | 329.9 |
+| 2 | circular | 336.4 | 326.2 | 323.9 |
+| 3 | triangular | 303.0 | 308.6 | 299.7 |
+| 4 | triangular | 302.1 | 310.8 | 297.7 |
+| 5 | circular | 350.1 | 342.8 | 336.0 |
+| 6 | circular | 388.4 | 362.3 | 336.9 |
+| 7 | triangular | 290.3 | 299.1 | 285.8 |
+| 8 | triangular | 282.0 | 293.2 | 272.8 |
+| mean | | 325.7 | 323.3 | 310.3 |
+
+A correction pooled over both geometries helps every circular experiment and
+hurts every triangular one (−0.7 % overall). Trained only on the three other
+experiments of the same initial geometry, a known experimental condition, it
+improves all eight (−4.7 %), giving the best Track A forecaster in this study.
+The correction depends only on the local forecast state, so it cannot replay
+experiment-specific noise; its size (RMS 55–140 cells mm⁻²) and the geometry
+dependence say the Fisher–KPP misfit is systematic and shape-dependent.
+
+### 4.10 Interstitial-flow reporter, Track B (`reports/experiments/reporter_kinetics.json`)
+
+Thirteen per-spheroid CAGA12-GFP time series (every 5 h to 65–70 h) were parsed
+from the authors' Figure 2 tables; the 30 mbar / 0.1 ng mL⁻¹ table has
+endpoints only and is not used. An independent ROI measurement from the raw
+TIFFs (30 mbar, 10 ng mL⁻¹, experiment 1) correlates 0.995 with the authors'
+values but rises more (19.7× vs 14.8× by 70 h; background subtraction differs).
+First-order kinetics F = 1 + A(1 − e^(−t/τ)) do not saturate within 70 h for
+10 of 13 series, so only the initial rate A/τ is identifiable. At 10 ng mL⁻¹
+TGF-β it increases with the pressure drop: 0.042 h⁻¹ (0 mbar, n = 3),
+0.127 h⁻¹ (20 mbar, n = 1), 0.191 h⁻¹ (30 mbar, n = 8); end-point fold change
+3.6 vs 12.7 for 0 vs 30 mbar, consistent with the authors' conclusion that
+flow potentiates TGF-β/Smad signalling (descriptive; flow itself is simulated).
+Forecasting 25–70 h from the first 20 h: linear extrapolation 0.107 mean
+relative error, kinetic model 0.27, persistence 0.51.
+
+### 4.11 PREDICT-GBM pipeline check, Track C (`reports/experiments/gbm_pipeline_check.json`)
+
+Two patients (tum_gbm_001, tum_gbm_082) were streamed from the 19.5 GB archive
+without downloading it. The adapter reads segmentations, tissue maps and the
+benchmark's iso-volumetric plans; coverage of necrotic + enhancing recurrence
+by the plans is 1.000 (standard), 0.81–1.00 (model-based). Two patients test
+the pipeline only. Growth modelling was not attempted: each patient has one
+pre-operative state and one post-treatment follow-up, so the official
+benchmark protocol (all 253 patients) is the appropriate next step.
+
 ## 5. Status of specified features
 
 | Feature | Status |
@@ -305,15 +371,15 @@ EnKF state-update variants are the most seed-sensitive.
 | Ensemble UQ and interval coverage | implemented, evaluated (under-dispersed) |
 | Information-based scheduling, equal budgets | implemented, tested, evaluated |
 | Direct vs autoregressive operator rollouts | evaluated (one fold) |
-| Model-discrepancy correction | not implemented (future work; residual drift in 4.3 motivates it) |
+| Model-discrepancy correction | implemented, evaluated (geometry-conditioned version improves all 8 folds) |
 | Conformal calibration (cross-experiment) | implemented, evaluated (Track A) |
 | Extended PDEs (haptotaxis, ECM, flow, multi-population) | not implemented; not supported by MDCK data |
 | Track B, MV3 spheroids | implemented, tested, evaluated: constant-speed model rejected; decelerating model and dispersal-robust observable added |
 | Track B, A549 / cross-matrix / transfer | not possible: no raw A549 or other-matrix time-lapse in the release |
-| Track B, interstitial flow | data inspected (reporter, simulated flow); not modelled |
+| Track B, interstitial flow | reporter observation model and kinetics evaluated |
 | Track B, tumour–stroma | cross-sectional; excluded from forecasting |
-| Track C, PREDICT-GBM | metadata checked; not started |
-| Streamlit interface | not implemented |
+| Track C, PREDICT-GBM | adapter and coverage metric on 2 streamed patients; growth model not implemented |
+| Streamlit replay interface | implemented (`app/streamlit_app.py`), headless test |
 | Multiple seeds | filter seeds 0–2 for Track A LOO; operator training single seed |
 
 ## 6. Limitations
@@ -342,6 +408,11 @@ python scripts/run_digital_twin.py --seed 1 --out reports/experiments/twin_fd_lo
 python scripts/run_digital_twin.py --seed 2 --out reports/experiments/twin_fd_loo_seed2.json
 PYTHONPATH=scripts python scripts/conformal_calibration.py
 python scripts/run_spheroid_twin.py
+python scripts/evaluate_discrepancy.py
+python scripts/evaluate_discrepancy.py --by-geometry --out reports/experiments/discrepancy_by_geometry.json
+python scripts/download_datasets.py predict_gbm && python scripts/inspect_gbm.py   # needs nibabel
+python scripts/run_reporter_analysis.py
 python scripts/summarize_results.py
+streamlit run app/streamlit_app.py                                                  # optional
 pytest -q
 ```
