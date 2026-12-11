@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import matplotlib
+import matplotlib.ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -176,15 +177,19 @@ def fig_active(rows: list[dict], path: Path):
 def fig_spheroids(res: dict, path: Path):
     # Methods:
     # 1. MV3 spheroids in 2.4 mg/mL collagen, hourly bright-field frames (4TU dataset).
-    # 2. Effective radius sqrt(area/pi) of the texture-segmented cell region, divided by frame 0.
+    # 2. Effective radius sqrt(area/pi) of the connected texture-segmented region, / frame 0.
     # 3. Grey dashed: series excluded by the radius check (drop > 15 % of R0 between frames).
-    # 4. Right: mean absolute forecast error to the last frame / R0, mean over accepted spheroids,
-    #    leave-one-spheroid-out priors within each condition.
+    # 4. Right: mean absolute forecast error to the last frame / R0 over accepted spheroids,
+    #    priors from the other spheroids of the same condition (leave one out).
     col = {"control": "#4c72b0", "mmp_inhibitor": "#dd8452", "tgf_beta": "#55a868"}
-    mcol = {"persistence": "#9e9e9e", "linear": "#8172b3", "offline": "#4c72b0",
-            "twin": "#c44e52"}
+    lines = [("persistence", "persistence", "constant", "#9e9e9e", "-"),
+             ("linear", "linear", "constant", "#8172b3", "-"),
+             ("twin", "twin, constant speed", "constant", "#c44e52", "--"),
+             ("offline", "prior, decelerating", "decelerating", "#4c72b0", "-"),
+             ("twin", "twin, decelerating", "decelerating", "#c44e52", "-")]
+    block = res["observables"]["effective"]
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.5))
-    for key, q in res["qc"].items():
+    for key, q in block["qc"].items():
         cond = key.split("/")[0]
         r = np.array(q["radius_px"])
         style = dict(color=col[cond], lw=1.0) if q["accepted"] else dict(color="#bdbdbd", lw=0.8,
@@ -199,19 +204,52 @@ def fig_spheroids(res: dict, path: Path):
     axes[0].set_title("Projected invasion")
     origins = res["origins_frames"]
     for ax, cond in zip(axes[1:], ("control", "mmp_inhibitor"), strict=True):
-        keys = [k for k in res["spheroids"] if k.startswith(cond + "/")]
-        for m, c in mcol.items():
-            v = [np.mean([np.mean(res["spheroids"][k]["origins"][str(o)][m]) for k in keys])
+        n = 0
+        for method, label, model, c, ls in lines:
+            runs = block["models"][model]
+            keys = [k for k in runs if k.startswith(cond + "/")]
+            n = len(keys)
+            v = [np.mean([np.mean(runs[k]["origins"][str(o)][method]) for k in keys])
                  for o in origins]
-            ax.plot(origins, v, "o-", color=c, ms=3, label=m)
+            ax.plot(origins, v, marker="o", ms=3, color=c, ls=ls, label=label)
         ax.set_xlabel("Forecast origin (h)")
-        ax.set_title(f"{cond.replace('_', ' ')} (n = {len(keys)})")
+        ax.set_title(f"{cond.replace('_', ' ')} (n = {n})")
+        ax.set_yscale("log")
+        ax.set_yticks([0.03, 0.1, 0.3])
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g"))
+        ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
         ax.margins(0.08)
     axes[1].set_ylabel("Mean |error| / R₀")
     axes[2].legend(loc="upper left", bbox_to_anchor=(1.0, 1.0), fontsize=7)
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
+
+
+def seed_table(paths: list[Path], out_csv: Path) -> list[dict]:
+    """Mean RMSE over folds and horizons per method and origin, across filter seeds."""
+    runs = [json.loads(p.read_text())["folds"] for p in paths]
+    methods = [m for m in LABELS if m in next(iter(runs[0].values()))]
+    origins = sorted(int(o) for o in next(iter(runs[0].values()))[methods[0]]["origins"])
+    rows = []
+    for m in methods:
+        for o in origins:
+            per_seed = [np.mean([np.mean(f[m]["origins"][str(o)]["rmse"]) for f in r.values()])
+                        for r in runs]
+            rows.append({"method": m, "origin_h": round(o * FRAME_H, 2), "n_seeds": len(runs),
+                         "rmse_mean": np.mean(per_seed), "rmse_sd_across_seeds":
+                         np.std(per_seed, ddof=1) if len(runs) > 1 else 0.0})
+    wins = [sum(np.mean(f["twin_param"]["origins"][o]["rmse"])
+                < np.mean(f["offline_pde"]["origins"][o]["rmse"])
+                for f in r.values() for o in f["twin_param"]["origins"]) for r in runs]
+    rows.append({"method": "twin_param_wins_vs_offline_of_40", "origin_h": "", "n_seeds": len(runs),
+                 "rmse_mean": np.mean(wins), "rmse_sd_across_seeds": np.std(wins, ddof=1)
+                 if len(runs) > 1 else 0.0})
+    with out_csv.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    return rows
 
 
 def main() -> None:
@@ -227,6 +265,9 @@ def main() -> None:
         tab = twin_tables(res, args.dir / "twin_fd_loo_summary.csv")
         fig_twin(res, tab, args.figdir / "forecast_rmse_by_horizon.png")
         fig_params(res, args.figdir / "parameter_trajectories.png")
+    seeds = sorted(args.dir.glob("twin_fd_loo_seed*.json"))
+    if twin.exists() and seeds:
+        seed_table([twin, *seeds], args.dir / "twin_seed_robustness.csv")
     sph = args.dir / "spheroid_twin.json"
     if sph.exists():
         fig_spheroids(json.loads(sph.read_text()), args.figdir / "spheroid_twin.png")

@@ -131,7 +131,7 @@ Findings:
   onto POD coefficients fixed this. These runs are not part of the reported
   tables.
 - **Uncertainty is under-dispersed.** 90 % pixel-level predictive intervals
-  covered 51–66 % of observations (twin 65.5 %, mean width 488).
+  covered 51–66 % of observations (twin 65.5 %, mean width 488); cross-experiment calibration (4.7) restores 90 %.
 
 ### 4.3 Parameters
 
@@ -209,35 +209,87 @@ between frames) excluded 2 of 7 MMP-inhibitor series (frame-0 illumination
 artefact) and 4 of 5 TGF-β series (cells disperse into disconnected pieces);
 TGF-β was therefore not evaluated.
 
-Model: Fisher–KPP fronts move at c = 2√(Dr) after onset, giving
-R(t) = R₀ + c·τ·log(1 + e^{(t−t_on)/τ}); only c and t_on are identifiable
-from R, not D and r. Priors come from the other accepted spheroids of the same
-condition. Fitted speeds were lower with the MMP inhibitor (mean 2.35 vs
-3.84 px h⁻¹, n = 5 each; descriptive). Every fitted onset sat at its lower
-bound and residual SD was 11–13 px (control): the data decelerate, which a
-constant-speed front cannot follow.
+Models (`spheroid_twin.py`): (i) constant speed after onset, the asymptotic
+Fisher–KPP front (c = 2√(Dr); only c and t_on identifiable from R, not D, r);
+(ii) decelerating, front speed c·e^{−t/τ_d}, phenomenological. Priors come from
+the other accepted spheroids of the same condition. A second observable, the
+radius enclosing 90 % of textured pixels ("extent"), was added because it does
+not require cells to stay connected; it keeps 3 TGF-β series but excludes 4
+others (control S1, MMP S2, TGF-β S1, S5) on the same QC rule and is noisier.
 
-Mean |forecast error| / R₀ from each origin to the last frame:
+Mean |forecast error| / R₀ from each origin to the last frame
+(`reports/experiments/spheroid_twin_summary.csv`):
 
-| Condition | Origin | Persistence | Linear (3 pts) | Prior model | Twin | Twin 90 % coverage |
-|---|---|---|---|---|---|---|
-| control | 3 h | 0.478 | 0.549 | 0.150 | 0.150 | 0.84 |
-| control | 9 h | 0.198 | 0.206 | 0.168 | 0.305 | 0.46 |
-| control | 15 h | 0.077 | 0.048 | 0.161 | 0.241 | 0.46 |
-| mmp inhibitor | 3 h | 0.333 | 0.322 | 0.095 | 0.100 | 0.80 |
-| mmp inhibitor | 9 h | 0.152 | 0.203 | 0.090 | 0.190 | 0.44 |
-| mmp inhibitor | 15 h | 0.074 | 0.071 | 0.084 | 0.133 | 0.52 |
+| Observable | Model | Condition | n | Fit RMSE (px) | Origin | Persistence | Linear | Prior | Twin | Twin cov. 90 % |
+|---|---|---|---|---|---|---|---|---|---|---|
+| effective | constant | control | 5 | 12.5 | 3 h | 0.478 | 0.549 | 0.150 | 0.150 | 0.84 |
+| effective | constant | control | 5 | 12.5 | 15 h | 0.077 | 0.048 | 0.161 | 0.241 | 0.46 |
+| effective | decelerating | control | 5 | 3.2 | 3 h | 0.478 | 0.549 | **0.117** | 0.160 | 0.56 |
+| effective | decelerating | control | 5 | 3.2 | 9 h | 0.198 | 0.206 | **0.048** | 0.103 | 0.84 |
+| effective | decelerating | control | 5 | 3.2 | 15 h | 0.077 | 0.048 | **0.031** | 0.043 | 0.84 |
+| effective | decelerating | MMP inh. | 5 | 2.2 | 3 h | 0.333 | 0.322 | **0.078** | 0.103 | 0.69 |
+| effective | decelerating | MMP inh. | 5 | 2.2 | 15 h | 0.074 | 0.071 | **0.030** | 0.050 | 0.58 |
+| extent | decelerating | TGF-β | 3 | 14.5 | 3 h | 0.183 | 0.994 | 0.175 | **0.120** | 0.79 |
+| extent | decelerating | TGF-β | 3 | 14.5 | 15 h | 0.081 | 0.095 | 0.081 | **0.074** | 0.97 |
 
 ![MV3 spheroids](figures/spheroid_twin.png)
 
-Left: effective radius relative to frame 0 for all spheroids (dashed: excluded
-by QC). Middle and right: forecast error by origin, mean over accepted spheroids.
+Left: effective radius relative to frame 0 (dashed: excluded by QC). Middle
+and right: forecast error by origin (log scale), mean over accepted spheroids.
 
-The pooled prior curve is the best forecaster early; persistence and linear
-extrapolation are best late. Sequential updating makes forecasts worse,
-because assimilation pushes a mis-specified constant-speed model to fit
-recent, decelerating data. This is a negative result for the model, not for
-assimilation as such.
+Findings:
+
+- The constant-speed front is rejected: every fitted onset sits at its lower
+  bound, residual SD is 12.5 px (control), and sequential updates under this
+  misfit make forecasts worse than the prior.
+- The decelerating model fits 4× better (3.2 and 2.2 px) and its pooled prior
+  is the best forecaster at every origin for control and MMP-inhibitor
+  spheroids (control, 15 h: 0.031 vs 0.077 persistence, 0.048 linear). The
+  sequential twin beats persistence and linear extrapolation at most origins
+  but not the pooled prior: with five spheroids per condition the population
+  curve already carries most of the information, and one radius per hour adds
+  noise to the two parameters.
+- With the extent observable, the decelerating twin is best for TGF-β (n = 3),
+  but the observable is noisy and the numbers are small.
+- Fitted constant-speed estimates were lower with the MMP inhibitor (mean
+  2.35 vs 3.84 px h⁻¹, n = 5 each); descriptive only.
+
+### 4.7 Calibrated forecast intervals, Track A (`reports/experiments/conformal_twin.json`)
+
+The twin's raw 90 % intervals covered 45–66 % of held-out pixels. For each
+held-out experiment, a multiplier q on the predictive SD (ensemble variance +
+observation noise) was taken from the normalised errors of the other seven
+experiments at the same origin and horizon (split-conformal quantile,
+1500 occupied pixels per experiment, origins 4–16 h, horizons 1, 4, 8 h).
+
+| Origin | Horizon | Raw coverage | Raw width | Calibrated coverage | Calibrated width |
+|---|---|---|---|---|---|
+| 4 h | 1 h | 0.598 | 473 | 0.898 | 1003 |
+| 4 h | 8 h | 0.535 | 558 | 0.899 | 1409 |
+| 16 h | 1 h | 0.595 | 468 | 0.900 | 980 |
+| 16 h | 8 h | 0.451 | 494 | 0.900 | 1492 |
+
+Mean coverage over experiments is 0.90 in every cell; per experiment it
+ranges 0.82–0.96 (6 of 96 experiment × cell values below 0.85; experiment 3
+lowest at 0.86 on average). The multipliers (3.3–5.1, vs 1.645 for a Gaussian)
+show the ensemble spread underestimates error by a factor of 2–3. Pixels
+within a field are correlated and only eight experiments are exchangeable, so
+this is an empirical calibration, not a coverage guarantee.
+
+### 4.8 Seed robustness, Track A (`reports/experiments/twin_seed_robustness.csv`)
+
+The leave-one-out evaluation was repeated with filter seeds 0, 1, 2. Mean RMSE
+over folds and horizons (mean ± SD across seeds):
+
+| Origin | Offline Fisher–KPP | Twin (insert + par) | EnKF state+par | EnKF state |
+|---|---|---|---|---|
+| 2 h | 323.6 | 404.0 ± 8.3 | 551.6 ± 14.0 | 787.1 ± 68.9 |
+| 8 h | 326.5 | 354.7 ± 4.7 | 471.4 ± 28.2 | 623.5 ± 51.4 |
+| 16 h | 326.4 | 319.1 ± 1.6 | 378.8 ± 17.9 | 408.2 ± 25.6 |
+
+The frame-insertion twin wins against the offline model in 8.3 ± 1.2 of 40
+fold × origin cases. The conclusions of 4.2 do not depend on the seed; the
+EnKF state-update variants are the most seed-sensitive.
 
 ## 5. Status of specified features
 
@@ -254,19 +306,19 @@ assimilation as such.
 | Information-based scheduling, equal budgets | implemented, tested, evaluated |
 | Direct vs autoregressive operator rollouts | evaluated (one fold) |
 | Model-discrepancy correction | not implemented (future work; residual drift in 4.3 motivates it) |
-| Conformal calibration | not implemented |
+| Conformal calibration (cross-experiment) | implemented, evaluated (Track A) |
 | Extended PDEs (haptotaxis, ECM, flow, multi-population) | not implemented; not supported by MDCK data |
-| Track B, MV3 spheroids | implemented, tested, evaluated (constant-speed model rejected by data) |
+| Track B, MV3 spheroids | implemented, tested, evaluated: constant-speed model rejected; decelerating model and dispersal-robust observable added |
 | Track B, A549 / cross-matrix / transfer | not possible: no raw A549 or other-matrix time-lapse in the release |
 | Track B, interstitial flow | data inspected (reporter, simulated flow); not modelled |
 | Track B, tumour–stroma | cross-sectional; excluded from forecasting |
 | Track C, PREDICT-GBM | metadata checked; not started |
 | Streamlit interface | not implemented |
-| Multiple seeds for training and filters | not run (single seed) |
+| Multiple seeds | filter seeds 0–2 for Track A LOO; operator training single seed |
 
 ## 6. Limitations
 
-- Single random seed for the filter and for operator training; one operator fold.
+- One operator training seed and one operator fold; filter results checked over three seeds.
 - POD rank 20 and filter settings were fixed beforehand; ranks 10/20/40 were
   compared on experiment 3 during development without a consistent winner,
   and experiment 3 is also part of the reported folds.
@@ -286,6 +338,9 @@ python scripts/evaluate_operator.py
 python scripts/run_digital_twin.py               # ~6 min
 python scripts/run_digital_twin.py --forecaster operator
 PYTHONPATH=scripts python scripts/benchmark_active_sensing.py   # ~4 min
+python scripts/run_digital_twin.py --seed 1 --out reports/experiments/twin_fd_loo_seed1.json
+python scripts/run_digital_twin.py --seed 2 --out reports/experiments/twin_fd_loo_seed2.json
+PYTHONPATH=scripts python scripts/conformal_calibration.py
 python scripts/run_spheroid_twin.py
 python scripts/summarize_results.py
 pytest -q

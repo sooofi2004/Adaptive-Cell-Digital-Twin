@@ -10,11 +10,14 @@ Images are 8-bit grey (stored as identical RGB channels), 512 × 512, with
 no physical pixel size in the files, so lengths are in pixels and the
 observable is reported relative to the first frame.
 
-Observation model. Bright-field intensity is not cell density. The twin
-observes the projected area covered by cells, found from local texture
-(cells produce intensity variation; the collagen background is smooth), as
-an effective radius R = sqrt(area / π). Disseminated cells that touch the
-main body count towards the area; isolated cells do not.
+Observation models. Bright-field intensity is not cell density. Cells are
+found from local texture (cells produce intensity variation; the collagen
+background is smooth). Two radii are derived:
+
+* effective radius sqrt(area / π) of the connected cell-covered region:
+  disseminated cells that touch the main body count, isolated cells do not;
+* extent radius enclosing 90 % of textured pixels around the frame-0 centre,
+  which still works when cells disperse into separate pieces.
 """
 
 from __future__ import annotations
@@ -53,16 +56,13 @@ def list_spheroids(root: str | Path, condition: str) -> list[str]:
     return sorted(p.name for p in folder.iterdir() if p.is_dir() and p.name.startswith("S"))
 
 
-def occupied_mask(gray: np.ndarray, window: int = 7, k: float = 3.0) -> np.ndarray:
-    """Cell-covered region of one bright-field frame (largest connected component).
+def textured(gray: np.ndarray, window: int = 7, k: float = 3.0) -> np.ndarray:
+    """Pixels with cell-like texture (no connectivity requirement).
 
     1. Divide by a smooth background (median of an 8× downsampled image) to
        remove uneven illumination.
     2. Local standard deviation in a ``window``-pixel box.
     3. Threshold at median + k·MAD of that map (robust to the background level).
-    4. Close, fill holes and keep the largest component that does not touch
-       the image border (illumination artefacts at the edge are textured too);
-       if every component touches the border, keep the largest.
     """
     g = gray.astype(float) + 1.0
     small = g[::8, ::8]
@@ -72,7 +72,18 @@ def occupied_mask(gray: np.ndarray, window: int = 7, k: float = 3.0) -> np.ndarr
     sd = np.sqrt(np.clip(ndi.uniform_filter(g * g, window) - m * m, 0.0, None))
     med = np.median(sd)
     mad = 1.4826 * np.median(np.abs(sd - med))
-    mask = ndi.binary_fill_holes(ndi.binary_closing(sd > med + k * mad, iterations=3))
+    return sd > med + k * mad
+
+
+def occupied_mask(gray: np.ndarray, window: int = 7, k: float = 3.0) -> np.ndarray:
+    """Connected cell-covered region of one bright-field frame.
+
+    Textured pixels (``textured``) are closed and hole-filled; the largest
+    component that does not touch the image border is kept (illumination
+    artefacts at the edge are textured too); if every component touches the
+    border, the largest is kept.
+    """
+    mask = ndi.binary_fill_holes(ndi.binary_closing(textured(gray, window, k), iterations=3))
     lab, n = ndi.label(mask)
     if n == 0:
         return mask
@@ -82,6 +93,27 @@ def occupied_mask(gray: np.ndarray, window: int = 7, k: float = 3.0) -> np.ndarr
     interior[[b - 1 for b in border if b > 0]] = 0.0
     pick = interior if interior.max() > 0 else sizes
     return lab == (int(np.argmax(pick)) + 1)
+
+
+def extent_radius(frames: np.ndarray, q: float = 0.9, margin: int = 10, **kw) -> np.ndarray:
+    """Radius around the frame-0 spheroid centre enclosing a fraction q of textured pixels.
+
+    Robust to cells that disperse into disconnected pieces (TGF-β). Pixels
+    within ``margin`` of the image edge are ignored. The radius saturates once
+    cells fill the field of view, and isolated debris inflates it; both are
+    limits of this observable.
+    """
+    cy, cx = ndi.center_of_mass(occupied_mask(frames[0], **kw))
+    ny, nx = frames.shape[1:]
+    yy, xx = np.mgrid[:ny, :nx]
+    dist = np.hypot(yy - cy, xx - cx)
+    inner = np.zeros((ny, nx), bool)
+    inner[margin:-margin, margin:-margin] = True
+    out = []
+    for f in frames:
+        d = dist[textured(f, **kw) & inner]
+        out.append(np.quantile(d, q) if d.size else 0.0)
+    return np.asarray(out)
 
 
 def effective_radius(frames: np.ndarray, **kw) -> np.ndarray:
