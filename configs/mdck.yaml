@@ -1,0 +1,37 @@
+# Track A (MDCK) settings shared by the training and evaluation scripts.
+data_dir: data/raw/mdck
+downsample: 3            # 150x150 -> 50x50 block averages (dx = 88.2 um)
+
+physics:
+  pad_cells: 12          # zero-density padding outside the field of view
+  d_max: 2.0e+4          # um^2/h, upper bound used for the explicit-scheme step size
+  r_max: 2.0             # 1/h
+  fit_init: [1000.0, 0.05, 4000.0]
+  fit_lower: [10.0, 1.0e-4, 500.0]
+  fit_upper: [2.0e+4, 2.0, 1.0e+5]
+
+pod:
+  rank: 100
+
+operator:
+  test_experiments: [2, 7]     # one circular, one triangular; never used for fitting
+  width: 64
+  depth: 3
+  latent: 64
+  horizon_frames: 12           # 4 h at 20-min frames
+  steps: 10000
+  lr: 1.0e-3
+  batch_inputs: 16
+  batch_points: 128
+  w_data: 1.0
+  w_ic: 1.0
+  w_pde: 1.0
+  seed: 0
+
+twin:
+  n_members: 40
+  obs_stride: 2
+  inflation: 1.05
+  param_jitter: 0.01
+  prior_sd_log: [0.5, 0.5, 0.3]
+  seed: 0
