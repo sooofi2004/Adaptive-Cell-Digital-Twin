@@ -90,8 +90,12 @@ def score_patient(folder: Path) -> dict:
             "coverage": {p: gbm.recurrence_coverage(pt, p) for p in plans}}
 
 
-def stream_patients(max_patients: int, tmp: Path):
-    """Yield folders of complete patients from the archive stream, one at a time."""
+def stream_patients(max_patients: int, tmp: Path, skip: frozenset = frozenset()):
+    """Yield folders of complete patients from the archive stream, one at a time.
+
+    Patients in ``skip`` are read past without extraction (the archive is a
+    single gzip stream, so they still have to be downloaded).
+    """
     current, folder = None, None
     with urllib.request.urlopen(URL, timeout=600) as resp, \
             tarfile.open(fileobj=resp, mode="r|gz") as tar:
@@ -101,6 +105,8 @@ def stream_patients(max_patients: int, tmp: Path):
             if len(parts) < 3:
                 continue
             pid = parts[1]
+            if pid in skip:
+                continue
             if pid != current:
                 if current is not None:
                     yield folder
@@ -123,12 +129,15 @@ def main() -> None:
     p.add_argument("--max-patients", type=int, default=30)
     p.add_argument("--local", type=Path, help="score patient folders under this directory")
     p.add_argument("--out", type=Path, default=ROOT / "reports/experiments/gbm_benchmark.json")
+    p.add_argument("--resume", action="store_true",
+                   help="keep results already in --out and skip those patients")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    results = {}
+    results = (json.loads(args.out.read_text())["patients"]
+               if args.resume and args.out.exists() else {})
     with tempfile.TemporaryDirectory() as tmp:
         folders = (sorted(d for d in args.local.iterdir() if d.is_dir()) if args.local
-                   else stream_patients(args.max_patients, Path(tmp)))
+                   else stream_patients(args.max_patients, Path(tmp), frozenset(results)))
         for folder in folders:
             try:
                 r = score_patient(folder)

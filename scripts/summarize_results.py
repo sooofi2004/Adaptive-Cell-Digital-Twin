@@ -296,7 +296,7 @@ def gbm_summary(res: dict, out_csv: Path, fig_path: Path) -> list[dict]:
     ax.set_xticks(range(len(plans)))
     ax.set_xticklabels(["this work (F-KPP)" if p == "fkpp" else p for p in plans])
     ax.set_ylabel("Recurrence covered")
-    ax.set_title(f"Iso-volumetric plans, first {len(res['patients'])} PREDICT-GBM patients "
+    ax.set_title(f"Iso-volumetric plans, {len(res['patients'])} PREDICT-GBM patients "
                  f"(n = {len(pts)} with recurrence)")
     ax.margins(y=0.04)
     fig.savefig(fig_path)

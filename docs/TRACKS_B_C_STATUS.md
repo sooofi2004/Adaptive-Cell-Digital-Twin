@@ -8,7 +8,7 @@ metadata, licences and checksums: `data/manifests/dataset_catalog.yaml`.
 | MV3/A549 spheroids (4TU) | full archive, MD5-checked | effective radius over 25 h for MV3 in 2.4 mg/mL collagen only | **implemented and evaluated** (`spheroid_twin.py`) |
 | Interstitial flow (4TU) | one condition's images + all Figure 2 tables via range requests | reporter intensity every 5 h, same spheroids; flow simulated | reporter model and kinetics evaluated (`run_reporter_analysis.py`) |
 | Tumour–stroma (figshare) | metadata | cross-sectional 3D morphology (different spheroids per time point) | excluded from forecasting by design |
-| PREDICT-GBM (Hugging Face) | first 120 patients streamed (not stored) | pre-op state + one post-treatment recurrence per patient | heterogeneous Fisher–KPP benchmark (`run_gbm_benchmark.py`) |
+| PREDICT-GBM (Hugging Face) | all 243 archive patients streamed (not stored) | pre-op state + one post-treatment recurrence per patient | heterogeneous Fisher–KPP benchmark (`run_gbm_benchmark.py`) |
 
 ## What changed from the specification's assumptions
 
@@ -41,5 +41,5 @@ metadata, licences and checksums: `data/manifests/dataset_catalog.yaml`.
 2. Interstitial flow: reporter-intensity observation model per spheroid
    (background-corrected mean GFP within the spheroid mask) and a condition-
    dependent kinetics model; flow enters only as a simulated covariate.
-3. PREDICT-GBM: done for 120 patients (phase 8). Open: all 253 patients, the
-   official PredictGBM pipeline, and patient-specific D_w/D_g ratios.
+3. PREDICT-GBM: done for all 243 archive patients (phases 8–9). Open: the
+   official PredictGBM pipeline and patient-specific D_w/D_g ratios.
