@@ -1,0 +1,49 @@
+# Status of every dataset named in the project specification.
+# "verified" fields were checked on files in this environment; everything else is
+# as stated by the source and unconfirmed. Last updated 2026-12-11.
+
+mdck:
+  track: A
+  source: https://github.com/parsa-rahbari-82/PI-DeepONet (Data/, commit d89460f5)
+  upstream_records: [https://zenodo.org/records/8377953, https://zenodo.org/records/10594283]
+  paper: https://doi.org/10.1098/rsif.2023.0607
+  licence: unknown (GitHub repo has no licence file; Zenodo terms not reachable)
+  status: downloaded and checksummed
+  verified:
+    files: 8 (U_total_1.mat .. U_total_8.mat, 1.0-1.4 MB each)
+    variable: U_k, shape (1732500, 1), float64, no NaN, min 0
+    layout: time-major, x fastest within frame -> (77, 150, 150)
+    geometry: circular 1,2,5,6; triangular 3,4,7,8 (derived from data)
+    signal: processed cell-density field (smoothed; values multiples of 293.2 not exact)
+  unverified: [grid extent 4380 um, frame interval 20 min, density unit cells/mm^2,
+               cell-counting and smoothing procedure]
+  suitability: longitudinal fields, same assay followed in time; suitable for forecasting
+
+a549_mv3_spheroids:
+  track: B
+  doi: https://doi.org/10.4121/3AF75B5A-DB30-419C-97AB-A5F632812A6C
+  paper: https://doi.org/10.1016/j.isci.2024.111424
+  status: not acquired
+  blocker: data.4tu.nl refused by this environment's network allowlist (HTTP 403 at proxy)
+
+interstitial_flow_spheroids:
+  track: B
+  doi: https://doi.org/10.4121/971b58bd-3da6-42fc-bc6f-6b5cc978db31
+  paper: https://doi.org/10.1021/acs.bioeng.3c00495
+  status: not acquired
+  blocker: data.4tu.nl refused by network allowlist
+
+tumor_stroma_spheroids:
+  track: B
+  paper: https://doi.org/10.1038/s41597-025-04832-0
+  status: not acquired
+  blocker: nature.com refused by network allowlist; data link not resolved
+  note: specification requires checking whether spheroids are followed longitudinally
+
+predict_gbm:
+  track: C
+  source: https://huggingface.co/datasets/LZimmer/PREDICT-GBM
+  code: https://github.com/BrainLesion/PredictGBM
+  paper: https://doi.org/10.1038/s41746-026-03194-0
+  status: not acquired
+  blocker: huggingface.co refused by network allowlist

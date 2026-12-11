@@ -1,0 +1,100 @@
+"""Track A adapter: MDCK barrier-assay density fields.
+
+The processed files ``U_total_<k>.mat`` hold one variable ``U_<k>`` of shape
+``(77 * 150 * 150, 1)``. Inspection (``scripts/inspect_mdck.py``) shows the
+vector is time-major: block ``i`` is frame ``i`` and, within a frame, ``x``
+varies fastest. A C-order reshape to ``(T, ny, nx)`` therefore recovers the
+fields with axis 1 = y and axis 2 = x.
+
+Grid extent (4380 um) and frame interval (20 min) are the values hard-coded in
+the original notebook; they could not be checked against the dataset's own
+metadata (see ``reports/audit/AUDIT.md``). Density values are consistent with
+cells per mm^2 (smallest positive value 293.2, i.e. one cell per 0.00341 mm^2)
+but the unit is likewise unverified.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from scipy import io, ndimage
+
+NX = NY = 150
+NT = 77
+DOMAIN_UM = 4380.0
+FRAME_MIN = 20.0
+EXPERIMENTS = tuple(range(1, 9))
+
+# Paper and original notebook: four circular and four triangular initial conditions.
+# load_experiment() re-derives the geometry from the data and refuses a mismatch.
+EXPECTED_GEOMETRY = {k: ("circular" if k in (1, 2, 5, 6) else "triangular") for k in EXPERIMENTS}
+
+
+@dataclass(frozen=True)
+class MDCKExperiment:
+    index: int
+    geometry: str
+    density: np.ndarray  # (T, ny, nx)
+    x_um: np.ndarray  # (nx,)
+    y_um: np.ndarray  # (ny,)
+    t_h: np.ndarray  # (T,) hours since first frame
+
+    @property
+    def dx_um(self) -> float:
+        return float(self.x_um[1] - self.x_um[0])
+
+    @property
+    def dt_h(self) -> float:
+        return float(self.t_h[1] - self.t_h[0])
+
+    def downsample(self, factor: int) -> MDCKExperiment:
+        """Block-average by an integer factor; coordinates become block centres."""
+        if NX % factor or NY % factor:
+            raise ValueError(f"factor {factor} must divide {NX}")
+        t, ny, nx = self.density.shape
+        d = self.density.reshape(t, ny // factor, factor, nx // factor, factor).mean(axis=(2, 4))
+        x = self.x_um.reshape(-1, factor).mean(axis=1)
+        y = self.y_um.reshape(-1, factor).mean(axis=1)
+        return MDCKExperiment(self.index, self.geometry, d, x, y, self.t_h)
+
+
+def classify_geometry(frame: np.ndarray) -> str:
+    """Circular or triangular from the occupied region of one frame.
+
+    Uses the ratio of the largest to smallest centroid-to-boundary distance:
+    about 1 for a disc and about 2 for an equilateral triangle.
+    """
+    mask = ndimage.binary_opening(frame > 0, iterations=2)
+    boundary = mask ^ ndimage.binary_erosion(mask)
+    cy, cx = ndimage.center_of_mass(mask)
+    by, bx = np.nonzero(boundary)
+    d = np.hypot(by - cy, bx - cx)
+    return "triangular" if d.max() / d.min() > 1.5 else "circular"
+
+
+def load_experiment(index: int, data_dir: str | Path) -> MDCKExperiment:
+    if index not in EXPERIMENTS:
+        raise ValueError(f"experiment index must be one of {EXPERIMENTS}, got {index}")
+    path = Path(data_dir) / f"U_total_{index}.mat"
+    raw = io.loadmat(path)[f"U_{index}"]
+    if raw.shape != (NT * NY * NX, 1):
+        raise ValueError(f"{path}: unexpected shape {raw.shape}")
+    density = np.asarray(raw[:, 0], dtype=np.float64).reshape(NT, NY, NX)
+    if not np.isfinite(density).all() or density.min() < 0:
+        raise ValueError(f"{path}: non-finite or negative densities")
+    geometry = classify_geometry(density[0])
+    if geometry != EXPECTED_GEOMETRY[index]:
+        raise ValueError(f"{path}: data look {geometry}, expected {EXPECTED_GEOMETRY[index]}")
+    grid = np.linspace(0.0, DOMAIN_UM, NX)
+    t_h = np.arange(NT) * FRAME_MIN / 60.0
+    return MDCKExperiment(index, geometry, density, grid, grid.copy(), t_h)
+
+
+def load_all(data_dir: str | Path, downsample: int = 1) -> dict[int, MDCKExperiment]:
+    out = {}
+    for k in EXPERIMENTS:
+        exp = load_experiment(k, data_dir)
+        out[k] = exp.downsample(downsample) if downsample > 1 else exp
+    return out

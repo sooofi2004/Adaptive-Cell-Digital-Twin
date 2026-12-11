@@ -1,0 +1,35 @@
+# Original notebook PI_DeepONet_DR.ipynb, code cells 0-10 executed verbatim (minus %matplotlib magic)
+# Reference commit d89460f5b01c3e5fb100fa35b7b8418e79deedb8; jax 0.12.1; CPU; executed 2026-12-11
+# Lines after 'wall time' come from diagnostic evaluation written for this audit
+
+Processing dataset 3...
+TriangularMesh - Training Data Shape: (1386000, 4)
+TriangularMesh - Testing Data Shape: (346500, 4)
+Boundary conditions shape: u=(18001,), y=(18001, 3), s=(18001,)
+Residual points shape: u=(1386000,), y=(1386000, 3), s=(1386000,)
+BCS batch shapes:
+u_batch: (1000,)
+y_batch: (1000, 3)
+s_batch: (1000,)
+Predicted outputs range:
+Min: -0.0028496799059212208, Max: 1.0736991167068481
+True outputs range:
+Min: 0.0, Max: 1.0
+Mean relative L2 error: 6.92e-02
+Estimated PDE parameters:
+D0: 1242.96337890625
+K: 2564.377685546875
+alpha: 1.034685492515564
+beta: 1.0428364276885986
+r: 0.3032892346382141
+original training+eval wall time 102.3 s
+raw pde_params used inside residual: {'D0': 7.125253677368164, 'K': 7.849471092224121, 'alpha': 0.03409750759601593, 'beta': 0.04194438084959984, 'r': -1.1930683851242065}
+exp(pde_params) reported as estimates: {'D0': 1242.96337890625, 'K': 2564.37744140625, 'alpha': 1.034685492515564, 'beta': 1.0428364276885986, 'r': 0.3032892644405365}
+relL2, branch fed the target u(x,y,t):        6.925e-02
+relL2, trivial identity s=u (no model):        0.000e+00
+Processing dataset 3...
+relL2 for t>T/2, branch fed u(x,y,0):          7.897e-01
+relL2 for t>T/2, persistence u(x,y,0):         7.872e-01
+spread of prediction across (x,y,t) with fixed branch input 0.3: std 3.531e-02
+corr(pred, branch input) on test set: 0.9966
+residual on 2000 test pts: mean 1.466e-01  rms 2.636e-01  (loss_res compares this with u, mean u 0.143)

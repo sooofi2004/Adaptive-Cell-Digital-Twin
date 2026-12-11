@@ -1,0 +1,56 @@
+[
+  {
+    "dataset": "mdck",
+    "date": "2026-12-11",
+    "files": [
+      {
+        "file": "data/raw/mdck/U_total_1.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_1.mat",
+        "sha256": "52f9b9ae4b91fbeb07fa826f316aba98c4dcfddf5c8845e601c791dbda2638c2",
+        "bytes": 1358599
+      },
+      {
+        "file": "data/raw/mdck/U_total_2.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_2.mat",
+        "sha256": "3dd8c64d2ba55d7911ea34021ac6ee7974c97f7863975652a97f1c7893adeef8",
+        "bytes": 1333394
+      },
+      {
+        "file": "data/raw/mdck/U_total_3.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_3.mat",
+        "sha256": "fbdccd962668e28ce5791f74d6183c0c5c19049e70e99a4f7158b383f58ed469",
+        "bytes": 1037914
+      },
+      {
+        "file": "data/raw/mdck/U_total_4.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_4.mat",
+        "sha256": "0a0d65d366f5b2fffed037e7c67414b30bcca5d751ca390b1038505429bbd363",
+        "bytes": 1042696
+      },
+      {
+        "file": "data/raw/mdck/U_total_5.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_5.mat",
+        "sha256": "f811c761816540d3707c63ef99757fa50507bd5bba260cd2cf70e308ec3e91ec",
+        "bytes": 1359746
+      },
+      {
+        "file": "data/raw/mdck/U_total_6.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_6.mat",
+        "sha256": "cfb32a59a2a8d649c20d552ff0f714c433575f5cf2e3e65f09e3f593781ee3e2",
+        "bytes": 1352752
+      },
+      {
+        "file": "data/raw/mdck/U_total_7.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_7.mat",
+        "sha256": "9ca897198127f81fa42004f45ed99218f92efe9372aa4db99b1ccd9efe6c4857",
+        "bytes": 1011172
+      },
+      {
+        "file": "data/raw/mdck/U_total_8.mat",
+        "url": "https://raw.githubusercontent.com/parsa-rahbari-82/PI-DeepONet/d89460f5b01c3e5fb100fa35b7b8418e79deedb8/Data/U_total_8.mat",
+        "sha256": "f8f9ae29f5583669374b29e0518e9934689c177b456e3fa2c16718f447a61ea6",
+        "bytes": 1036649
+      }
+    ]
+  }
+]

@@ -1,0 +1,208 @@
+{
+  "grid": {
+    "nx": 150,
+    "ny": 150,
+    "nt": 77,
+    "domain_um": 4380.0,
+    "frame_min": 20.0,
+    "source_of_grid_and_time": "original notebook constants (unverified)"
+  },
+  "layout_experiment_3": {
+    "spatial_roughness_time_major": 293.7840525178499,
+    "spatial_roughness_point_major": 2102.5808331833578
+  },
+  "experiments": {
+    "1": {
+      "geometry_from_data": "circular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 6157.346594107713,
+      "occupied_fraction_first_last": [
+        0.3355111111111111,
+        0.7534666666666666
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.18
+      ],
+      "total_density_ratio_last_first": 2.6372989204776216,
+      "core_mean_first_mid_last": [
+        2023.4539521694714,
+        2447.300932007256,
+        2898.188111173662
+      ]
+    },
+    "2": {
+      "geometry_from_data": "circular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 10571.97000732109,
+      "occupied_fraction_first_last": [
+        0.33315555555555554,
+        0.7418222222222223
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.06666666666666667
+      ],
+      "total_density_ratio_last_first": 2.772699276039699,
+      "core_mean_first_mid_last": [
+        2011.3998874085194,
+        2266.1641750589024,
+        2734.9695585996956
+      ]
+    },
+    "3": {
+      "geometry_from_data": "triangular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 5525.962236955564,
+      "occupied_fraction_first_last": [
+        0.1724,
+        0.5647111111111112
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.0
+      ],
+      "total_density_ratio_last_first": 2.8024835558007997,
+      "core_mean_first_mid_last": [
+        2632.4526712819743,
+        2023.1281666353914,
+        2352.4973415900427
+      ]
+    },
+    "4": {
+      "geometry_from_data": "triangular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 7468.754930545248,
+      "occupied_fraction_first_last": [
+        0.17662222222222224,
+        0.5480444444444444
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.0033333333333333335
+      ],
+      "total_density_ratio_last_first": 2.9115874380316105,
+      "core_mean_first_mid_last": [
+        2246.820007824592,
+        2058.9645753841664,
+        2361.9451220783562
+      ]
+    },
+    "5": {
+      "geometry_from_data": "circular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 7064.563487245152,
+      "occupied_fraction_first_last": [
+        0.3326222222222222,
+        0.7665777777777778
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.12833333333333333
+      ],
+      "total_density_ratio_last_first": 2.7722665802032336,
+      "core_mean_first_mid_last": [
+        1975.237693125665,
+        2187.324075811597,
+        2610.193699047142
+      ]
+    },
+    "6": {
+      "geometry_from_data": "circular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 7543.817794168818,
+      "occupied_fraction_first_last": [
+        0.3253333333333333,
+        0.7531111111111111
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.17333333333333334
+      ],
+      "total_density_ratio_last_first": 2.6115636992569193,
+      "core_mean_first_mid_last": [
+        2125.0990388023606,
+        2592.6012802068353,
+        2772.760680552949
+      ]
+    },
+    "7": {
+      "geometry_from_data": "triangular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 8282.591674701212,
+      "occupied_fraction_first_last": [
+        0.17595555555555556,
+        0.5268444444444444
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.0
+      ],
+      "total_density_ratio_last_first": 2.8764231032089986,
+      "core_mean_first_mid_last": [
+        2198.4007839703095,
+        2094.149413064782,
+        2287.6660203081674
+      ]
+    },
+    "8": {
+      "geometry_from_data": "triangular",
+      "shape_t_y_x": [
+        77,
+        150,
+        150
+      ],
+      "min_positive": 293.20698067179586,
+      "max": 12722.201195250802,
+      "occupied_fraction_first_last": [
+        0.18204444444444445,
+        0.5483555555555556
+      ],
+      "edge_occupied_fraction_first_last": [
+        0.0,
+        0.0
+      ],
+      "total_density_ratio_last_first": 3.0068020463017398,
+      "core_mean_first_mid_last": [
+        2088.2852734513463,
+        1964.4867705010322,
+        2400.062029565689
+      ]
+    }
+  }
+}
