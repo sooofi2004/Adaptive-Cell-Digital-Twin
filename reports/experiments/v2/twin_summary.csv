@@ -1,0 +1,9 @@
+,front_um,front_um,front_um,front_um,front_um,rmse,rmse,rmse,rmse,rmse
+protocol,v1,v1_operator,v2,v2_exclusion_v1_operator,v2_operator,v1,v1_operator,v2,v2_exclusion_v1_operator,v2_operator
+method,,,,,,,,,,
+enkf_state,205.8,416.3,204.4,414.7,414.2,570.1,848.9,570.1,850.3,849.3
+enkf_state_params,144.8,366.4,143.9,332.4,419.7,491.8,906.1,491.8,871.1,991.7
+offline_pde,58.0,356.6,57.6,354.2,353.8,325.7,822.0,325.7,822.0,821.1
+persistence,202.3,196.4,200.9,195.1,195.1,659.6,638.1,659.6,638.1,638.1
+pod_enkf_reduced,136.1,257.5,135.2,318.6,389.0,491.1,739.9,491.1,854.2,952.2
+twin_param,74.4,219.0,73.9,315.2,360.4,355.6,673.2,355.6,901.4,1046.1

@@ -225,3 +225,30 @@ retargeted to `main` first).
 | `python scripts/evaluate_operator.py --tag fold_2_7_nopde` | exit 0 |
 | `pytest -q` | 57 passed |
 | `ruff check .` | clean |
+
+## Phase 1 (second specification) — protocol v2 (`research/phase-1-protocol-corrections`)
+
+Phase 0 audit and Phase 1 corrections only; full account in
+`reports/PHASE1_PROTOCOL_V2.md`.
+
+- MDCK grid: cell centres at the 29.2 µm box stride (was `linspace`, 29.396 µm), verified
+  against the dataset paper and the authors' code. Forecast RMSE unchanged; fitted D
+  1.35 % lower; lengths 0.67 % lower.
+- Operator-backed twin withholds both operator test experiments from POD and noise level.
+  Parameter-updating operator-twin methods proved unstable to this change and to retraining.
+- Discrepancy correction: nested, cross-fitted selection. The geometry-conditioned correction
+  is selected in 8/8 outer folds: 310.1 vs 325.7 uncorrected, 8/8 folds improved.
+- Calibration with experiments as units. Supported level 0.875; 90 % unsupported with 8
+  experiments. Held-out pixel coverage 0.91–0.95.
+
+| Command | Result |
+|---|---|
+| `python scripts/evaluate_discrepancy.py` | exit 0, 297 s |
+| `python scripts/run_digital_twin.py --out reports/experiments/v2/twin_fd_loo.json` | exit 0, 207 s |
+| `python scripts/conformal_calibration.py` | exit 0, 122 s |
+| `python scripts/train_operator.py --tag fold_2_7_v2` | exit 0, 722 s |
+| `python scripts/evaluate_operator.py --tag fold_2_7_v2` | exit 0, 6 s |
+| `python scripts/run_digital_twin.py --forecaster operator …` (v2 and v1 checkpoints) | exit 0, 49 s / 52 s |
+| `python scripts/summarize_protocol_v2.py` | exit 0 |
+| `pytest -q` | 72 passed |
+| `ruff check .` | clean |

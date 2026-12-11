@@ -20,10 +20,14 @@ are never shared across tracks.
 
 | Track | Data | Observation model | Physics | Headline result |
 |---|---|---|---|---|
-| A | MDCK barrier assays, 8 experiments × 77 frames (cells mm⁻²) | density field reduced to POD coefficients | Fisher–KPP, padded domain, no condition at the image edge | Best forecaster: Fisher–KPP + geometry-conditioned discrepancy correction (RMSE 310 vs 326 uncorrected, 513–768 persistence). Assimilation does not beat it. Conformal calibration gives 90 % coverage. |
+| A | MDCK barrier assays, 8 experiments × 77 frames (cells mm⁻²) | density field reduced to POD coefficients | Fisher–KPP, padded domain, no condition at the image edge | Best forecaster: Fisher–KPP + geometry-conditioned discrepancy correction, selected by nested validation (RMSE 310.1 vs 325.7 uncorrected, 8/8 folds improved; persistence 513–768). Assimilation does not beat it. Experiment-level calibration covers 91–95 % of held-out pixels at a supported level of 0.875. |
 | B | MV3 spheroids in 2.4 mg/mL collagen, 26 hourly frames | effective / extent radius of the textured region (px) | front models: constant speed, decelerating, diffusive (r → 0 Fisher–KPP) | Constant speed rejected; diffusive spreading explains most of the deceleration; MMP inhibition halves fitted motility. |
 | B | Interstitial-flow lung spheroids, CAGA12-GFP reporter | background-corrected reporter intensity | first-order reporter kinetics (flow is a simulated covariate) | Initial signalling rate 0.042 → 0.191 h⁻¹ from 0 to 30 mbar. |
 | C | PREDICT-GBM, 234 scorable patients | MRI labels; recurrence used only for scoring | 3-D heterogeneous Fisher–KPP, infiltration length fitted per patient | Ties the standard margin plan (coverage 0.792 vs 0.786, p = 0.36); U-Net and GliODIL plans are better. |
+
+Track A numbers follow protocol v2 ([reports/PHASE1_PROTOCOL_V2.md](reports/PHASE1_PROTOCOL_V2.md)),
+which corrected the grid spacing, fold exclusions, discrepancy model selection and
+calibration unit; earlier results are kept and labelled historical.
 
 Negative results are reported as such: the PI-DeepONet is worse than persistence,
 information-based schedules give no gain over uniform ones, and sequential
