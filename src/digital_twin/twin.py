@@ -1,0 +1,242 @@
+"""Sequential digital twin: chronological replay, POD-EnKF state and parameter updates.
+
+A ``ReplayStream`` reveals historical frames in time order and refuses access
+to frames that have not been revealed, so the assimilator cannot see the
+future. The twin keeps an ensemble of augmented states
+z = [POD coefficients, log D, log r, log K] and alternates forecast and
+analysis steps.
+
+Two state representations are available. ``reduced_only=True`` is the plain
+POD-EnKF: each member's field is ū + Φa, so anything outside the POD span is
+lost at every step. By default each member instead carries its full field u;
+the analysis corrects only its POD-resolved part (u += Φ Δa) and the
+parameters, while observations are predicted from the full field. On MDCK the
+POD basis built from other experiments leaves a held-out reconstruction error
+larger than the one-frame model error, which is why the default keeps it.
+
+Parameters are static but uncertain: their ensemble spread shrinks as
+evidence arrives; a small random-walk jitter only guards against
+ensemble collapse and is not a claim that biology changes over time.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from .assimilation import analysis, information_gain, predicted_covariance_reduction
+from .pod import POD
+
+# propagate(fields (N, ny, nx), phis (N, 3), n_frames) -> (N, n_frames, ny, nx)
+Propagator = Callable[[np.ndarray, np.ndarray, int], np.ndarray]
+
+
+class FutureAccessError(RuntimeError):
+    pass
+
+
+class ReplayStream:
+    """Reveals frames of one experiment strictly in chronological order."""
+
+    def __init__(self, frames: np.ndarray):
+        self._frames = frames
+        self._revealed = -1
+
+    @property
+    def n_frames(self) -> int:
+        return self._frames.shape[0]
+
+    def reveal(self, k: int) -> np.ndarray:
+        if k < self._revealed:
+            raise ValueError(f"frame {k} already passed (revealed up to {self._revealed})")
+        self._revealed = k
+        return self._frames[k].copy()
+
+    def get(self, k: int) -> np.ndarray:
+        if k > self._revealed:
+            raise FutureAccessError(f"frame {k} requested before reveal (now {self._revealed})")
+        return self._frames[k].copy()
+
+
+def fd_propagator(simulate) -> Propagator:
+    """Ensemble propagator from ``physics.fisher_kpp.make_simulator``."""
+    batched = jax.jit(jax.vmap(simulate, in_axes=(0, 0, None)), static_argnums=2)
+
+    def run(fields, phis, n_frames):
+        return np.asarray(batched(jnp.asarray(fields), jnp.asarray(phis), n_frames))
+
+    return run
+
+
+def operator_propagator(bundle) -> Propagator:
+    """Ensemble propagator from a trained DeepONet bundle.
+
+    Direct prediction up to the trained horizon; longer horizons chain direct
+    predictions (autoregressive in blocks of the trained horizon).
+    """
+    from .models import deeponet as don
+
+    H = bundle.horizon_frames
+    yy, xx = np.meshgrid(bundle.y_nd, bundle.x_nd, indexing="ij")
+    grids = {h: jnp.asarray(np.stack([xx.ravel(), yy.ravel(), np.full(xx.size, h / H)], 1))
+             for h in range(1, H + 1)}
+    pred = jax.jit(don.predict)
+
+    def run(fields, phis, n_frames):
+        out, cur, done = [], np.maximum(fields, 0.0), 0
+        th = jnp.asarray(bundle.theta_scaler(np.asarray(phis)))
+        while done < n_frames:
+            block = min(H, n_frames - done)
+            a = jnp.asarray(bundle.coeffs(cur))
+            frames = np.stack([np.asarray(pred(bundle.params, a, th, grids[h]))
+                               for h in range(1, block + 1)], axis=1)
+            frames = np.maximum(frames * bundle.scales.density, 0.0).reshape(
+                fields.shape[0], block, *fields.shape[1:])
+            out.append(frames)
+            cur, done = frames[:, -1], done + block
+        return np.concatenate(out, axis=1)
+
+    return run
+
+
+@dataclass(frozen=True)
+class TwinConfig:
+    n_members: int = 40
+    obs_sd: float = 300.0  # observation-error sd, density units
+    inflation: float = 1.05
+    param_jitter: float = 0.01  # sd of log-parameter random walk per analysis
+    state_noise: float = 0.0  # initial POD-coefficient perturbation sd (density units)
+    static_unresolved: bool = True  # hybrid update of the part outside the POD span
+    state_update: str = "hybrid"  # "hybrid" (EnKF state update) or "insert" (see assimilate)
+    seed: int = 0
+
+
+class DigitalTwin:
+    def __init__(self, propagate: Propagator, pod: POD, prior_mean: np.ndarray,
+                 prior_sd: np.ndarray, cfg: TwinConfig, update_params: bool = True,
+                 reduced_only: bool = False):
+        self.propagate, self.pod, self.cfg = propagate, pod, cfg
+        self.prior_mean, self.prior_sd = np.asarray(prior_mean), np.asarray(prior_sd)
+        self.update_params, self.reduced_only = update_params, reduced_only
+        self.rng = np.random.default_rng(cfg.seed)
+        self.q = pod.rank
+        self.z: np.ndarray | None = None
+        self.u: np.ndarray | None = None  # full member fields (default representation)
+        self.time = None
+
+    def fields(self) -> np.ndarray:
+        if self.reduced_only:
+            return np.maximum(self.pod.reconstruct(self.z[:, : self.q]), 0.0)
+        return np.maximum(self.u, 0.0)
+
+    def phis(self, z=None) -> np.ndarray:
+        z = self.z if z is None else z
+        return z[:, self.q:]
+
+    def _observe(self, z, u=None) -> np.ndarray:
+        """Predicted observations in POD-coefficient space.
+
+        A full observed frame y is reduced to its POD coefficients Φᵀ(y − ū);
+        with orthonormal modes, white pixel noise of sd σ stays white with sd σ.
+        Assimilating q coefficients instead of all pixels keeps the observation
+        operator consistent with the reduced state and avoids the sampling
+        noise that thousands of pixel cross-covariances add to the parameter
+        update with a small ensemble (seen as divergence and parameter
+        collapse in development runs).
+        """
+        return z[:, : self.q] if self.reduced_only else self.pod.project(u)
+
+    def initialize(self, frame: np.ndarray, k: int) -> None:
+        n = self.cfg.n_members
+        a0 = self.pod.project(frame)
+        a = a0 + self.rng.normal(0.0, self.cfg.state_noise, (n, self.q))
+        phi = self.prior_mean + self.prior_sd * self.rng.standard_normal((n, 3))
+        self.z = np.concatenate([np.broadcast_to(a, (n, self.q)), phi], axis=1)
+        self.u = frame[None] + self.pod.reconstruct(a - a0) - self.pod.mean.reshape(frame.shape)
+        self.time = k
+
+    def forecast_fields(self, n_frames: int) -> np.ndarray:
+        """Ensemble forecast of the next n_frames frames from the current state, (N, n, ny, nx)."""
+        return self.propagate(self.fields(), self.phis(), n_frames)
+
+    def advance_to(self, k: int) -> np.ndarray:
+        """Forecast step to frame k; returns the forecast ensemble fields at k."""
+        n = k - self.time
+        if n <= 0:
+            raise ValueError(f"cannot advance from {self.time} to {k}")
+        frames = self.forecast_fields(n)
+        self.u = frames[:, -1]
+        a = self.pod.project(self.u)
+        phi = self.phis()
+        if self.update_params and self.cfg.param_jitter > 0:
+            phi = phi + self.rng.normal(0.0, self.cfg.param_jitter, phi.shape)
+        self.z = np.concatenate([a, phi], axis=1)
+        self.time = k
+        return frames[:, -1]
+
+    def assimilate(self, frame: np.ndarray) -> None:
+        y = self.pod.project(frame)
+        z_new = analysis(self.z, self._observe(self.z, self.u), y, self.cfg.obs_sd, self.rng,
+                         self.cfg.inflation)
+        if not self.update_params:
+            z_new[:, self.q:] = self.z[:, self.q:]
+        if not np.all(np.isfinite(z_new)):
+            raise FloatingPointError("non-finite analysis state")
+        if self.cfg.state_update == "insert":
+            # Observed frame replaces the state; the EnKF update is used only for the
+            # parameters (their correlation with the predicted coefficients).
+            if self.reduced_only:
+                raise ValueError("state insertion needs full member fields")
+            self.u = np.broadcast_to(frame, self.u.shape).copy()
+            z_new[:, : self.q] = y
+        elif not self.reduced_only:
+            delta = z_new[:, : self.q] - self.z[:, : self.q]
+            self.u = self.u + (delta @ self.pod.modes.T).reshape(self.u.shape)
+            if self.cfg.static_unresolved:
+                self._update_unresolved(frame.ravel())
+            z_new[:, : self.q] = self.pod.project(self.u)
+        self.z = z_new
+
+    def _update_unresolved(self, y: np.ndarray) -> None:
+        """Static Kalman update of the component outside the POD span.
+
+        The ensemble covariance (rank ≤ N−1) cannot represent errors outside the
+        POD span, so they would never be corrected. Here each pixel's unresolved
+        component gets a scalar update with gain σ_u² / (σ_u² + σ_o²), where the
+        background variance σ_u² is estimated from the current innovations
+        (E[d⊥²] = σ_u² + σ_o²). Perturbed observations keep the analysis spread
+        consistent.
+        """
+        n = self.u.shape[0]
+        flat = self.u.reshape(n, -1)
+        sd = self.cfg.obs_sd
+        d = y + self.rng.normal(0.0, sd, flat.shape) - flat
+        d_perp = d - (d @ self.pod.modes) @ self.pod.modes.T
+        # projection removes q/n_pix of the noise variance; neglected (q << n_pix)
+        var_b = max(float(np.mean(d_perp**2)) - sd**2, 0.0)
+        gain = var_b / (var_b + sd**2)
+        self.u = (flat + gain * d_perp).reshape(self.u.shape)
+
+    def expected_gain(self, lookahead: int, which: str) -> np.ndarray:
+        """Expected log-det covariance reduction from observing each of the next frames.
+
+        which = "params" (identifiability-aware) or "state" (uncertainty-driven,
+        POD coefficients). Uses the forecast ensemble only; no data are read.
+        """
+        frames = self.forecast_fields(lookahead)
+        if which not in ("params", "state"):
+            raise ValueError(f"unknown gain type {which!r}")
+        gains = []
+        for j in range(lookahead):
+            z = np.concatenate([self.pod.project(frames[:, j]), self.phis()], axis=1)
+            y = self._observe(z, frames[:, j])
+            if which == "params":
+                gains.append(predicted_covariance_reduction(z, y, self.cfg.obs_sd,
+                                                            slice(self.q, None)))
+            else:
+                gains.append(information_gain(y, self.cfg.obs_sd))
+        return np.asarray(gains)
