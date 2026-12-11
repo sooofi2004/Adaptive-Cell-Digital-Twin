@@ -54,12 +54,18 @@ def excluded_experiments(test_k: int, forecaster: str, operator_tests=()) -> set
     raise ValueError(f"unknown forecaster {forecaster!r}")
 
 
-def fold_setup(exps: dict, sim, cfg: dict, exclude: set[int]) -> FoldSetup:
-    """Parameter fits, POD and observation-noise level from experiments not in ``exclude``."""
+def fold_setup(exps: dict, sim, cfg: dict, exclude: set[int], fits: dict | None = None
+               ) -> FoldSetup:
+    """Parameter fits, POD and observation-noise level from experiments not in ``exclude``.
+
+    ``fits`` may hold precomputed per-experiment log-parameter fits (each uses only its
+    own experiment's frames); missing ones are fitted here.
+    """
     train = {k: e for k, e in exps.items() if k not in exclude}
     if not train:
         raise ValueError("no training experiments left after exclusion")
-    phis = np.stack([fit_experiment(sim, e, cfg).phi for e in train.values()])
+    phis = np.stack([fits[k] if fits is not None and k in fits
+                     else fit_experiment(sim, e, cfg).phi for k, e in train.items()])
     pod = fit_pod(np.concatenate([e.density for e in train.values()]),
                   rank=cfg["twin"]["pod_rank"])
     obs_sd = float(np.mean([noise_sd_estimate(e.density) for e in train.values()]))

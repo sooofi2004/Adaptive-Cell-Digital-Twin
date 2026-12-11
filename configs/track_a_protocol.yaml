@@ -1,0 +1,54 @@
+# Track A evaluation protocol (Phase 2). Fixed before the final comparison was run;
+# scripts/evaluate_track_a.py records the commit it ran on. Model settings (physics,
+# twin, operator) come from configs/mdck.yaml and are not tuned here.
+
+model_config: configs/mdck.yaml
+
+# Forecast origins (frames; 20-min frames -> 2, 4, 8, 12, 16 h) and horizons: every
+# origin is forecast to the last frame (frame 76), scored on all 50 x 50 pixels.
+origins: [6, 12, 24, 36, 48]
+
+# Primary metric, per held-out experiment: mean over the origins of the mean RMSE
+# (cells mm^-2) over that origin's remaining horizons. Experiments are weighted equally;
+# the aggregate is the mean over experiments, with the median and per-fold values
+# reported beside it. Secondary metrics use the same aggregation: MAE, relative L2,
+# front distance (um, 1000 cells mm^-2 contour).
+primary_metric: mean_over_origins_of_mean_rmse_over_horizons
+secondary_metrics: [mae, rel_l2, front_um]
+
+# Outer loop: leave one experiment out, all eight experiments. Withheld experiments
+# never enter parameter priors, POD, noise level, discrepancy fitting, model selection
+# or calibration.
+outer: leave_one_experiment_out
+
+# Stochastic ensemble methods are repeated over these seeds (ensemble and observation
+# perturbation draws); the twin + correction uses the first seed only (cost).
+ensemble_seeds: [0, 1, 2]
+
+# Discrepancy correction: candidate space and nested inner selection (digital_twin.nested).
+discrepancy:
+  strategies: [pooled, geometry]
+  lambdas: [1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1, 1.0, 10.0, 100.0, 1.0e3]
+  train_origins: [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66]
+  pixels_per_frame: 150
+  sampling_seed: 0
+
+# Methods, in report order (spec baselines 1-7 under leave-one-experiment-out).
+methods:
+  - persistence
+  - offline_pde
+  - offline_pde_corrected
+  - enkf_state
+  - enkf_state_params
+  - twin_param
+  - twin_param_corrected
+  - pod_enkf_reduced        # plain POD-EnKF, kept as a reference
+
+# Operator comparison (spec baselines 8-9). The operators were trained without both of
+# their test experiments, so this block withholds both from every method it compares.
+# The claims from this block are restricted to these two experiments and one seed.
+operator_block:
+  held: [2, 7]
+  checkpoints:
+    deeponet_physics_informed: checkpoints/operator_fold_2_7_v2.pkl
+    deeponet_data_only: checkpoints/operator_fold_2_7_nopde_v2.pkl
