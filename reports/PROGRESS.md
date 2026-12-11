@@ -188,3 +188,21 @@ retargeted to `main` first).
 | `python scripts/summarize_results.py` | exit 0 |
 | `pytest -q` | 57 passed |
 | `ruff check .` | clean |
+
+## Phase 9 — completion (`research/phase-9-completion`)
+
+- `run_gbm_benchmark.py --resume`: skips patients already scored; the benchmark
+  was extended from 120 to all 243 archive patients (234 scorable): Fisher–KPP
+  0.792 vs standard 0.786 mean coverage (p = 0.36); U-Net and GliODIL better
+  than standard after Bonferroni correction.
+- `evaluate_twin_discrepancy.py`: twin + geometry-conditioned correction, with
+  training twins whose priors exclude the held-out experiment. Correction helps
+  the twin (355.6 → 348.6) but offline + correction stays best (310.4).
+
+| Command | Result |
+|---|---|
+| `python scripts/evaluate_twin_discrepancy.py` | exit 0, 531 s |
+| `python scripts/run_gbm_benchmark.py --max-patients 400 --resume` | exit 0, 3151 s; 243 patients total |
+| `pytest -q` | 57 passed |
+| `ruff check .` | clean |
+| `python scripts/summarize_results.py` | exit 0 |

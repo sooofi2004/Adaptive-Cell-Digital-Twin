@@ -358,36 +358,64 @@ volume, and λ ∈ {1, 2, 3, 5, 8, 12, 16} mm is chosen by Dice of c ≥ 0.25 wi
 the whole pre-operative tumour. The plan is the region of highest c with the
 standard plan's volume. Recurrence labels are used only for scoring.
 
-The first 120 patients in archive order (TUM, RHUH and LUMIERE-derived
-cohorts) were streamed one at a time; 2 had no tumour core and 4 no necrotic
-or enhancing recurrence, leaving 114. Pre-operative fit: median Dice 0.70
-(whole tumour) and 0.74 (core); chosen λ mostly 1–5 mm (λ = 12 mm twice,
-16 mm never).
+All 243 patient folders in the archive (142 TUM, 61 LUMIERE-derived
+"Patient-…", 40 RHUH; the dataset card states 253) were streamed one at a time
+and deleted after scoring; 5 had no tumour core in the pre-operative
+segmentation and 4 no necrotic or enhancing recurrence, leaving 234.
+Pre-operative fit: median Dice 0.71 (whole tumour) and 0.74 (core); chosen λ
+1–5 mm in 208 patients, 8 mm in 26, 12 mm in 4.
 
 | Plan (same volume) | n | Mean coverage | Median | Better / worse than standard | Wilcoxon p vs standard |
 |---|---|---|---|---|---|
-| standard | 114 | 0.808 | 0.974 | — | — |
-| this work (Fisher–KPP) | 114 | 0.812 | 0.976 | 30 / 41 | 0.91 |
-| GliODIL | 114 | 0.820 | 0.979 | 43 / 35 | 0.038 |
-| U-Net | 114 | 0.827 | 0.983 | 46 / 32 | 0.008 |
-| PINN-GBM | 114 | 0.811 | 0.980 | 35 / 41 | 0.80 |
-| SBTC | 114 | 0.807 | 0.955 | 33 / 45 | 0.46 |
-| GliomaP (TUM only) | 59 | 0.874 | 0.970 | 23 / 16 | 0.51 |
-| LMI | 113 | 0.712 | 0.845 | 19 / 77 | < 0.001 |
+| standard | 234 | 0.786 | 0.966 | — | — |
+| this work (Fisher–KPP) | 234 | 0.792 | 0.972 | 74 / 74 | 0.36 |
+| U-Net | 234 | 0.808 | 0.975 | 95 / 58 | 1.5 × 10⁻⁵ |
+| GliODIL | 234 | 0.803 | 0.974 | 92 / 65 | 7.2 × 10⁻⁴ |
+| SBTC | 234 | 0.799 | 0.948 | 76 / 82 | 0.76 |
+| PINN-GBM | 234 | 0.794 | 0.978 | 80 / 73 | 0.11 |
+| GliomaP (TUM only) | 109 | 0.850 | 0.978 | 37 / 31 | 0.85 |
+| LMI | 233 | 0.680 | 0.797 | 48 / 151 | 2.3 × 10⁻¹³ |
 
 ![PREDICT-GBM coverage](figures/gbm_coverage.png)
 
 Coverage of necrotic + enhancing recurrence by each iso-volumetric plan, per
 patient; bars are medians.
 
-The simple heterogeneous Fisher–KPP plan is indistinguishable from the
-standard margin plan on this subset (p = 0.91). Among the shipped plans,
-U-Net and GliODIL are slightly better than standard before correction for
-seven comparisons (Bonferroni threshold 0.007, which neither passes). Coverage is
-bimodal: most recurrences lie inside every plan, and a minority lie largely
-outside all of them, which no growth model fitted to the pre-operative scan
-alone captured. This is 120 of 253 patients and our own reimplementation of
-the metric; the official PredictGBM pipeline was not run. Not a clinical tool.
+On the full archive the heterogeneous Fisher–KPP plan is not distinguishable
+from the standard margin plan (74 better, 74 worse, p = 0.36). U-Net and
+GliODIL are better than standard and survive a Bonferroni correction for seven
+comparisons (threshold 0.007); LMI is worse. (On the first 120 patients
+alone, U-Net and GliODIL did not pass the correction; the larger cohort
+resolves that.) Coverage is bimodal: most recurrences lie inside every plan,
+and a minority lie largely outside all of them, which no growth model fitted
+to the pre-operative scan alone captured. The metric is our reimplementation;
+the official PredictGBM pipeline was not run. Not a clinical tool.
+
+### 4.12 Twin combined with the discrepancy correction, Track A (`reports/experiments/twin_discrepancy.json`)
+
+The geometry-conditioned correction of 4.9 was retrained on residuals of twin
+(frame insertion + parameter EnKF) forecasts of the same-geometry training
+experiments, whose priors exclude the held-out experiment, and applied to the
+held-out twin forecasts. Mean RMSE over origins (2–16 h) and horizons:
+
+| Held-out | Geometry | Offline Fisher–KPP | Offline + correction | Twin | Twin + correction |
+|---|---|---|---|---|---|
+| 1 | circular | 353.1 | 329.9 | 384.9 | 378.7 |
+| 2 | circular | 336.4 | 323.9 | 358.5 | 350.2 |
+| 3 | triangular | 303.0 | 299.7 | 347.6 | 331.1 |
+| 4 | triangular | 302.1 | 297.6 | 353.9 | 343.5 |
+| 5 | circular | 350.1 | 336.1 | 408.9 | 404.1 |
+| 6 | circular | 388.4 | 337.1 | 360.6 | 364.1 |
+| 7 | triangular | 290.3 | 285.7 | 306.9 | 302.0 |
+| 8 | triangular | 282.0 | 272.8 | 323.1 | 315.0 |
+| mean | | 325.7 | **310.4** | 355.6 | 348.6 |
+
+The correction improves the twin in 7 of 8 experiments (−2 % on average),
+but the corrected twin stays well behind the corrected offline model. On these
+data, re-estimating parameters from 20-min-ahead innovations adds more error
+than it removes; the best Track A forecaster is Fisher–KPP with pooled
+parameters, restarted from the latest frame and corrected for its
+geometry-dependent misfit.
 
 ## 5. Status of specified features
 
@@ -410,7 +438,7 @@ the metric; the official PredictGBM pipeline was not run. Not a clinical tool.
 | Track B, A549 / cross-matrix / transfer | not possible: no raw A549 or other-matrix time-lapse in the release |
 | Track B, interstitial flow | reporter observation model and kinetics evaluated |
 | Track B, tumour–stroma | cross-sectional; excluded from forecasting |
-| Track C, PREDICT-GBM | heterogeneous Fisher–KPP model evaluated on 114 of the first 120 patients |
+| Track C, PREDICT-GBM | heterogeneous Fisher–KPP model evaluated on all 243 archive patients (234 scorable) |
 | Streamlit replay interface | implemented (`app/streamlit_app.py`), headless test |
 | Multiple seeds | filter seeds 0–2 for Track A LOO; operator training single seed |
 
@@ -443,7 +471,7 @@ python scripts/run_spheroid_twin.py
 python scripts/evaluate_discrepancy.py
 python scripts/evaluate_discrepancy.py --by-geometry --out reports/experiments/discrepancy_by_geometry.json
 python scripts/download_datasets.py predict_gbm && python scripts/inspect_gbm.py   # needs nibabel
-python scripts/run_gbm_benchmark.py --max-patients 120                               # ~50 min, streams data
+python scripts/run_gbm_benchmark.py --max-patients 400                               # ~1.7 h, streams data
 python scripts/run_reporter_analysis.py
 python scripts/summarize_results.py
 streamlit run app/streamlit_app.py                                                  # optional

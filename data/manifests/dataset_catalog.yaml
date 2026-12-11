@@ -63,7 +63,7 @@ predict_gbm:
   track: C
   source: https://huggingface.co/datasets/LZimmer/PREDICT-GBM (MIT licence, not gated)
   code: https://github.com/BrainLesion/PredictGBM
-  status: first 2 patients stored locally (46 files, 160 MB); first 120 patients streamed through the benchmark and deleted after scoring
+  status: first 2 patients stored locally (46 files, 160 MB); all 243 patient folders in predict_gbm.tar.gz streamed through the benchmark and deleted after scoring
   verified:
     labels: stored as floats with a scale factor (e.g. 1.00000002); the loader rounds them
     content: 253 patients; pre-op modalities, tumour_seg (necrosis/edema/enhancing), recurrence
