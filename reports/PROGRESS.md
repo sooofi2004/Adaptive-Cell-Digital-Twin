@@ -206,3 +206,22 @@ retargeted to `main` first).
 | `pytest -q` | 57 passed |
 | `ruff check .` | clean |
 | `python scripts/summarize_results.py` | exit 0 |
+
+## Phase 10 — final shape (`research/final-shape`)
+
+- Data-only DeepONet ablation (`train_operator.py --w-pde 0`): no more accurate
+  than the physics-informed operator (better on experiment 7), both worse than
+  persistence; the physics loss changes parameter sensitivity, not accuracy
+  (report §4.14).
+- Front-position error and per-frame latency summarised from existing Track A
+  results (report §4.13).
+- Short literature context (report §1A) with verified references; README rewritten
+  with headline results; `docs/SPEC_COMPLIANCE.md` maps every specification
+  section to its status.
+
+| Command | Result |
+|---|---|
+| `python scripts/train_operator.py --w-pde 0 --tag fold_2_7_nopde` | exit 0, 757 s |
+| `python scripts/evaluate_operator.py --tag fold_2_7_nopde` | exit 0 |
+| `pytest -q` | 57 passed |
+| `ruff check .` | clean |

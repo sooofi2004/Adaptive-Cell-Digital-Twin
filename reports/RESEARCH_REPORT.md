@@ -1,9 +1,32 @@
-# Adaptive physics-informed digital twin for MDCK cell invasion — research report
+# Adaptive physics-informed digital twins for cell invasion and tumour growth — research report
 
-Status date: 2026-12-11. Scope: Track A (MDCK) and the part of Track B that the
-released data support (MV3 spheroid invasion). Other datasets were inspected
-and catalogued; see `docs/TRACKS_B_C_STATUS.md`. MDCK barrier assays are in-vitro epithelial
-experiments; nothing here is a tumour or clinical model.
+Status date: 2026-12-11. Scope: Track A (MDCK barrier assays, 8 experiments),
+Track B as far as the released data allow (MV3 spheroid invasion; interstitial-flow
+reporter kinetics; tumour–stroma data catalogued but cross-sectional), and
+Track C (PREDICT-GBM recurrence benchmark, 234 scorable patients). See
+`docs/TRACKS_B_C_STATUS.md` for what each dataset supports and
+`docs/SPEC_COMPLIANCE.md` for a section-by-section account against the project
+specification. MDCK barrier assays are in-vitro epithelial experiments; nothing
+here is a clinical model or has been clinically validated.
+
+## Summary of findings
+
+- **Track A (MDCK).** The best forecaster is Fisher–KPP with pooled training
+  parameters, restarted from the latest frame and corrected by a geometry-
+  conditioned discrepancy model (mean RMSE 310 cells mm⁻², vs 326 uncorrected
+  and 513–768 for persistence). Sequential parameter assimilation did not beat
+  it on RMSE or front position; the PI-DeepONet is worse than persistence.
+  Cross-experiment conformal calibration brings 90 % intervals from 45–66 % to
+  90 % mean coverage.
+- **Track B (MV3).** A constant-speed front is rejected; fronts decelerate, and
+  diffusive (r → 0 Fisher–KPP) spreading explains most of the slowdown. The
+  pooled population curve forecasts better than per-spheroid updating.
+  Reporter signalling rate rises with interstitial-flow pressure.
+- **Track C (PREDICT-GBM).** A heterogeneous Fisher–KPP plan ties the standard
+  margin plan on recurrence coverage (0.792 vs 0.786, p = 0.36); two published
+  learning/hybrid plans (U-Net, GliODIL) are significantly better.
+- **Scheduling.** Information-based observation schedules gave no forecast
+  benefit over uniform schedules at equal budgets.
 
 ## 1. Questions
 
@@ -15,11 +38,48 @@ experiments; nothing here is a tumour or clinical model.
    identifiability-driven schedules beat uniform or random ones?
 4. Can a function-to-function PI-DeepONet replace the numerical solver as the
    twin's forecaster?
+5. Can the same engine, with domain-specific observation models and PDEs, be
+   applied to cancer-spheroid invasion and to glioblastoma MRI without sharing
+   physical parameters across domains?
 
 No novelty is claimed for the components (Fisher–KPP, DeepONet, EnKF,
-information-based design); the contribution is a tested, leakage-free
-implementation and an honest evaluation on these data. A literature review
-was not carried out in this session.
+information-based design, conformal calibration); the contribution is a
+tested, leakage-free implementation and an honest evaluation on these data.
+
+## 1A. Context from the literature
+
+This is a short orientation, not a systematic review; full entries are in
+`REFERENCES.md`.
+
+- **Reaction–diffusion models of invasion.** Fisher–KPP has been used to read
+  cell diffusivity and proliferation off wound-healing and barrier assays since
+  Maini et al. (2004), who interpreted a constant-speed front through Fisher's
+  equation. The MDCK data used here come from Liu et al. (2024), who compared
+  four Fisher–KPP extensions by profile likelihood and found that more complex
+  models are less identifiable; Simpson et al. (2020) earlier argued for
+  profile-likelihood screening of practical identifiability in such models. This
+  project therefore keeps the three-parameter model and treats drift in online
+  estimates as evidence of misfit rather than adding terms.
+- **Operator learning.** DeepONet (Lu et al., 2021) and its physics-informed
+  variant (Wang, Wang & Perdikaris, 2021) learn solution operators of parametric
+  PDEs; the original PI-DeepONet project audited here applied that idea to the
+  MDCK data.
+- **Data assimilation and design.** The stochastic EnKF follows Evensen (1994)
+  and Burgers et al. (1998); expected information gain and posterior log-det
+  reduction are standard Bayesian design criteria (Chaloner & Verdinelli,
+  1995). Split-conformal calibration follows the presentation of Angelopoulos
+  & Bates (2021); its exchangeability assumption is only approximate here.
+- **Digital twins in oncology.** Wu et al. (2022) review image-guided,
+  mechanism-based digital twins in oncology, and the US National Academies
+  (2024) report stresses verification, validation and uncertainty
+  quantification as preconditions for trusting any digital twin. Both shaped
+  the emphasis on leakage-free replay and calibrated uncertainty.
+- **Glioma growth.** Heterogeneous diffusion with faster motility in white
+  matter goes back to Swanson, Alvord & Murray (2000). Bayesian calibration
+  from multimodal scans (Lipková et al., 2019), learned inverse models
+  (Learn-Morph-Infer; Ezhov et al., 2023) and physics-regularised assimilation
+  (GliODIL; Balcerak et al.) are among the plans that PREDICT-GBM benchmarks,
+  and that Track C compares against.
 
 ## 2. Data
 
@@ -417,6 +477,53 @@ than it removes; the best Track A forecaster is Fisher–KPP with pooled
 parameters, restarted from the latest frame and corrected for its
 geometry-dependent misfit.
 
+### 4.13 Front position and latency, Track A (`reports/experiments/twin_fd_loo*.{json,csv}`)
+
+Front error is the symmetric mean distance (µm) between the 1000 cells mm⁻²
+contours of forecast and observation (`metrics.front_distance`), averaged over
+horizons from the origin to the last frame and then over the eight held-out
+experiments:
+
+| Origin | Persistence | Offline Fisher–KPP | EnKF state | EnKF state+par | POD-EnKF reduced | Twin (insert + par) |
+|---|---|---|---|---|---|---|
+| 2 h | 274.6 | **61.1** | 331.3 | 187.8 | 204.1 | 99.6 |
+| 4 h | 253.9 | **61.6** | 299.7 | 203.5 | 180.3 | 83.9 |
+| 8 h | 210.0 | **59.6** | 223.4 | 143.8 | 107.9 | 78.3 |
+| 12 h | 161.0 | **56.1** | 118.1 | 122.5 | 97.7 | 56.9 |
+| 16 h | 111.8 | **51.7** | 56.7 | 66.7 | 90.7 | 53.2 |
+
+The front metric agrees with RMSE: the offline model places the front best at
+every origin (within one grid cell, 88 µm, at all origins), and the twin
+catches up only from 12 h. Mean wall time per frame on 2 CPU cores (40
+members, 50 × 50 grid): forecast 14 ms and analysis 6 ms for the twin; EnKF
+state updates cost 33–36 ms per analysis because they update full member
+fields. Both are far below the 20-min frame interval.
+
+### 4.14 Data-only DeepONet ablation, Track A (`reports/experiments/operator_*_nopde.json`)
+
+The operator of 4.5 was retrained with the PDE-residual weight set to zero
+(`train_operator.py --w-pde 0`), with everything else unchanged: same fold
+(test experiments 2 and 7), architecture, data, initial-condition loss, seed
+and 10 000 steps. RMSE at the 4 h horizon from origins 4, 8 and 12 h (the
+origins used in 4.5):
+
+| Held-out | Physics-informed | Data only | Solver | Persistence |
+|---|---|---|---|---|
+| 2 (circular) | 470–543 | 473–561 | 263–300 | 409–474 |
+| 7 (triangular) | 471–558 | 387–437 | 215–266 | 337–372 |
+
+Final training losses: data 0.0134 vs 0.0123, PDE residual 0.0044 vs 0.0476
+(physics-informed vs data only). The physics loss lowers the residual tenfold
+but does not improve accuracy; on experiment 7 the data-only operator is
+better, and both remain worse than persistence and far worse than the solver.
+It does change how the operator uses the parameters. When D, r or K is
+doubled, the data-only operator's forecast moves by only 1–10 % of the
+solver's change (it largely ignores θ). The physics-informed operator's
+forecast moves by 24 % to 5 times the solver's change, but the direction of
+the change is uncorrelated or anti-correlated with the solver's (r: −0.28 and −0.40).
+Neither has learned a parameter dependence that parameter assimilation could
+use. One seed and one fold, so this is indicative only.
+
 ## 5. Status of specified features
 
 | Feature | Status |
@@ -439,8 +546,15 @@ geometry-dependent misfit.
 | Track B, interstitial flow | reporter observation model and kinetics evaluated |
 | Track B, tumour–stroma | cross-sectional; excluded from forecasting |
 | Track C, PREDICT-GBM | heterogeneous Fisher–KPP model evaluated on all 243 archive patients (234 scorable) |
-| Streamlit replay interface | implemented (`app/streamlit_app.py`), headless test |
+| Streamlit replay interface | implemented (`app/streamlit_app.py`), headless test; Track A only |
 | Multiple seeds | filter seeds 0–2 for Track A LOO; operator training single seed |
+| Data-only DeepONet ablation (no PDE loss) | evaluated (one fold, 4.14) |
+| Front-position error and latency | evaluated (4.13) |
+| Literature context | short review (1A) |
+| SSIM, official PredictGBM pipeline, patient-specific GBM diffusivity ratios | not done |
+
+A section-by-section account against the specification is in
+`docs/SPEC_COMPLIANCE.md`.
 
 ## 6. Limitations
 
@@ -449,9 +563,16 @@ geometry-dependent misfit.
   compared on experiment 3 during development without a consistent winner,
   and experiment 3 is also part of the reported folds.
 - The noise estimate is pooled and homoscedastic; empty background has none.
-- RMSE is dominated by occupied regions and the front; front-distance scores
-  are stored in the JSON files but not summarised here.
+- RMSE is dominated by occupied regions and the front; front distance (4.13)
+  uses a single density threshold.
 - All results are on 50 × 50 block averages.
+- SSIM was not computed; Dice is used only for the GBM segmentation fit.
+- Track B: one cell line (MV3), one matrix, radius in pixels; Track C: our
+  reimplementation of the coverage metric, not the official pipeline, and one
+  assumed white/grey diffusivity ratio for all patients.
+- Cross-domain transfer (MDCK ↔ cancer, A549 ↔ MV3) was not attempted: the
+  domains share no observable (density field, radius in pixels, MRI labels),
+  and A549 has no time-lapse in the release.
 
 ## 7. Reproduce
 
@@ -461,6 +582,8 @@ python scripts/download_datasets.py mdck a549_mv3 interstitial_flow
 python scripts/inspect_mdck.py
 python scripts/train_operator.py                 # ~17 min on 2 CPU cores
 python scripts/evaluate_operator.py
+python scripts/train_operator.py --w-pde 0 --tag fold_2_7_nopde   # data-only ablation, ~13 min
+python scripts/evaluate_operator.py --tag fold_2_7_nopde
 python scripts/run_digital_twin.py               # ~6 min
 python scripts/run_digital_twin.py --forecaster operator
 PYTHONPATH=scripts python scripts/benchmark_active_sensing.py   # ~4 min

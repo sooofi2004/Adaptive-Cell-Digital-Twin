@@ -32,14 +32,13 @@ metadata, licences and checksums: `data/manifests/dataset_catalog.yaml`.
   state and one recurrence after surgery and therapy per patient. It suits the
   official recurrence benchmark, which is a separate project.
 
-## Next steps that the data allow
+## What was done, and what remains open
 
-1. Spheroids: done in phase 6 — a decelerating front model (fits 4× better
-   than constant speed) and an extent radius robust to dispersal (3 TGF-β
-   series usable). Open: a mechanistic reason for the deceleration (e.g.
-   nutrient- or matrix-limited growth) and a pixel size to report µm.
-2. Interstitial flow: reporter-intensity observation model per spheroid
-   (background-corrected mean GFP within the spheroid mask) and a condition-
-   dependent kinetics model; flow enters only as a simulated covariate.
-3. PREDICT-GBM: done for all 243 archive patients (phases 8–9). Open: the
-   official PredictGBM pipeline and patient-specific D_w/D_g ratios.
+1. Spheroids: decelerating and diffusive (r → 0 Fisher–KPP) front models, and
+   an extent radius robust to dispersal (3 TGF-β series usable). Diffusive
+   spreading explains most of the deceleration. Open: the remaining slowdown,
+   and a pixel size to report µm (not in the files or the methods).
+2. Interstitial flow: reporter observation model per spheroid and first-order
+   kinetics; flow enters only as a simulated covariate. Done.
+3. PREDICT-GBM: all 243 archive patients (234 scorable). Open: the official
+   PredictGBM pipeline and patient-specific white/grey diffusivity ratios.

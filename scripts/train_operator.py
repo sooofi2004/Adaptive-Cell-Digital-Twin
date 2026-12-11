@@ -29,12 +29,16 @@ def main() -> None:
     p.add_argument("--config", type=Path, default=ROOT / "configs/mdck.yaml")
     p.add_argument("--steps", type=int, help="override operator.steps (e.g. for a smoke test)")
     p.add_argument("--tag", default="fold_2_7")
+    p.add_argument("--w-pde", type=float,
+                   help="override operator.w_pde; 0 trains the data-only DeepONet ablation")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     cfg = load_config(args.config)
     oc = cfg["operator"]
     if args.steps:
         oc["steps"] = args.steps
+    if args.w_pde is not None:
+        oc["w_pde"] = args.w_pde
 
     jax.config.update("jax_enable_x64", True)  # parameter fits in double precision
     exps, sim = setup(cfg, ROOT)
