@@ -8,6 +8,11 @@ Two front models, written as a displacement G(t; φ) so that R(t) = R_0 + G(t):
 ``decelerating``: front speed decays as c exp(−t/τ_d), G = c τ_d (1 − e^{−t/τ_d}),
     φ = (log c, log τ_d). Phenomenological: it describes slowing invasion (as
     observed) without a mechanism; τ_d → ∞ recovers a constant speed from t = 0.
+``diffusive``: the r → 0 limit of Fisher–KPP over the imaging window, i.e.
+    spreading by random motility without net proliferation. The projected
+    spread grows as G = sqrt(a² + 4 D t) − a, with D the effective motility
+    (px² h⁻¹) and a the initial spread scale (px); φ = (log D, log a).
+    Mechanistic and decelerating (G ∝ sqrt(t) at late times).
 
 The twin assimilates each revealed radius with the EnKF (parameters only;
 predictions from the full curve) and forecasts from the latest observed
@@ -25,9 +30,10 @@ from .assimilation import analysis
 from .twin import ReplayStream
 
 TAU_H = 1.0
-MODELS = ("constant", "decelerating")
+MODELS = ("constant", "decelerating", "diffusive")
 _BOUNDS = {"constant": ([-5.0, -5.0], [5.0, 30.0]),
-           "decelerating": ([-5.0, np.log(0.5)], [5.0, np.log(500.0)])}
+           "decelerating": ([-5.0, np.log(0.5)], [5.0, np.log(500.0)]),
+           "diffusive": ([0.0, 0.0], [np.log(1e6), np.log(2000.0)])}
 
 
 def ramp(t, t_on, tau: float = TAU_H):
@@ -47,6 +53,9 @@ def displacement(phi: np.ndarray, t, model: str = "constant") -> np.ndarray:
     if model == "decelerating":
         tau = np.exp(phi[:, 1:2])
         return c * tau * (1.0 - np.exp(-t / tau))
+    if model == "diffusive":
+        a = np.exp(phi[:, 1:2])
+        return np.sqrt(a**2 + 4.0 * c * t) - a  # here c holds D
     raise ValueError(f"unknown model {model!r}")
 
 
@@ -65,7 +74,9 @@ def fit_curve(r: np.ndarray, t: np.ndarray, model: str = "constant") -> np.ndarr
 
     lo, hi = _BOUNDS[model]
     c0 = max((r[-1] - r[0]) / max(t[-1], 1.0), 0.1)
-    x0 = [np.log(c0), 2.0] if model == "constant" else [np.log(2 * c0), np.log(10.0)]
+    x0 = {"constant": [np.log(c0), 2.0], "decelerating": [np.log(2 * c0), np.log(10.0)],
+          "diffusive": [np.log(max((r[-1] ** 2 - r[0] ** 2) / (4 * t[-1]), 1.0)),
+                        np.log(r[0])]}[model]
     out = least_squares(lambda p: curve(r[0], p, t, model)[0] - r, x0, bounds=(lo, hi))
     return out.x
 
