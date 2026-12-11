@@ -1,8 +1,8 @@
 # Adaptive physics-informed digital twin for MDCK cell invasion — research report
 
-Status date: 2026-12-11. Scope: Track A (MDCK) only. Tracks B and C were not
-started because their data could not be obtained (see
-`docs/TRACKS_B_C_STATUS.md`). MDCK barrier assays are in-vitro epithelial
+Status date: 2026-12-11. Scope: Track A (MDCK) and the part of Track B that the
+released data support (MV3 spheroid invasion). Other datasets were inspected
+and catalogued; see `docs/TRACKS_B_C_STATUS.md`. MDCK barrier assays are in-vitro epithelial
 experiments; nothing here is a tumour or clinical model.
 
 ## 1. Questions
@@ -24,14 +24,12 @@ was not carried out in this session.
 ## 2. Data
 
 Eight MDCK experiments (4 circular, 4 triangular initial colonies), 77 frames
-each on a 150 × 150 grid, from the original PI-DeepONet repository (checksums
-in `data/manifests/`). All experiments here use 3 × 3 block averages
-(50 × 50, dx = 88.2 µm). Layout and geometry were verified against the data
-(`reports/audit/`). The 4380 µm extent, 20-min frame interval and the density
-unit (consistent with cells mm⁻²) come from the original notebook and are
-**unverified**: the Zenodo records were unreachable. Fitted parameters in
-µm² h⁻¹ and h⁻¹ are therefore conditional on those constants; they agree
-with the notebook's initial guesses (D 1300, r 0.3, K 2600).
+each on a 150 × 150 grid (Liu et al., Zenodo, CC BY 4.0), obtained from the
+original PI-DeepONet repository and checked frame by frame against the official
+Zenodo CSV export. The dataset paper confirms 20-min frames over a 4380 µm
+field of view; nuclei were counted in 58.4 µm boxes with 50 % overlap, so
+densities are cells mm⁻² (one cell per box = 293.2). All experiments here use
+3 × 3 block averages (50 × 50, dx = 88.2 µm).
 
 ## 3. Methods
 
@@ -194,6 +192,53 @@ origin every operator-driven method is worse than persistence (experiment 2:
 best 646 vs 560; experiment 7: best 512 vs 443), whereas solver-driven
 methods beat persistence. The numerical solver remains the twin's forecaster.
 
+### 4.6 Track B: MV3 spheroid invasion (`reports/experiments/spheroid_*`)
+
+Data: van der Net, Rahman et al. (4TU, CC BY 4.0). Only MV3 in 2.4 mg/mL
+collagen has raw hourly time-lapse (26 frames, same spheroid followed); A549
+and other matrices are analysis outputs only, so A549 forecasting and
+A549↔MV3 transfer are not possible with this release.
+
+Observation model: effective radius √(area/π) of the texture-segmented cell
+region (pixels; no pixel size in the files), relative to frame 0. For control
+spheroids the final radius ratio correlates with the authors' normalised
+effective diameter (r = 0.75, n = 5) but is larger (1.49–2.07 vs 1.18–1.35),
+consistent with our mask including attached invading cells. On synthetic
+discs the mask reads 3–5 px large. Quality control (radius drop > 15 % of R₀
+between frames) excluded 2 of 7 MMP-inhibitor series (frame-0 illumination
+artefact) and 4 of 5 TGF-β series (cells disperse into disconnected pieces);
+TGF-β was therefore not evaluated.
+
+Model: Fisher–KPP fronts move at c = 2√(Dr) after onset, giving
+R(t) = R₀ + c·τ·log(1 + e^{(t−t_on)/τ}); only c and t_on are identifiable
+from R, not D and r. Priors come from the other accepted spheroids of the same
+condition. Fitted speeds were lower with the MMP inhibitor (mean 2.35 vs
+3.84 px h⁻¹, n = 5 each; descriptive). Every fitted onset sat at its lower
+bound and residual SD was 11–13 px (control): the data decelerate, which a
+constant-speed front cannot follow.
+
+Mean |forecast error| / R₀ from each origin to the last frame:
+
+| Condition | Origin | Persistence | Linear (3 pts) | Prior model | Twin | Twin 90 % coverage |
+|---|---|---|---|---|---|---|
+| control | 3 h | 0.478 | 0.549 | 0.150 | 0.150 | 0.84 |
+| control | 9 h | 0.198 | 0.206 | 0.168 | 0.305 | 0.46 |
+| control | 15 h | 0.077 | 0.048 | 0.161 | 0.241 | 0.46 |
+| mmp inhibitor | 3 h | 0.333 | 0.322 | 0.095 | 0.100 | 0.80 |
+| mmp inhibitor | 9 h | 0.152 | 0.203 | 0.090 | 0.190 | 0.44 |
+| mmp inhibitor | 15 h | 0.074 | 0.071 | 0.084 | 0.133 | 0.52 |
+
+![MV3 spheroids](figures/spheroid_twin.png)
+
+Left: effective radius relative to frame 0 for all spheroids (dashed: excluded
+by QC). Middle and right: forecast error by origin, mean over accepted spheroids.
+
+The pooled prior curve is the best forecaster early; persistence and linear
+extrapolation are best late. Sequential updating makes forecasts worse,
+because assimilation pushes a mis-specified constant-speed model to fit
+recent, decelerating data. This is a negative result for the model, not for
+assimilation as such.
+
 ## 5. Status of specified features
 
 | Feature | Status |
@@ -211,7 +256,11 @@ methods beat persistence. The numerical solver remains the twin's forecaster.
 | Model-discrepancy correction | not implemented (future work; residual drift in 4.3 motivates it) |
 | Conformal calibration | not implemented |
 | Extended PDEs (haptotaxis, ECM, flow, multi-population) | not implemented; not supported by MDCK data |
-| Tracks B and C | not started: data hosts unreachable |
+| Track B, MV3 spheroids | implemented, tested, evaluated (constant-speed model rejected by data) |
+| Track B, A549 / cross-matrix / transfer | not possible: no raw A549 or other-matrix time-lapse in the release |
+| Track B, interstitial flow | data inspected (reporter, simulated flow); not modelled |
+| Track B, tumour–stroma | cross-sectional; excluded from forecasting |
+| Track C, PREDICT-GBM | metadata checked; not started |
 | Streamlit interface | not implemented |
 | Multiple seeds for training and filters | not run (single seed) |
 
@@ -230,13 +279,14 @@ methods beat persistence. The numerical solver remains the twin's forecaster.
 
 ```bash
 pip install -e ".[dev]"
-python scripts/download_datasets.py
+python scripts/download_datasets.py mdck a549_mv3 interstitial_flow
 python scripts/inspect_mdck.py
 python scripts/train_operator.py                 # ~17 min on 2 CPU cores
 python scripts/evaluate_operator.py
 python scripts/run_digital_twin.py               # ~6 min
 python scripts/run_digital_twin.py --forecaster operator
 PYTHONPATH=scripts python scripts/benchmark_active_sensing.py   # ~4 min
+python scripts/run_spheroid_twin.py
 python scripts/summarize_results.py
 pytest -q
 ```

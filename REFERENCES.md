@@ -14,19 +14,14 @@
 
 - Original PI-DeepONet repository (read-only reference; no licence file, no code reused): https://github.com/parsa-rahbari-82/PI-DeepONet
 - PI-DeepONet paper: https://doi.org/10.1016/j.physo.2026.100496
-- MDCK dataset paper: https://doi.org/10.1098/rsif.2023.0607
-- MDCK data records: https://zenodo.org/records/8377953, https://zenodo.org/records/10594283
+- Liu, Y., Suh, K., Maini, P. K., Cohen, D. J., Baker, R. E. Parameter identifiability and model selection for partial differential equation models of cell invasion. arXiv:2309.01476; J. R. Soc. Interface, https://doi.org/10.1098/rsif.2023.0607
+- MDCK data (CC BY 4.0): https://doi.org/10.5281/zenodo.8377953, https://doi.org/10.5281/zenodo.10594283
 
-The bibliographic details of the last four entries (titles, authors and data
-licence) could not be verified from this development environment: the hosts
-were unreachable. They are listed as given in the project specification and
-must be checked before publication.
+The PI-DeepONet paper's bibliographic details were not checked.
 
-## Planned datasets (Tracks B and C)
+## Tracks B and C datasets
 
-- A549/MV3 spheroid invasion data: https://doi.org/10.4121/3AF75B5A-DB30-419C-97AB-A5F632812A6C; article https://doi.org/10.1016/j.isci.2024.111424
-- Interstitial-flow lung-cancer spheroids: https://doi.org/10.4121/971b58bd-3da6-42fc-bc6f-6b5cc978db31; article https://doi.org/10.1021/acs.bioeng.3c00495
-- Tumour–stroma spheroid light-sheet data: https://doi.org/10.1038/s41597-025-04832-0
-- PREDICT-GBM: https://huggingface.co/datasets/LZimmer/PREDICT-GBM, https://github.com/BrainLesion/PredictGBM, https://doi.org/10.1038/s41746-026-03194-0
-
-These are unverified for the same reason; see `data/manifests/data_provenance.md`.
+- van der Net, A., Rahman, Z., Bordoloi, A. D., Muntz, I., ten Dijke, P., Boukany, P., Koenderink, G. H. Data underlying "Unjamming transitions in cancer cell spheroids are linked to EMT-dependent cell-matrix interactions". 4TU.ResearchData, CC BY 4.0, https://doi.org/10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c; article https://doi.org/10.1016/j.isci.2024.111424
+- Rahman, Z., Bordoloi, A. D., Rouhana, H., et al. Data underlying "Interstitial flow potentiates TGF-β/Smad-signaling in lung cancer spheroids in a 3D-microfluidic chip". 4TU.ResearchData, CC BY 4.0, https://doi.org/10.4121/971b58bd-3da6-42fc-bc6f-6b5cc978db31; article https://doi.org/10.1021/acs.bioeng.3c00495
+- Diosdi, A., Piccinini, F., Boroczky, T., et al. (2025). Single-cell light-sheet fluorescence 3D images of tumour-stroma spheroid multicultures. Scientific Data, https://doi.org/10.1038/s41597-025-04832-0; data https://doi.org/10.6084/m9.figshare.c.7357135
+- PREDICT-GBM (MIT licence): https://huggingface.co/datasets/LZimmer/PREDICT-GBM, https://github.com/BrainLesion/PredictGBM; article DOI as given in the specification (https://doi.org/10.1038/s41746-026-03194-0), not checked

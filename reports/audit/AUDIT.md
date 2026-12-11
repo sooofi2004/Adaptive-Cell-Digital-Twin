@@ -142,12 +142,12 @@ across experiments; forecasts use only frames revealed before the forecast origi
 reading gives a smooth field (mean absolute neighbour difference 294 in frame
 38 of experiment 3); the point-major reading gives 2103. The notebook's
 `meshgrid(x, y)` with C-order `reshape(-1, 1)` produces the same x-fastest order,
-so its coordinates match the data. Caveat: the 4380 µm extent and 20-minute
-interval are constants of the notebook; the `MeshData/U_xy*.mat` files that
-contain them are notebook outputs, not independent metadata. They could not be
-checked against the Zenodo records (host unreachable from this environment).
-Density values are consistent with cells mm⁻² (smallest positive value 293.2
-= one cell per 0.00341 mm²) but the unit is likewise unverified.
+so its coordinates match the data. *Update (2026-12-11, after network access
+was granted):* the 4380 µm field of view and 20-min interval are confirmed by
+the dataset paper (arXiv:2309.01476); densities were counted in 58.4 µm boxes
+with 50 % overlap, so the smallest positive value 293.2 is one cell per box and
+the unit is cells mm⁻². All 616 frames equal the official Zenodo CSV export
+(transposed, density(x_i, y_j)).
 
 ### 11. Boundary assumptions — major for any corrected model
 In circular experiments cells reach the image edge by the last frame (edge

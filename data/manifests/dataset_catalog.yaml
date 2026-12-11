@@ -1,49 +1,73 @@
 # Status of every dataset named in the project specification.
-# "verified" fields were checked on files in this environment; everything else is
-# as stated by the source and unconfirmed. Last updated 2026-12-11.
+# "verified" fields were checked on downloaded files or official metadata in this
+# environment on 2026-12-11; anything else is unconfirmed.
 
 mdck:
   track: A
   source: https://github.com/parsa-rahbari-82/PI-DeepONet (Data/, commit d89460f5)
-  upstream_records: [https://zenodo.org/records/8377953, https://zenodo.org/records/10594283]
-  paper: https://doi.org/10.1098/rsif.2023.0607
-  licence: unknown (GitHub repo has no licence file; Zenodo terms not reachable)
-  status: downloaded and checksummed
+  upstream_records: [https://doi.org/10.5281/zenodo.8377953, https://doi.org/10.5281/zenodo.10594283]
+  paper: Liu, Suh, Maini, Cohen, Baker, arXiv:2309.01476; J. R. Soc. Interface doi:10.1098/rsif.2023.0607
+  licence: CC BY 4.0 (Zenodo)
+  status: downloaded and checksummed; cross-checked against Zenodo csv_data.zip (md5 e614079af24e0681888f9a64a0404192)
   verified:
-    files: 8 (U_total_1.mat .. U_total_8.mat, 1.0-1.4 MB each)
-    variable: U_k, shape (1732500, 1), float64, no NaN, min 0
-    layout: time-major, x fastest within frame -> (77, 150, 150)
-    geometry: circular 1,2,5,6; triangular 3,4,7,8 (derived from data)
-    signal: processed cell-density field (smoothed; values multiples of 293.2 not exact)
-  unverified: [grid extent 4380 um, frame interval 20 min, density unit cells/mm^2,
-               cell-counting and smoothing procedure]
-  suitability: longitudinal fields, same assay followed in time; suitable for forecasting
+    files: 8 (U_total_1.mat .. U_total_8.mat)
+    layout: time-major, x fastest -> (77, 150, 150); equals transposed Zenodo CSV frames
+    geometry: circular 1,2,5,6; triangular 3,4,7,8
+    grid: 4380 um field of view, 58.4 um counting boxes with 50 % overlap (29.2 um spacing)
+    time: 20-min frames, 77 frames
+    unit: cells per mm^2 (one cell per box = 293.2)
+  not_downloaded: raw phase images and masks (4 zips, 6.5 GB), not needed for density modelling
+  suitability: longitudinal fields; used for forecasting
 
 a549_mv3_spheroids:
   track: B
-  doi: https://doi.org/10.4121/3AF75B5A-DB30-419C-97AB-A5F632812A6C
+  doi: https://doi.org/10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c
   paper: https://doi.org/10.1016/j.isci.2024.111424
-  status: not acquired
-  blocker: data.4tu.nl refused by this environment's network allowlist (HTTP 403 at proxy)
+  licence: CC BY 4.0
+  status: full zip downloaded (851,860,211 bytes, md5 2eb521e1c24563650d8e588c68fb797a); MV3 subset extracted
+  verified:
+    raw_time_lapse: MV3 in 2.4 mg/mL collagen only - control S1-S5, MMP inhibitor S1-S7 (TIFF),
+      TGF-beta S1-S5 (JPEG, lossy; a TIFF folder holds 4 truncated 10-frame series)
+    frames: 26 hourly frames per spheroid, same spheroid followed (longitudinal)
+    images: 512 x 512, 8-bit grey (3 identical channels), no physical pixel size stored
+    a549: no raw image series in this release; only onset_time.mat analysis outputs
+    other_matrices: 8 mg/mL collagen and GelMA present only as analysis outputs (onset_time.mat)
+    signal: bright-field; no density calibration
+  suitability: projected-area / effective-radius observable per spheroid; not a density field
 
 interstitial_flow_spheroids:
   track: B
   doi: https://doi.org/10.4121/971b58bd-3da6-42fc-bc6f-6b5cc978db31
   paper: https://doi.org/10.1021/acs.bioeng.3c00495
-  status: not acquired
-  blocker: data.4tu.nl refused by network allowlist
+  licence: CC BY 4.0
+  status: listing read remotely (14.5 GB zip, 2023 entries); one condition extracted (30 mbar, TGF-beta 10 ng/mL, experiment 1, 31 files, 56 MB)
+  verified:
+    signal: CAGA12-GFP (TGF-beta/Smad reporter) and VIM-RFP fluorescence, not cell density
+    frames: same spheroids (S1, S2 per experiment) imaged every 5 h, t01..t71 (15 frames)
+    conditions: 0/20/30 mbar pressure drop x TGF-beta 0.1/1/10 ng/mL
+    flow: velocities come from COMSOL simulation files (.mph, 21 GB uncompressed), not measured
+  suitability: reporter-intensity time series per spheroid; needs its own observation model; not modelled yet
 
 tumor_stroma_spheroids:
   track: B
-  paper: https://doi.org/10.1038/s41597-025-04832-0
-  status: not acquired
-  blocker: nature.com refused by network allowlist; data link not resolved
-  note: specification requires checking whether spheroids are followed longitudinally
+  paper: Diosdi et al. 2025, Sci. Data, doi:10.1038/s41597-025-04832-0 (CC BY 4.0 article)
+  data: https://doi.org/10.6084/m9.figshare.c.7357135 (20 items)
+  status: metadata only
+  verified:
+    design: 90 spheroids = 3 tumour lines x {control, doxorubicin} x {24, 48, 96 h} x 5;
+      different spheroids at each time point (cross-sectional)
+    imaging: light-sheet 3D, 4 channels (nuclei, EA.hy926, tumour, MRC-5); dye exchange between cell types reported
+  suitability: cross-sectional morphology only; must not be used for sequential forecasting
 
 predict_gbm:
   track: C
-  source: https://huggingface.co/datasets/LZimmer/PREDICT-GBM
+  source: https://huggingface.co/datasets/LZimmer/PREDICT-GBM (MIT licence, not gated)
   code: https://github.com/BrainLesion/PredictGBM
-  paper: https://doi.org/10.1038/s41746-026-03194-0
-  status: not acquired
-  blocker: huggingface.co refused by network allowlist
+  status: metadata only
+  verified:
+    content: 253 patients; pre-op modalities, tumour_seg (necrosis/edema/enhancing), recurrence
+      segmentation registered to pre-op space, tissue probability maps, model predictions; 1 mm isotropic
+    sizes: predict_gbm.tar.gz 19.5 GB, predict_gbm_adc_pet.tar.gz 1.5 GB, tum_gbm.zip 4.4 GB (142 patients)
+    temporal: one pre-operative state and one follow-up (recurrence) per patient, with surgery and
+      therapy in between; not a dense longitudinal series
+  suitability: recurrence-pattern benchmark for growth models; MRI labels are not cell density

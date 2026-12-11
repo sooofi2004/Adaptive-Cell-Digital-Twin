@@ -82,3 +82,31 @@ latest frame (twin better in 9 of 40 fold × origin cases); adaptive schedules
 do not beat uniform; the PI-DeepONet is worse than persistence and does not
 reproduce the solver's parameter sensitivity. Model-discrepancy correction,
 conformal calibration, Streamlit app, multi-seed runs and Tracks B/C remain open.
+
+## Phase 5 — data acquisition and Track B (`research/phase-5-cancer-twin`)
+
+Network access to zenodo.org, data.4tu.nl, huggingface.co and nature.com was
+granted on 2026-12-11 (figshare also reachable).
+
+- MDCK: units, grid and frame interval verified from the dataset paper and
+  Zenodo record (CC BY 4.0); all 616 frames match the official CSV export.
+- A549/MV3: archive downloaded (MD5 verified). Raw time-lapse exists only for
+  MV3 in 2.4 mg/mL collagen. Added `data/spheroids.py` (texture segmentation,
+  effective radius, QC) and `spheroid_twin.py` (front model, sequential EnKF),
+  `scripts/run_spheroid_twin.py`; 10 accepted series evaluated, 6 excluded with reasons.
+- Interstitial flow: listing read by range requests, one condition extracted;
+  reporter data, simulated flow; not modelled.
+- Tumour–stroma: cross-sectional design confirmed (90 distinct spheroids);
+  PREDICT-GBM: one pre-op state and one recurrence per patient; both metadata only.
+- `scripts/download_datasets.py` now fetches `mdck`, `a549_mv3`, `interstitial_flow`.
+
+| Command | Result |
+|---|---|
+| `python scripts/download_datasets.py a549_mv3 interstitial_flow` | exit 0 (485 + 31 files) |
+| `python scripts/run_spheroid_twin.py` | exit 0 |
+| `python scripts/summarize_results.py` | exit 0 |
+| `pytest -q` | 43 passed |
+| `ruff check .` | clean |
+
+Result: the constant-speed Fisher–KPP front is contradicted by decelerating
+radii; sequential updating makes forecasts worse than the pooled prior.

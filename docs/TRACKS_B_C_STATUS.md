@@ -1,51 +1,45 @@
-# Tracks B and C: status and entry conditions
+# Tracks B and C: status
 
-Neither track has been implemented. No adapter, observation model or PDE
-module exists for them in this repository, and no result is claimed. This
-file records why, and what has to be true before work starts, so that the
-specification's rules are not bent to fill the gap.
+Updated 2026-12-11, after network access to the data hosts was granted. Full
+metadata, licences and checksums: `data/manifests/dataset_catalog.yaml`.
 
-## Why nothing was built
+| Dataset | Obtained | What the data support | Status |
+|---|---|---|---|
+| MV3/A549 spheroids (4TU) | full archive, MD5-checked | effective radius over 25 h for MV3 in 2.4 mg/mL collagen only | **implemented and evaluated** (`spheroid_twin.py`) |
+| Interstitial flow (4TU) | one condition via range requests | reporter intensity every 5 h, same spheroids; flow simulated | inspected; no model |
+| Tumour–stroma (figshare) | metadata | cross-sectional 3D morphology (different spheroids per time point) | excluded from forecasting by design |
+| PREDICT-GBM (Hugging Face) | metadata | pre-op state + one post-treatment recurrence per patient | not started (optional track) |
 
-All four data hosts (data.4tu.nl, nature.com, huggingface.co, zenodo.org)
-were refused by the network policy of the development environment on
-2026-12-11. The specification forbids building density fields or observation
-models from assumed formats ("do not fabricate density from intensity without
-a defensible calibration/observation model"), and the shared engine already
-accepts any track that supplies the pieces below. Writing adapters against
-guessed file layouts would produce untested code presented as a track.
+## What changed from the specification's assumptions
 
-## What a new track must supply
+- **A549 cannot be forecast from this release.** Raw time-lapse images exist
+  only for MV3 in 2.4 mg/mL collagen. A549, 8 mg/mL collagen and GelMA appear
+  only as analysis outputs (`onset_time.mat`). A549 forecasting, A549↔MV3
+  transfer and cross-matrix evaluation are therefore not possible with these data.
+- **No density field.** Bright-field images give a projected cell-covered area,
+  not density. The observation model is the texture-segmented area's effective
+  radius, in pixels (no pixel size stored in the files), relative to frame 0.
+- **The TGF-β condition defeats the observation model.** Cells disperse into
+  disconnected pieces, the connected area collapses and 4 of 5 series fail
+  quality control. Two MMP-inhibitor series fail on a frame-0 illumination
+  artefact. Exclusions are listed with reasons in
+  `reports/experiments/spheroid_radius_px.csv`.
+- **Reporter fluorescence is not density** (interstitial-flow data), and the
+  flow velocities are COMSOL outputs, not measurements.
+- **Tumour–stroma data are cross-sectional**: 90 distinct spheroids over three
+  time points, so no sequential forecasting is attempted.
+- **PREDICT-GBM is not a time series** for growth assimilation: one pre-operative
+  state and one recurrence after surgery and therapy per patient. It suits the
+  official recurrence benchmark, which is a separate project.
 
-The engine (`digital_twin.twin.DigitalTwin`) needs, per track:
+## Next steps that the data allow
 
-1. A loader returning fields on a fixed grid with physical coordinates and
-   time stamps, plus the experiment's conditions (cell line, matrix, treatment).
-2. An observation operator: which measured quantity (projected area, radius,
-   front position, reporter intensity, MRI label) relates to the latent state,
-   and its noise model. The current `_observe` maps state to pixel densities and
-   is only valid for Track A.
-3. A propagator `(fields, log_params, n_frames) -> fields` for the track's own
-   PDE (e.g. condition-dependent reaction–diffusion for A549/MV3).
-4. Priors for that track's parameters, never copied from MDCK.
-
-## Checks to run first on each dataset
-
-- **A549/MV3 (B1):** whether the microscopy supports a density field or only
-  projected area/radius/invasion-front measurements; acquisition interval
-  and duration per cell line; replicates per condition.
-- **Interstitial flow (B2):** whether velocity fields are measured or come from
-  COMSOL simulation; reporter channel calibration. Reporter intensity needs its
-  own observation model and is not cell density.
-- **Tumour–stroma (B3):** whether spheroid IDs are matched across 24/48/96 h.
-  If not, the data are cross-sectional and must not be used for sequential
-  forecasting.
-- **PREDICT-GBM (C):** cohort counts with ≥ 2 pre-treatment scans, modalities,
-  official split. Segmentations are not cell density; surgery and therapy
-  must be modelled or excluded.
-
-## To unblock
-
-Allow the hosts above in the environment's network settings, then run
-`scripts/download_datasets.py` extended with the new sources, and record
-licence, size and checksums in `data/manifests/`.
+1. Spheroids: a radius model that allows deceleration (the constant-speed
+   Fisher–KPP front is contradicted, see the research report), and an
+   observable robust to dispersal (e.g. radius enclosing 90 % of textured
+   pixels) so that the TGF-β series can be used.
+2. Interstitial flow: reporter-intensity observation model per spheroid
+   (background-corrected mean GFP within the spheroid mask) and a condition-
+   dependent kinetics model; flow enters only as a simulated covariate.
+3. PREDICT-GBM: stream one patient from the archive to check file layout, then
+   follow the official evaluation pipeline.

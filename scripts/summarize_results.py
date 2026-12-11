@@ -173,6 +173,47 @@ def fig_active(rows: list[dict], path: Path):
     plt.close(fig)
 
 
+def fig_spheroids(res: dict, path: Path):
+    # Methods:
+    # 1. MV3 spheroids in 2.4 mg/mL collagen, hourly bright-field frames (4TU dataset).
+    # 2. Effective radius sqrt(area/pi) of the texture-segmented cell region, divided by frame 0.
+    # 3. Grey dashed: series excluded by the radius check (drop > 15 % of R0 between frames).
+    # 4. Right: mean absolute forecast error to the last frame / R0, mean over accepted spheroids,
+    #    leave-one-spheroid-out priors within each condition.
+    col = {"control": "#4c72b0", "mmp_inhibitor": "#dd8452", "tgf_beta": "#55a868"}
+    mcol = {"persistence": "#9e9e9e", "linear": "#8172b3", "offline": "#4c72b0",
+            "twin": "#c44e52"}
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.5))
+    for key, q in res["qc"].items():
+        cond = key.split("/")[0]
+        r = np.array(q["radius_px"])
+        style = dict(color=col[cond], lw=1.0) if q["accepted"] else dict(color="#bdbdbd", lw=0.8,
+                                                                          ls="--")
+        axes[0].plot(np.arange(len(r)), r / r[0], **style)
+    for cond, c in col.items():
+        axes[0].plot([], [], color=c, label=cond.replace("_", " "))
+    axes[0].plot([], [], color="#bdbdbd", ls="--", label="excluded (QC)")
+    axes[0].legend(loc="upper center", bbox_to_anchor=(0.5, -0.28), ncol=2, fontsize=7)
+    axes[0].set_xlabel("Time (h)")
+    axes[0].set_ylabel("Effective radius / R₀")
+    axes[0].set_title("Projected invasion")
+    origins = res["origins_frames"]
+    for ax, cond in zip(axes[1:], ("control", "mmp_inhibitor"), strict=True):
+        keys = [k for k in res["spheroids"] if k.startswith(cond + "/")]
+        for m, c in mcol.items():
+            v = [np.mean([np.mean(res["spheroids"][k]["origins"][str(o)][m]) for k in keys])
+                 for o in origins]
+            ax.plot(origins, v, "o-", color=c, ms=3, label=m)
+        ax.set_xlabel("Forecast origin (h)")
+        ax.set_title(f"{cond.replace('_', ' ')} (n = {len(keys)})")
+        ax.margins(0.08)
+    axes[1].set_ylabel("Mean |error| / R₀")
+    axes[2].legend(loc="upper left", bbox_to_anchor=(1.0, 1.0), fontsize=7)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path, default=ROOT / "reports/experiments")
@@ -186,6 +227,9 @@ def main() -> None:
         tab = twin_tables(res, args.dir / "twin_fd_loo_summary.csv")
         fig_twin(res, tab, args.figdir / "forecast_rmse_by_horizon.png")
         fig_params(res, args.figdir / "parameter_trajectories.png")
+    sph = args.dir / "spheroid_twin.json"
+    if sph.exists():
+        fig_spheroids(json.loads(sph.read_text()), args.figdir / "spheroid_twin.png")
     act = args.dir / "active_sensing.json"
     if act.exists():
         rows = active_tables(json.loads(act.read_text()), args.dir / "active_sensing_summary.csv")
