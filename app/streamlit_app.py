@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from digital_twin.config import load_config, setup  # noqa: E402
+from digital_twin.config import fold_setup, load_config, setup  # noqa: E402
 from digital_twin.twin import DigitalTwin, ReplayStream, TwinConfig, fd_propagator  # noqa: E402
 
 FRAME_H = 1 / 3
@@ -42,11 +42,10 @@ def load():
 @st.cache_resource
 def replay(k: int, upto: int, horizon: int):
     """Run the twin through frames 0..upto; keep per-step summaries and forecasts."""
-    from run_digital_twin import fold_setup
-
     cfg, exps, sim = load()
     tc = cfg["twin"]
-    phis, pod, obs_sd = fold_setup(exps, sim, cfg, k)
+    fs = fold_setup(exps, sim, cfg, {k})
+    phis, pod, obs_sd = fs.phis, fs.pod, fs.obs_sd
     twin = DigitalTwin(fd_propagator(sim), pod, phis.mean(0), np.asarray(tc["prior_sd_log"]),
                        TwinConfig(n_members=tc["n_members"], obs_sd=obs_sd,
                                   inflation=tc["inflation"], param_jitter=tc["param_jitter"],

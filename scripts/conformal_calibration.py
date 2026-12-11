@@ -1,17 +1,25 @@
-"""Cross-experiment conformal calibration of Track A twin forecasts.
+"""Experiment-level conformal calibration of Track A twin forecasts (protocol v2).
 
 For every held-out experiment the frame-insertion twin (as in
-run_digital_twin.py) forecasts from each origin. At sampled occupied pixels
-the normalised score s = |y − μ| / σ is stored, with μ the ensemble mean and
-σ² = ensemble variance + observation-noise variance.
+run_digital_twin.py) forecasts from each origin. At every scored pixel
+(occupied in the truth or in the forecast) the normalised error
+s = |y − μ| / σ is formed, with μ the ensemble mean and σ² = ensemble variance
++ observation-noise variance.
 
-Calibration for experiment k uses only the scores of the other seven
-experiments at the same origin and horizon: q = the ⌈(n + 1)·0.9⌉/n empirical
-quantile, interval μ ± q σ. The raw ensemble interval (q = 1.645, Gaussian)
-is reported alongside. Pixels within one field are correlated, so the
-exchangeable units are experiments; with eight of them the usual finite-sample
-coverage guarantee does not hold at pixel level, and coverage is reported as
-measured.
+Calibration for experiment k uses the other seven experiments at the same
+origin and horizon, each reduced to one score (``digital_twin.calibration``):
+``fraction`` (the 90th percentile of s within the experiment) or ``max``. The
+conformal quantile is taken across experiments, never across pixels. Seven
+calibration experiments support an experiment-level level of at most 7/8; the
+90 % level is reported as unsupported. For ``fraction`` at level 7/8 the
+statement is: if experiments are exchangeable, a new experiment has at least
+90 % of its scored pixels inside μ ± q σ with probability at least 0.875.
+Initial geometry differs between experiments, so exchangeability is only
+approximate.
+
+Reported alongside, for comparison only: the raw ensemble interval
+(q = 1.645) and the pre-v2 pixel-pooled quantile, which treats correlated
+pixels as exchangeable and carries no finite-sample guarantee.
 """
 
 from __future__ import annotations
@@ -24,22 +32,22 @@ from pathlib import Path
 import jax
 import numpy as np
 
-from digital_twin.config import load_config, setup
+from digital_twin.calibration import conformal_quantile, experiment_score, max_level
+from digital_twin.config import fold_setup, load_config, setup
 from digital_twin.twin import DigitalTwin, ReplayStream, TwinConfig, fd_propagator
 
 ROOT = Path(__file__).resolve().parents[1]
 log = logging.getLogger("conformal")
 ORIGINS = (12, 24, 36, 48)
 HORIZONS = (3, 12, 24)  # frames: 1, 4 and 8 h
-PIXELS = 1500
-LEVEL = 0.9
+PIXEL_LEVEL = 0.9    # beta: fraction of a field's pixels to cover
+LEVELS = (0.75, 0.875, 0.9)  # experiment-level confidence 1 − alpha
 
 
 def collect(exps, sim, cfg, k, seed) -> dict:
-    from run_digital_twin import fold_setup
-
     tc = cfg["twin"]
-    phis, pod, obs_sd = fold_setup(exps, sim, cfg, k)
+    fs = fold_setup(exps, sim, cfg, {k})
+    phis, pod, obs_sd = fs.phis, fs.pod, fs.obs_sd
     twin = DigitalTwin(fd_propagator(sim), pod, phis.mean(0), np.asarray(tc["prior_sd_log"]),
                        TwinConfig(n_members=tc["n_members"], obs_sd=obs_sd,
                                   inflation=tc["inflation"], param_jitter=tc["param_jitter"],
@@ -47,7 +55,6 @@ def collect(exps, sim, cfg, k, seed) -> dict:
     frames = exps[k].density
     stream = ReplayStream(frames)
     twin.initialize(stream.reveal(0), 0)
-    rng = np.random.default_rng(seed + k)
     out = {}
     for k0 in ORIGINS:
         while twin.time < k0:
@@ -61,10 +68,8 @@ def collect(exps, sim, cfg, k, seed) -> dict:
             mu = ens[:, h - 1].mean(0).ravel()
             sd = np.sqrt(ens[:, h - 1].var(0).ravel() + obs_sd**2)
             y = frames[k0 + h].ravel()  # scoring only
-            occ = np.flatnonzero((y > 0) | (mu > 0.1 * obs_sd))
-            idx = rng.choice(occ, min(PIXELS, occ.size), replace=False)
-            out[f"{k0}_{h}"] = {"y": y[idx].tolist(), "mu": mu[idx].tolist(),
-                                "sd": sd[idx].tolist()}
+            occ = np.flatnonzero((y > 0) | (mu > 0.1 * obs_sd))  # all scored pixels
+            out[f"{k0}_{h}"] = {"y": y[occ], "mu": mu[occ], "sd": sd[occ]}
     return out
 
 
@@ -77,19 +82,33 @@ def calibrate(store: dict) -> dict:
         for k in exps:
             if key not in store[k]:
                 continue
-            test = {v: np.asarray(store[k][key][v]) for v in ("y", "mu", "sd")}
-            cal = np.concatenate([np.abs(np.asarray(store[j][key]["y"])
-                                         - np.asarray(store[j][key]["mu"]))
-                                  / np.asarray(store[j][key]["sd"])
-                                  for j in exps if j != k and key in store[j]])
-            n = cal.size
-            q = np.quantile(cal, min(1.0, np.ceil((n + 1) * LEVEL) / n), method="higher")
-            err = np.abs(test["y"] - test["mu"])
-            rows.append({"experiment": k, "q": float(q),
-                         "conformal_coverage": float(np.mean(err <= q * test["sd"])),
-                         "conformal_width": float(np.mean(2 * q * test["sd"])),
-                         "raw_coverage": float(np.mean(err <= 1.645 * test["sd"])),
-                         "raw_width": float(np.mean(2 * 1.645 * test["sd"]))})
+            t = store[k][key]
+            err = np.abs(t["y"] - t["mu"])
+            cal = [j for j in exps if j != k and key in store[j]]
+            row = {"experiment": k, "n_calibration_experiments": len(cal),
+                   "raw_coverage": float(np.mean(err <= 1.645 * t["sd"])),
+                   "raw_width": float(np.mean(2 * 1.645 * t["sd"]))}
+            pooled = np.concatenate([np.abs(store[j][key]["y"] - store[j][key]["mu"])
+                                     / store[j][key]["sd"] for j in cal])
+            n = pooled.size
+            q = float(np.quantile(pooled, min(1.0, np.ceil((n + 1) * 0.9) / n), method="higher"))
+            row["pixel_pooled_pre_v2"] = {"q": q, "coverage": float(np.mean(err <= q * t["sd"])),
+                                          "width": float(np.mean(2 * q * t["sd"]))}
+            for kind in ("fraction", "max"):
+                scores = [experiment_score(store[j][key]["y"], store[j][key]["mu"],
+                                           store[j][key]["sd"], kind, PIXEL_LEVEL) for j in cal]
+                own = experiment_score(t["y"], t["mu"], t["sd"], kind, PIXEL_LEVEL)
+                for level in LEVELS:
+                    q = conformal_quantile(scores, level)
+                    name = f"{kind}@{level:g}"
+                    if q is None:
+                        row[name] = {"supported": False, "max_level": max_level(len(cal))}
+                        continue
+                    row[name] = {"supported": True, "q": q, "held_out_score": own,
+                                 "event_holds": bool(own <= q),
+                                 "coverage": float(np.mean(err <= q * t["sd"])),
+                                 "width": float(np.mean(2 * q * t["sd"]))}
+            rows.append(row)
         res[key] = rows
     return res
 
@@ -98,7 +117,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--config", type=Path, default=ROOT / "configs/mdck.yaml")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--out", type=Path, default=ROOT / "reports/experiments/conformal_twin.json")
+    p.add_argument("--out", type=Path, default=ROOT / "reports/experiments/v2/conformal_twin.json")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     cfg = load_config(args.config)
@@ -111,14 +130,17 @@ def main() -> None:
     res = calibrate(store)
     for key, rows in res.items():
         o, h = (int(x) for x in key.split("_"))
-        log.info("origin %2d h, horizon %d h: raw coverage %.3f (width %.0f) -> conformal %.3f "
-                 "(width %.0f)", o // 3, h // 3, np.mean([r["raw_coverage"] for r in rows]),
-                 np.mean([r["raw_width"] for r in rows]),
-                 np.mean([r["conformal_coverage"] for r in rows]),
-                 np.mean([r["conformal_width"] for r in rows]))
-    args.out.write_text(json.dumps({"level": LEVEL, "origins": ORIGINS, "horizons": HORIZONS,
-                                    "pixels_per_cell": PIXELS, "seed": args.seed,
-                                    "results": res}, indent=1) + "\n")
+        f = [r["fraction@0.875"] for r in rows]
+        log.info("origin %2d h, horizon %d h: raw cov %.3f | pixel-pooled cov %.3f | "
+                 "experiment-level fraction@0.875: event %d/%d, cov %.3f, width %.0f",
+                 o // 3, h // 3, np.mean([r["raw_coverage"] for r in rows]),
+                 np.mean([r["pixel_pooled_pre_v2"]["coverage"] for r in rows]),
+                 sum(x["event_holds"] for x in f), len(f), np.mean([x["coverage"] for x in f]),
+                 np.mean([x["width"] for x in f]))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps({"protocol": "v2-experiment-level", "pixel_level": PIXEL_LEVEL,
+                                    "levels": LEVELS, "origins": ORIGINS, "horizons": HORIZONS,
+                                    "seed": args.seed, "results": res}, indent=1) + "\n")
     log.info("wrote %s", args.out)
 
 

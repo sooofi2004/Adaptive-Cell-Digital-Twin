@@ -1,0 +1,9 @@
+experiment,geometry,v1_uncorrected,v1_pooled,v1_geometry,v2_uncorrected,v2_pooled,v2_geometry,v2_selected,v2_selected_candidate,v2_lambda_pooled,v2_lambda_geometry,inner_geometry_wins_of_7
+1,circular,353.06,343.56,329.93,353.06,336.64,330.46,330.46,geometry:0.01,0.01,0.01,7
+2,circular,336.44,326.18,323.9,336.44,324.78,326.07,326.07,geometry:0.01,0.0,0.01,6
+3,triangular,302.96,308.64,299.7,302.96,306.98,298.18,298.18,geometry:0.01,0.0,0.01,5
+4,triangular,302.08,310.82,297.75,302.08,309.98,295.87,295.87,geometry:0.01,0.0,0.01,5
+5,circular,350.13,342.77,335.97,350.13,337.43,338.18,338.18,geometry:0.001,0.0,0.0,6
+6,circular,388.43,362.33,336.89,388.43,362.68,333.41,333.41,geometry:0.01,0.0,0.01,7
+7,triangular,290.28,299.12,285.77,290.28,300.29,286.23,286.23,geometry:0.01,0.0,0.01,5
+8,triangular,282.01,293.15,272.79,282.01,294.49,272.43,272.43,geometry:0.01,0.0,0.01,5

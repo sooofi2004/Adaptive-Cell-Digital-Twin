@@ -16,8 +16,15 @@ here is a clinical model or has been clinically validated.
   conditioned discrepancy model (mean RMSE 310 cells mm⁻², vs 326 uncorrected
   and 513–768 for persistence). Sequential parameter assimilation did not beat
   it on RMSE or front position; the PI-DeepONet is worse than persistence.
-  Cross-experiment conformal calibration brings 90 % intervals from 45–66 % to
-  90 % mean coverage.
+  The correction's advantage holds under nested, cross-fitted validation
+  (protocol v2: 310.1 vs 325.7, all 8 folds improved). Calibrated with
+  experiments as the units, intervals cover 91–95 % of held-out pixels; the
+  supported experiment-level level is 0.875, not 90 % (protocol v2).
+
+> **Protocol v2.** `reports/PHASE1_PROTOCOL_V2.md` corrects the MDCK grid
+> spacing, the operator-twin fold exclusions, the discrepancy model selection
+> and the calibration unit. Sections 4.1–4.14 below are historical (pre-v2)
+> unless marked; v2 results are in `reports/experiments/v2/`.
 - **Track B (MV3).** A constant-speed front is rejected; fronts decelerate, and
   diffusive (r → 0 Fisher–KPP) spreading explains most of the slowdown. The
   pooled population curve forecasts better than per-spheroid updating.
@@ -191,7 +198,8 @@ Findings:
   onto POD coefficients fixed this. These runs are not part of the reported
   tables.
 - **Uncertainty is under-dispersed.** 90 % pixel-level predictive intervals
-  covered 51–66 % of observations (twin 65.5 %, mean width 488); cross-experiment calibration (4.7) restores 90 %.
+  covered 51–66 % of observations (twin 65.5 %, mean width 488); see 4.7 and
+  protocol v2 for calibration.
 
 ### 4.3 Parameters
 
@@ -325,7 +333,12 @@ Findings:
   but no camera or pixel size (the 0.62 µm pixel stated in the paper belongs to
   the microfluidic setup), so values stay in pixels.
 
-### 4.7 Calibrated forecast intervals, Track A (`reports/experiments/conformal_twin.json`)
+### 4.7 Calibrated forecast intervals, Track A (`reports/experiments/conformal_twin.json`) — historical, superseded
+
+*Superseded by protocol v2 (`reports/PHASE1_PROTOCOL_V2.md` §4.4). The method
+below pools pixel scores; correlated pixels are not exchangeable units, so the
+coverage below is an empirical pixel coverage, not a 90 % guarantee. With seven
+calibration experiments, the largest supported experiment-level level is 0.875.*
 
 The twin's raw 90 % intervals covered 45–66 % of held-out pixels. For each
 held-out experiment, a multiplier q on the predictive SD (ensemble variance +
@@ -362,7 +375,13 @@ The frame-insertion twin wins against the offline model in 8.3 ± 1.2 of 40
 fold × origin cases. The conclusions of 4.2 do not depend on the seed; the
 EnKF state-update variants are the most seed-sensitive.
 
-### 4.9 Model-discrepancy correction, Track A (`reports/experiments/discrepancy*.json`)
+### 4.9 Model-discrepancy correction, Track A (`reports/experiments/discrepancy*.json`) — historical
+
+*Pre-v2 protocol: residuals used an in-sample prior and the geometry-conditioned
+variant was chosen after seeing outer results. Under nested, cross-fitted
+validation (protocol v2, §4.3 of `reports/PHASE1_PROTOCOL_V2.md`) inner
+selection picks the geometry-conditioned correction in all 8 folds, with mean
+RMSE 310.1 vs 325.7 uncorrected.*
 
 A ridge correction δ(features of the PDE forecast: density, its square,
 Laplacian, products with horizon) is fitted to observed − forecast residuals of
@@ -451,7 +470,10 @@ and a minority lie largely outside all of them, which no growth model fitted
 to the pre-operative scan alone captured. The metric is our reimplementation;
 the official PredictGBM pipeline was not run. Not a clinical tool.
 
-### 4.12 Twin combined with the discrepancy correction, Track A (`reports/experiments/twin_discrepancy.json`)
+### 4.12 Twin combined with the discrepancy correction, Track A (`reports/experiments/twin_discrepancy.json`) — historical
+
+*Not re-evaluated under protocol v2: the offline residuals here use an
+in-sample prior and the inner penalty selection is not nested.*
 
 The geometry-conditioned correction of 4.9 was retrained on residuals of twin
 (frame insertion + parameter EnKF) forecasts of the same-geometry training
@@ -539,7 +561,7 @@ use. One seed and one fold, so this is indicative only.
 | Information-based scheduling, equal budgets | implemented, tested, evaluated |
 | Direct vs autoregressive operator rollouts | evaluated (one fold) |
 | Model-discrepancy correction | implemented, evaluated (geometry-conditioned version improves all 8 folds) |
-| Conformal calibration (cross-experiment) | implemented, evaluated (Track A) |
+| Conformal calibration | experiment-level (protocol v2), evaluated (Track A); 90 % experiment-level level unsupported with 8 experiments |
 | Extended PDEs (haptotaxis, ECM, flow, multi-population) | not implemented; not supported by MDCK data |
 | Track B, MV3 spheroids | implemented, tested, evaluated: constant-speed model rejected; decelerating model and dispersal-robust observable added |
 | Track B, A549 / cross-matrix / transfer | not possible: no raw A549 or other-matrix time-lapse in the release |

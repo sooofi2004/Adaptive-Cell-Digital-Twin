@@ -119,7 +119,7 @@ separately.
 | POD rank by variance and predictive validation | Partial | rank 20 fixed in advance; ranks 10/20/40 compared on one experiment |
 | Compare with non-assimilated forecasting | Done | report §4.2, §4.8, §4.13 |
 | Ensemble UQ, coverage and width by horizon | Done | under-dispersed raw intervals |
-| Conformal calibration without cross-experiment leakage | Done | 90 % mean coverage (report §4.7) |
+| Conformal calibration without cross-experiment leakage | Done (protocol v2) | experiments as units; supported level 0.875, 90 % unsupported with 8 experiments (`reports/PHASE1_PROTOCOL_V2.md` §4.4) |
 | Equal-budget uniform / random / uncertainty / identifiability schedules | Done | no gain (report §4.4) |
 | Discrepancy correction tested on independent data | Done | geometry-conditioned version improves all 8 folds (report §4.9, §4.12) |
 

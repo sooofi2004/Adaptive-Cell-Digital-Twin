@@ -1,8 +1,12 @@
 """Leave-one-experiment-out evaluation of the MDCK digital twin.
 
 For each held-out experiment, POD, parameter prior and observation-noise level
-are built from the other experiments only. Methods compared at each forecast
-origin (all forecasts run to the last frame):
+are built from the other experiments only (``digital_twin.config.fold_setup``).
+With ``--forecaster operator`` all of the operator's test experiments are
+withheld from those quantities, not only the one being forecast (protocol v2;
+before v2 the other test experiment entered the POD basis and noise level).
+
+Methods compared at each forecast origin (all forecasts run to the last frame):
 
   persistence        last revealed frame
   offline_pde        Fisher–KPP from the last revealed frame, prior-mean parameters
@@ -32,24 +36,14 @@ import jax
 import numpy as np
 
 from digital_twin import metrics
-from digital_twin.config import fit_experiment, load_config, setup
+from digital_twin.config import excluded_experiments, fold_setup, load_config, setup
 from digital_twin.experiments import run_replay
-from digital_twin.pod import fit_pod
 from digital_twin.twin import DigitalTwin, TwinConfig, fd_propagator, operator_propagator
 
 ROOT = Path(__file__).resolve().parents[1]
 log = logging.getLogger("twin")
 METHODS = ("persistence", "offline_pde", "enkf_state", "enkf_state_params", "pod_enkf_reduced",
            "twin_param")
-
-
-def fold_setup(exps, sim, cfg, test_k):
-    train = {k: e for k, e in exps.items() if k != test_k}
-    phis = np.stack([fit_experiment(sim, e, cfg).phi for e in train.values()])
-    snaps = np.concatenate([e.density for e in train.values()])
-    pod = fit_pod(snaps, rank=cfg["twin"]["pod_rank"])
-    obs_sd = float(np.mean([metrics.noise_sd_estimate(e.density) for e in train.values()]))
-    return phis, pod, obs_sd
 
 
 def main() -> None:
@@ -83,13 +77,19 @@ def main() -> None:
                "folds": {}}
     for k in held_out:
         t0 = time.time()
-        phis, pod, obs_sd = fold_setup(exps, sim, cfg, k)
+        exclude = excluded_experiments(k, args.forecaster, cfg["operator"]["test_experiments"])
+        fs = fold_setup(exps, sim, cfg, exclude)
+        phis, pod, obs_sd = fs.phis, fs.pod, fs.obs_sd
         if bundle is not None:
-            phis = np.stack([np.log(v) for kk, v in bundle_fits(args).items() if kk != k])
+            fits = bundle_fits(args)
+            if exclude & set(fits):
+                raise ValueError(f"operator bundle was fitted on held-out {exclude & set(fits)}")
+            phis = np.stack([np.log(v) for v in fits.values()])
         prior_mean, prior_sd = phis.mean(0), np.asarray(tc["prior_sd_log"])
         frames = exps[k].density
         common = dict(obs_sd=obs_sd, dx=dx, front_threshold=ev["front_threshold"])
-        fold = {"obs_sd": obs_sd, "prior_mean_physical": np.exp(prior_mean).tolist(),
+        fold = {"train_experiments": list(fs.train_ids), "obs_sd": obs_sd,
+                "prior_mean_physical": np.exp(prior_mean).tolist(),
                 "pod_rank": pod.rank,
                 "pod_floor_rmse": metrics.rmse(pod.reconstruct(pod.project(frames)), frames)}
         fold["persistence"] = run_replay(frames, ev["origins"], **common)

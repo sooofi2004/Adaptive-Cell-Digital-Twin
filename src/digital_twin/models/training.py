@@ -24,7 +24,7 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from ..data.mdck import MDCKExperiment
+from ..data.mdck import DOMAIN_UM, MDCKExperiment
 from ..physics.fisher_kpp import Scales
 from ..pod import POD
 from . import deeponet as don
@@ -82,7 +82,7 @@ def train_operator(train: dict[int, MDCKExperiment], theta_fits: dict[int, np.nd
                    pod: POD, op_cfg: don.OperatorConfig, cfg: TrainConfig) -> OperatorBundle:
     exps = list(train.values())
     e0 = exps[0]
-    scales = Scales(length=float(e0.x_um[-1] + e0.x_um[0]),  # field-of-view width
+    scales = Scales(length=DOMAIN_UM,  # physical field-of-view width, not derived from coordinates
                     time=cfg.horizon_frames * e0.dt_h,
                     density=float(max(e.density.max() for e in exps)))
     phis = np.stack([theta_fits[k] for k in train])

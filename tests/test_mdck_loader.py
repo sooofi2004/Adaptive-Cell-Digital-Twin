@@ -53,3 +53,49 @@ def test_downsample_preserves_mean():
     small = exp.downsample(3)
     assert small.density.shape == (3, 50, 50)
     np.testing.assert_allclose(small.density.mean(), d.mean())
+
+
+def _synthetic(n_t=2):
+    g = mdck.cell_centres_um()
+    rng = np.random.default_rng(0)
+    return mdck.MDCKExperiment(1, "circular", rng.random((n_t, mdck.NY, mdck.NX)), g, g.copy(),
+                               np.arange(n_t) * mdck.FRAME_MIN / 60.0)
+
+
+def test_grid_is_cell_centred_at_box_stride():
+    g = mdck.cell_centres_um()
+    assert g.shape == (mdck.NX,)
+    np.testing.assert_allclose(np.diff(g), 29.2, rtol=0, atol=1e-9)  # 58.4 µm boxes, 50 % overlap
+    assert g[0] == pytest.approx(14.6) and g[-1] == pytest.approx(4365.4)
+    assert mdck.NX * (g[1] - g[0]) == pytest.approx(mdck.DOMAIN_UM)  # cells tile the field
+
+
+def test_downsampled_grid_keeps_extent():
+    e = _synthetic().downsample(3)
+    np.testing.assert_allclose(np.diff(e.x_um), 87.6, atol=1e-9)
+    assert e.dx_um == pytest.approx(87.6)
+    assert e.x_um[0] == pytest.approx(43.8) and e.x_um[-1] == pytest.approx(4380 - 43.8)
+    assert e.x_um.size * e.dx_um == pytest.approx(mdck.DOMAIN_UM)
+
+
+def test_solver_spacing_matches_data_coordinates():
+    # The simulator receives exp.dx_um; a quadratic field must give Δ(x² + y²) = 4 in the
+    # interior when evaluated with the data's own coordinates.
+    from digital_twin.physics.fisher_kpp import laplacian
+
+    e = _synthetic().downsample(3)
+    yy, xx = np.meshgrid(e.y_um, e.x_um, indexing="ij")
+    lap = np.asarray(laplacian(xx**2 + yy**2, e.dx_um))
+    np.testing.assert_allclose(lap[1:-1, 1:-1], 4.0, rtol=1e-3)  # float32 by default
+
+
+def test_front_distance_in_micrometres():
+    from digital_twin.metrics import front_distance
+
+    e = _synthetic().downsample(3)
+    yy, xx = np.meshgrid(e.y_um, e.x_um, indexing="ij")
+    r = np.hypot(xx - 2190.0, yy - 2190.0)
+    shift = 4 * e.dx_um
+    d = front_distance((r < 1000.0).astype(float), (r < 1000.0 + shift).astype(float), 0.5,
+                       e.dx_um)
+    assert d == pytest.approx(shift, rel=0.15)
