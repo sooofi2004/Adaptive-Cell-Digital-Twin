@@ -1,0 +1,196 @@
+"""Tables and figures from reports/experiments/*.json (Track A).
+
+Writes CSV summaries to reports/experiments/ and PNG figures to reports/figures/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+FRAME_H = 1.0 / 3.0
+LABELS = {"persistence": "Persistence", "offline_pde": "Fisher–KPP, no assimilation",
+          "enkf_state": "EnKF, state only", "enkf_state_params": "EnKF, state + parameters",
+          "pod_enkf_reduced": "POD-EnKF, reduced state",
+          "twin_param": "Twin: frame insertion + parameter EnKF"}
+COLORS = {"persistence": "#9e9e9e", "offline_pde": "#4c72b0", "enkf_state": "#8fb3d9",
+          "enkf_state_params": "#c44e52", "pod_enkf_reduced": "#dd8452",
+          "twin_param": "#2a9d8f"}
+
+
+def style():
+    plt.rcParams.update({"font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9,
+                         "legend.fontsize": 8, "xtick.labelsize": 7, "ytick.labelsize": 7,
+                         "axes.spines.top": False, "axes.spines.right": False,
+                         "legend.frameon": False, "savefig.dpi": 300,
+                         "savefig.bbox": "tight", "axes.titlelocation": "left"})
+
+
+def twin_tables(res: dict, out_csv: Path) -> dict:
+    folds = res["folds"]
+    methods = [m for m in LABELS if m in next(iter(folds.values()))]
+    origins = sorted(int(o) for o in next(iter(folds.values()))[methods[0]]["origins"])
+    rows, curves = [], {}
+    for m in methods:
+        for o in origins:
+            per = np.array([f[m]["origins"][str(o)]["rmse"] for f in folds.values()])  # (E, H)
+            fr = np.array([f[m]["origins"][str(o)]["front_um"] for f in folds.values()])
+            cov = [f[m]["origins"][str(o)]["coverage90"] for f in folds.values()]
+            cov = np.array(cov) if cov[0] else None
+            curves[(m, o)] = per
+            for h in range(per.shape[1]):
+                rows.append({"method": m, "origin_h": round(o * FRAME_H, 2),
+                             "horizon_h": round((h + 1) * FRAME_H, 2),
+                             "rmse_mean": per[:, h].mean(), "rmse_sd": per[:, h].std(ddof=1),
+                             "front_um_mean": np.nanmean(fr[:, h]),
+                             "coverage90_mean": cov[:, h].mean() if cov is not None else "",
+                             "n_experiments": per.shape[0]})
+    with out_csv.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    return {"methods": methods, "origins": origins, "curves": curves}
+
+
+def fig_twin(res: dict, tab: dict, path: Path, panel_origins=(12, 36)):
+    # Methods:
+    # 1. Leave-one-experiment-out over the 8 MDCK experiments (50 x 50 block averages).
+    # 2. Each method forecasts from the stated origin to the last frame using frames <= origin.
+    # 3. RMSE of the ensemble mean (or point forecast) against the held-out frames, density units.
+    # 4. Lines: mean over experiments; band: +/- 1 SD across experiments.
+    fig, axes = plt.subplots(1, len(panel_origins), figsize=(7.2, 2.7), sharey=True)
+    for ax, o in zip(axes, panel_origins, strict=True):
+        for m in tab["methods"]:
+            per = tab["curves"][(m, o)]
+            h = np.arange(1, per.shape[1] + 1) * FRAME_H
+            mu, sd = per.mean(0), per.std(0, ddof=1)
+            ax.plot(h, mu, color=COLORS[m], lw=2.0 if m == "twin_param" else 1.3,
+                    label=LABELS[m])
+            ax.fill_between(h, mu - sd, mu + sd, color=COLORS[m], alpha=0.12, lw=0)
+        ax.set_xlabel("Forecast horizon (h)")
+        ax.set_title(f"Forecast issued at {o * FRAME_H:.0f} h")
+        ax.margins(x=0.02)
+    axes[0].set_ylabel("RMSE (density units)")
+    axes[-1].legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def fig_params(res: dict, path: Path):
+    # Methods:
+    # 1. Twin (frame insertion + parameter EnKF) assimilating every frame of each experiment.
+    # 2. Line: ensemble mean of each physical parameter after each analysis; band: ensemble 5-95 %
+    #    range approximated as mean log +/- 1.645 SD in log space.
+    # 3. Prior mean is the average log-parameter of the other seven experiments' fits.
+    names = [("D", "Diffusivity D (µm² h⁻¹)"), ("r", "Growth rate r (h⁻¹)"),
+             ("K", "Carrying capacity K")]
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.4))
+    for k, f in res["folds"].items():
+        p = f["twin_param"]["params"]
+        t = np.array([q["frame"] for q in p]) * FRAME_H
+        mlog = np.array([q["mean_log"] for q in p])
+        slog = np.array([q["sd_log"] for q in p])
+        circ = int(k) in (1, 2, 5, 6)
+        c = "#4c72b0" if circ else "#dd8452"
+        for i, ax in enumerate(axes):
+            ax.plot(t, np.exp(mlog[:, i]), color=c, lw=1.0)
+            ax.fill_between(t, np.exp(mlog[:, i] - 1.645 * slog[:, i]),
+                            np.exp(mlog[:, i] + 1.645 * slog[:, i]), color=c, alpha=0.08, lw=0)
+    for ax, (_, lab) in zip(axes, names, strict=True):
+        ax.set_xlabel("Time assimilated (h)")
+        ax.set_title(lab)
+    axes[0].plot([], [], color="#4c72b0", label="circular")
+    axes[0].plot([], [], color="#dd8452", label="triangular")
+    axes[0].legend(loc="upper right")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def active_tables(res: dict, out_csv: Path) -> list[dict]:
+    runs = res["runs"]
+    rows = []
+    for b in sorted({r["budget"] for r in runs}):
+        for s in ("uniform", "random", "uncertainty", "identifiability"):
+            sel = [r for r in runs if r["budget"] == b and r["strategy"] == s]
+            if not sel:
+                continue
+            # average random seeds within an experiment first
+            exps = sorted({r["experiment"] for r in sel})
+            rm = [np.mean([np.mean(r["scores"]["rmse"]) for r in sel if r["experiment"] == e])
+                  for e in exps]
+            sd = np.array([np.mean([r["final_param"]["sd_log"] for r in sel
+                                    if r["experiment"] == e], axis=0) for e in exps])
+            cov = [np.mean([np.mean(r["scores"]["coverage90"]) for r in sel
+                            if r["experiment"] == e]) for e in exps]
+            rows.append({"budget": b, "strategy": s, "rmse_mean": np.mean(rm),
+                         "rmse_sd": np.std(rm, ddof=1), "sd_logD": sd[:, 0].mean(),
+                         "sd_logr": sd[:, 1].mean(), "sd_logK": sd[:, 2].mean(),
+                         "coverage90": np.mean(cov), "n_experiments": len(exps)})
+    with out_csv.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    return rows
+
+
+def fig_active(rows: list[dict], path: Path):
+    # Methods:
+    # 1. Each strategy assimilates B frames chosen in 0-16 h (plus the first frame) per experiment.
+    # 2. After 16 h the ensemble forecasts to the last frame (25.3 h); RMSE averaged over them.
+    # 3. Random schedules: mean of three seeds per experiment; points: mean over experiments.
+    # 4. Right: posterior SD of log D after the last assimilated frame, mean over experiments.
+    col = {"uniform": "#4c72b0", "random": "#9e9e9e", "uncertainty": "#55a868",
+           "identifiability": "#c44e52"}
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.6))
+    for s, c in col.items():
+        sel = [r for r in rows if r["strategy"] == s]
+        if not sel:
+            continue
+        b = [r["budget"] for r in sel]
+        axes[0].plot(b, [r["rmse_mean"] for r in sel], "o-", color=c, label=s, ms=4)
+        axes[1].plot(b, [r["sd_logD"] for r in sel], "o-", color=c, ms=4)
+    axes[0].set_ylabel("Forecast RMSE, 16–25 h")
+    axes[1].set_ylabel("Posterior SD of log D")
+    for ax in axes:
+        ax.set_xlabel("Observation budget (frames)")
+        ax.set_xticks(sorted({r["budget"] for r in rows}))
+        ax.margins(0.08)
+    axes[0].set_title("Forecast error under equal budgets")
+    axes[1].set_title("Diffusivity uncertainty")
+    axes[0].legend(loc="upper right")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--dir", type=Path, default=ROOT / "reports/experiments")
+    p.add_argument("--figdir", type=Path, default=ROOT / "reports/figures")
+    args = p.parse_args()
+    style()
+    args.figdir.mkdir(parents=True, exist_ok=True)
+    twin = args.dir / "twin_fd_loo.json"
+    if twin.exists():
+        res = json.loads(twin.read_text())
+        tab = twin_tables(res, args.dir / "twin_fd_loo_summary.csv")
+        fig_twin(res, tab, args.figdir / "forecast_rmse_by_horizon.png")
+        fig_params(res, args.figdir / "parameter_trajectories.png")
+    act = args.dir / "active_sensing.json"
+    if act.exists():
+        rows = active_tables(json.loads(act.read_text()), args.dir / "active_sensing_summary.csv")
+        fig_active(rows, args.figdir / "active_sensing.png")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,133 @@
+import numpy as np
+import pytest
+
+from digital_twin.assimilation import analysis, information_gain, predicted_covariance_reduction
+from digital_twin.pod import fit_pod
+from digital_twin.twin import DigitalTwin, FutureAccessError, ReplayStream, TwinConfig
+
+
+def _linear_gaussian(n_mem, seed=0):
+    rng = np.random.default_rng(seed)
+    n, m = 4, 6
+    mean = np.array([1.0, -0.5, 0.3, 2.0])
+    a = rng.normal(size=(n, n))
+    cov = a @ a.T / n + 0.1 * np.eye(n)
+    h = rng.normal(size=(m, n))
+    sd = 0.4
+    y = h @ (mean + 0.5) + rng.normal(0, sd, m)
+    z = rng.multivariate_normal(mean, cov, n_mem)
+    return rng, mean, cov, h, sd, y, z
+
+
+def test_enkf_matches_exact_kalman_update_for_large_ensemble():
+    rng, mean, cov, h, sd, y, z = _linear_gaussian(20000)
+    za = analysis(z, z @ h.T, y, sd, rng)
+    r = sd**2 * np.eye(len(y))
+    k = cov @ h.T @ np.linalg.inv(h @ cov @ h.T + r)
+    mean_a = mean + k @ (y - h @ mean)
+    cov_a = (np.eye(4) - k @ h) @ cov
+    np.testing.assert_allclose(za.mean(0), mean_a, atol=0.03)
+    np.testing.assert_allclose(np.cov(za.T), cov_a, atol=0.03)
+
+
+def test_covariance_reduction_matches_closed_form():
+    rng, mean, cov, h, sd, y, z = _linear_gaussian(20000, seed=1)
+    gain = predicted_covariance_reduction(z, z @ h.T, sd, slice(0, 4))
+    r = sd**2 * np.eye(len(y))
+    cov_a = cov - cov @ h.T @ np.linalg.inv(h @ cov @ h.T + r) @ h @ cov
+    exact = np.linalg.slogdet(cov)[1] - np.linalg.slogdet(cov_a)[1]
+    assert abs(gain - exact) < 0.05 * exact
+    # full-state information gain agrees when the ensemble spans the state
+    assert abs(information_gain(z @ h.T, sd) - exact) < 0.05 * exact
+
+
+def test_replay_stream_blocks_future_frames():
+    s = ReplayStream(np.arange(10.0)[:, None, None] * np.ones((1, 3, 3)))
+    s.reveal(3)
+    assert s.get(2)[0, 0] == 2.0
+    with pytest.raises(FutureAccessError):
+        s.get(4)
+    with pytest.raises(ValueError):
+        s.reveal(1)
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "insert"])
+def test_twin_recovers_growth_rate_on_linear_toy_model(mode):
+    # Fields grow exponentially at rate exp(phi_r); the twin must learn r from data.
+    shape = (6, 6)
+    rng = np.random.default_rng(3)
+    base = rng.random(shape) + 0.5
+    true_r = 0.05
+
+    def propagate(fields, phis, n):
+        rates = np.exp(phis[:, 1])[:, None, None, None]
+        steps = np.arange(1, n + 1)[None, :, None, None]
+        return fields[:, None] * np.exp(rates * steps)
+
+    frames = base[None] * np.exp(true_r * np.arange(30))[:, None, None]
+    pod = fit_pod(frames, rank=2)
+    cfg = TwinConfig(n_members=60, obs_sd=0.01, inflation=1.0, param_jitter=0.0, seed=0,
+                     state_update=mode)
+    twin = DigitalTwin(propagate, pod, np.log([1.0, 0.02, 1.0]), np.array([0.1, 0.8, 0.1]),
+                       cfg)
+    stream = ReplayStream(frames)
+    twin.initialize(stream.reveal(0), 0)
+    for k in range(1, 30):
+        twin.advance_to(k)
+        twin.assimilate(stream.reveal(k))
+    r_est = np.exp(twin.phis()[:, 1])
+    assert abs(r_est.mean() - true_r) < 0.1 * true_r
+    assert r_est.std() < 0.2 * true_r
+
+
+def test_woodbury_and_observation_space_branches_agree():
+    from digital_twin.assimilation import _apply_inverse
+
+    rng = np.random.default_rng(5)
+    s = rng.normal(size=(8, 30))  # more observations than members -> Woodbury branch
+    x = rng.normal(size=(3, 30))
+    direct = np.linalg.solve(np.eye(30) + s.T @ s, x.T).T
+    np.testing.assert_allclose(_apply_inverse(s, x), direct, rtol=1e-10)
+
+
+def test_replay_parameters_do_not_depend_on_future_frames():
+    from digital_twin.experiments import run_replay
+
+    shape = (5, 5)
+    base = np.random.default_rng(4).random(shape) + 0.5
+    frames = base[None] * np.exp(0.03 * np.arange(20))[:, None, None]
+
+    def propagate(fields, phis, n):
+        rates = np.exp(phis[:, 1])[:, None, None, None]
+        return fields[:, None] * np.exp(rates * np.arange(1, n + 1)[None, :, None, None])
+
+    pod = fit_pod(frames, rank=2)
+    corrupted = frames.copy()
+    corrupted[11:] = 1e6  # future frames after the origin
+    outs = []
+    for f in (frames, corrupted):
+        twin = DigitalTwin(propagate, pod, np.log([1.0, 0.02, 1.0]), np.array([0.1, 0.5, 0.1]),
+                           TwinConfig(n_members=20, obs_sd=0.01, seed=0))
+        outs.append(run_replay(f, [10], twin=twin, obs_sd=0.01, dx=1.0, front_threshold=0.5))
+    assert outs[0]["params"] == outs[1]["params"]
+
+
+@pytest.mark.parametrize("strategy", ["uniform", "random", "uncertainty", "identifiability"])
+def test_schedules_spend_budget_and_end_at_origin(strategy):
+    from digital_twin.experiments import run_schedule
+
+    base = np.random.default_rng(6).random((5, 5)) + 0.5
+    frames = base[None] * np.exp(0.03 * np.arange(30))[:, None, None]
+
+    def propagate(fields, phis, n):
+        rates = np.exp(phis[:, 1])[:, None, None, None]
+        return fields[:, None] * np.exp(rates * np.arange(1, n + 1)[None, :, None, None])
+
+    twin = DigitalTwin(propagate, fit_pod(frames, rank=2), np.log([1.0, 0.02, 1.0]),
+                       np.array([0.1, 0.5, 0.1]),
+                       TwinConfig(n_members=20, obs_sd=0.01, seed=0, state_update="insert"))
+    out = run_schedule(frames, twin, strategy, budget=5, obs_until=20, obs_sd=0.01, dx=1.0,
+                       front_threshold=0.5)
+    s = out["schedule"]
+    assert len(s) == 5 and s[-1] == 20 and s == sorted(set(s)) and s[0] >= 1
+    assert len(out["scores"]["rmse"]) == 9  # frames 21..29

@@ -11,9 +11,9 @@ observation scheduling, evaluation) with independent biological tracks:
 
 | Track | Data | Status |
 |-------|------|--------|
-| A | MDCK barrier-assay density fields (8 experiments) | baseline track |
-| B | A549/MV3 spheroid invasion and related cancer-spheroid datasets | planned |
-| C | PREDICT-GBM longitudinal MRI | optional, separate |
+| A | MDCK barrier-assay density fields (8 experiments) | implemented and evaluated |
+| B | A549/MV3 spheroid invasion and related cancer-spheroid datasets | blocked: data not obtained |
+| C | PREDICT-GBM longitudinal MRI | blocked: data not obtained |
 
 Each track has its own data adapter, observation model, units, PDE and
 priors. Physical parameters are never shared across tracks.
@@ -41,6 +41,12 @@ pytest
 ```
 
 The default experiments are sized to run on a laptop CPU.
+
+## Results
+
+Findings, including negative ones, are in
+[reports/RESEARCH_REPORT.md](reports/RESEARCH_REPORT.md); the audit of the
+original implementation is in [reports/audit/AUDIT.md](reports/audit/AUDIT.md).
 
 ## Scientific references
 

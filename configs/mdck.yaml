@@ -30,8 +30,17 @@ operator:
 
 twin:
   n_members: 40
-  obs_stride: 2
+  pod_rank: 20               # POD modes in the EnKF state and observation space
   inflation: 1.05
   param_jitter: 0.01
   prior_sd_log: [0.5, 0.5, 0.3]
   seed: 0
+
+evaluation:
+  origins: [6, 12, 24, 36, 48]   # forecast origins (frames); 20-min frames -> 2, 4, 8, 12, 16 h
+  assim_every: 1
+  front_threshold: 1000.0         # density level defining the invasion front
+  active:
+    obs_until: 48
+    budgets: [4, 8, 16]
+    random_seeds: [0, 1, 2]
