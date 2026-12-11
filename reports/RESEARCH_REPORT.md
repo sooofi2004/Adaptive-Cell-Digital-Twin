@@ -347,15 +347,47 @@ flow potentiates TGF-β/Smad signalling (descriptive; flow itself is simulated).
 Forecasting 25–70 h from the first 20 h: linear extrapolation 0.107 mean
 relative error, kinetic model 0.27, persistence 0.51.
 
-### 4.11 PREDICT-GBM pipeline check, Track C (`reports/experiments/gbm_pipeline_check.json`)
+### 4.11 PREDICT-GBM recurrence benchmark, Track C (`reports/experiments/gbm_benchmark*.{json,csv}`)
 
-Two patients (tum_gbm_001, tum_gbm_082) were streamed from the 19.5 GB archive
-without downloading it. The adapter reads segmentations, tissue maps and the
-benchmark's iso-volumetric plans; coverage of necrotic + enhancing recurrence
-by the plans is 1.000 (standard), 0.81–1.00 (model-based). Two patients test
-the pipeline only. Growth modelling was not attempted: each patient has one
-pre-operative state and one post-treatment follow-up, so the official
-benchmark protocol (all 253 patients) is the appropriate next step.
+Model (`physics/glioma.py`): heterogeneous Fisher–KPP, c_t = ∇·(D(x)∇c) + ρc(1−c),
+D = D_w(P_wm + 0.1 P_gm) (white/grey ratio assumed), zero flux at the brain
+boundary, 2 mm grid. From one pre-operative scan only the infiltration length
+λ = sqrt(D_w/ρ) is identifiable: growth is seeded at the core centroid and run
+until the simulated core (c ≥ 0.7) matches the segmented necrotic + enhancing
+volume, and λ ∈ {1, 2, 3, 5, 8, 12, 16} mm is chosen by Dice of c ≥ 0.25 with
+the whole pre-operative tumour. The plan is the region of highest c with the
+standard plan's volume. Recurrence labels are used only for scoring.
+
+The first 120 patients in archive order (TUM, RHUH and LUMIERE-derived
+cohorts) were streamed one at a time; 2 had no tumour core and 4 no necrotic
+or enhancing recurrence, leaving 114. Pre-operative fit: median Dice 0.70
+(whole tumour) and 0.74 (core); chosen λ mostly 1–5 mm (λ = 12 mm twice,
+16 mm never).
+
+| Plan (same volume) | n | Mean coverage | Median | Better / worse than standard | Wilcoxon p vs standard |
+|---|---|---|---|---|---|
+| standard | 114 | 0.808 | 0.974 | — | — |
+| this work (Fisher–KPP) | 114 | 0.812 | 0.976 | 30 / 41 | 0.91 |
+| GliODIL | 114 | 0.820 | 0.979 | 43 / 35 | 0.038 |
+| U-Net | 114 | 0.827 | 0.983 | 46 / 32 | 0.008 |
+| PINN-GBM | 114 | 0.811 | 0.980 | 35 / 41 | 0.80 |
+| SBTC | 114 | 0.807 | 0.955 | 33 / 45 | 0.46 |
+| GliomaP (TUM only) | 59 | 0.874 | 0.970 | 23 / 16 | 0.51 |
+| LMI | 113 | 0.712 | 0.845 | 19 / 77 | < 0.001 |
+
+![PREDICT-GBM coverage](figures/gbm_coverage.png)
+
+Coverage of necrotic + enhancing recurrence by each iso-volumetric plan, per
+patient; bars are medians.
+
+The simple heterogeneous Fisher–KPP plan is indistinguishable from the
+standard margin plan on this subset (p = 0.91). Among the shipped plans,
+U-Net and GliODIL are slightly better than standard before correction for
+seven comparisons (Bonferroni threshold 0.007, which neither passes). Coverage is
+bimodal: most recurrences lie inside every plan, and a minority lie largely
+outside all of them, which no growth model fitted to the pre-operative scan
+alone captured. This is 120 of 253 patients and our own reimplementation of
+the metric; the official PredictGBM pipeline was not run. Not a clinical tool.
 
 ## 5. Status of specified features
 
@@ -378,7 +410,7 @@ benchmark protocol (all 253 patients) is the appropriate next step.
 | Track B, A549 / cross-matrix / transfer | not possible: no raw A549 or other-matrix time-lapse in the release |
 | Track B, interstitial flow | reporter observation model and kinetics evaluated |
 | Track B, tumour–stroma | cross-sectional; excluded from forecasting |
-| Track C, PREDICT-GBM | adapter and coverage metric on 2 streamed patients; growth model not implemented |
+| Track C, PREDICT-GBM | heterogeneous Fisher–KPP model evaluated on 114 of the first 120 patients |
 | Streamlit replay interface | implemented (`app/streamlit_app.py`), headless test |
 | Multiple seeds | filter seeds 0–2 for Track A LOO; operator training single seed |
 
@@ -411,6 +443,7 @@ python scripts/run_spheroid_twin.py
 python scripts/evaluate_discrepancy.py
 python scripts/evaluate_discrepancy.py --by-geometry --out reports/experiments/discrepancy_by_geometry.json
 python scripts/download_datasets.py predict_gbm && python scripts/inspect_gbm.py   # needs nibabel
+python scripts/run_gbm_benchmark.py --max-patients 120                               # ~50 min, streams data
 python scripts/run_reporter_analysis.py
 python scripts/summarize_results.py
 streamlit run app/streamlit_app.py                                                  # optional

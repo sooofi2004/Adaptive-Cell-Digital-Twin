@@ -253,6 +253,57 @@ def seed_table(paths: list[Path], out_csv: Path) -> list[dict]:
     return rows
 
 
+def gbm_summary(res: dict, out_csv: Path, fig_path: Path) -> list[dict]:
+    # Methods:
+    # 1. PREDICT-GBM patients streamed in archive order; patients without necrotic or enhancing
+    #    recurrence, or that failed to load, are left out (count in the CSV).
+    # 2. Coverage = fraction of necrotic + enhancing recurrence voxels inside each plan; all plans
+    #    have the volume of the standard plan.
+    # 3. "fkpp" is this project's heterogeneous Fisher-KPP plan fitted to the pre-op scan only.
+    # 4. Points: patients; bar: median.
+    pts = {k: v for k, v in res["patients"].items() if "coverage" in v
+           and v["recurrence_voxels"] > 0}
+    from scipy.stats import wilcoxon
+
+    plans = list(dict.fromkeys(p for v in pts.values() for p in v["coverage"]))
+    rows = []
+    for pl in plans:
+        cov = np.array([v["coverage"].get(pl, np.nan) for v in pts.values()], dtype=float)
+        std = np.array([v["coverage"]["standard"] for v in pts.values()], dtype=float)
+        ok = np.isfinite(cov) & np.isfinite(std)
+        diff = cov[ok] - std[ok]
+        p_val = (float(wilcoxon(diff).pvalue) if pl != "standard" and np.any(diff != 0)
+                 else float("nan"))
+        rows.append({"plan": pl, "n": int(ok.sum()), "mean": float(cov[ok].mean()),
+                     "median": float(np.median(cov[ok])),
+                     "share_full_coverage": float(np.mean(cov[ok] >= 0.999)),
+                     "better_than_standard": int((cov[ok] > std[ok] + 1e-9).sum()),
+                     "worse_than_standard": int((cov[ok] < std[ok] - 1e-9).sum()),
+                     "wilcoxon_p_vs_standard": p_val,
+                     "excluded_patients": len(res["patients"]) - len(pts)})
+    with out_csv.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    fig, ax = plt.subplots(figsize=(7.2, 2.8))
+    rng = np.random.default_rng(0)
+    for i, pl in enumerate(plans):
+        cov = np.array([v["coverage"].get(pl, np.nan) for v in pts.values()], dtype=float)
+        cov = cov[np.isfinite(cov)]
+        c = "#c44e52" if pl == "fkpp" else "#4c72b0" if pl == "standard" else "#9e9e9e"
+        ax.scatter(i + rng.uniform(-0.15, 0.15, cov.size), cov, s=6, color=c, alpha=0.5, lw=0)
+        ax.plot([i - 0.25, i + 0.25], [np.median(cov)] * 2, color="black", lw=1.5)
+    ax.set_xticks(range(len(plans)))
+    ax.set_xticklabels(["this work (F-KPP)" if p == "fkpp" else p for p in plans])
+    ax.set_ylabel("Recurrence covered")
+    ax.set_title(f"Iso-volumetric plans, first {len(res['patients'])} PREDICT-GBM patients "
+                 f"(n = {len(pts)} with recurrence)")
+    ax.margins(y=0.04)
+    fig.savefig(fig_path)
+    plt.close(fig)
+    return rows
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dir", type=Path, default=ROOT / "reports/experiments")
@@ -272,6 +323,10 @@ def main() -> None:
     sph = args.dir / "spheroid_twin.json"
     if sph.exists():
         fig_spheroids(json.loads(sph.read_text()), args.figdir / "spheroid_twin.png")
+    gb = args.dir / "gbm_benchmark.json"
+    if gb.exists():
+        gbm_summary(json.loads(gb.read_text()), args.dir / "gbm_benchmark_summary.csv",
+                    args.figdir / "gbm_coverage.png")
     act = args.dir / "active_sensing.json"
     if act.exists():
         rows = active_tables(json.loads(act.read_text()), args.dir / "active_sensing_summary.csv")
