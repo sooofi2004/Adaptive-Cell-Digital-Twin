@@ -9,6 +9,9 @@ term over- or under-predicts at a given density. It has no spatial or temporal
 memory of a particular experiment and therefore cannot memorise noise
 patterns. Coefficients are fitted on training experiments only; the ridge
 penalty is chosen by leave-one-experiment-out cross-validation within them.
+
+Features are standardised and the ridge solution is linear in the target, so
+predictions do not depend on ``scale``; it only keeps numbers O(1).
 """
 
 from __future__ import annotations
@@ -52,6 +55,27 @@ def fit_ridge(x: np.ndarray, y: np.ndarray, lam: float, scale: float) -> Ridge:
     a = z.T @ z + lam * len(t) * np.eye(z.shape[1])
     coef = np.linalg.solve(a, z.T @ (t - b0))
     return Ridge(mean, std, coef, float(b0), lam, scale)
+
+
+def crossfit_plan(train_ids, held_out) -> dict[int, frozenset[int]]:
+    """Experiments that the prior generating each training residual block must exclude.
+
+    A residual block for training experiment j comes from forecasts made with
+    the mean log-parameters of other experiments. Cross-fitting excludes j
+    itself, so the residuals are out-of-sample like the forecasts they will
+    correct, and every held-out experiment (the outer test experiment, plus the
+    inner validation experiment during model selection).
+    """
+    held = frozenset(held_out)
+    return {j: held | {j} for j in train_ids if j not in held}
+
+
+def mean_prior(fits: dict[int, np.ndarray], exclude) -> np.ndarray:
+    """Mean log-parameters over the experiments not in ``exclude``."""
+    used = [fits[j] for j in sorted(fits) if j not in exclude]
+    if not used:
+        raise ValueError("prior would use no experiment")
+    return np.mean(used, axis=0)
 
 
 def select_lambda(blocks: list[tuple[np.ndarray, np.ndarray]], lams, scale: float) -> tuple:

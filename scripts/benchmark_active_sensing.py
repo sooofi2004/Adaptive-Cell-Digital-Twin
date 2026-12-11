@@ -20,7 +20,7 @@ from pathlib import Path
 import jax
 import numpy as np
 
-from digital_twin.config import load_config, setup
+from digital_twin.config import fold_setup, load_config, setup
 from digital_twin.experiments import run_schedule
 from digital_twin.twin import DigitalTwin, TwinConfig, fd_propagator
 
@@ -43,11 +43,10 @@ def main() -> None:
     dx = next(iter(exps.values())).dx_um
 
     # Reuse fold quantities (prior, POD, noise) exactly as in run_digital_twin.py.
-    from run_digital_twin import fold_setup
-
     runs = []
     for k in args.experiments or list(exps):
-        phis, pod, obs_sd = fold_setup(exps, sim, cfg, k)
+        fs = fold_setup(exps, sim, cfg, {k})
+        phis, pod, obs_sd = fs.phis, fs.pod, fs.obs_sd
         jobs = [("uniform", 0), ("uncertainty", 0), ("identifiability", 0)]
         jobs += [("random", s) for s in ac["random_seeds"]]
         for budget in ac["budgets"]:

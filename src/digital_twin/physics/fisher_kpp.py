@@ -2,10 +2,9 @@
 
     u_t = D Δu + r u (1 − u / K)
 
-Units follow the data adapter: x in µm, t in h, u in the file's density unit
-(consistent with cells mm⁻², unverified). Parameters are carried as
-``phi = log([D, r, K])`` so that positivity holds by construction; every
-function that needs physical values exponentiates explicitly.
+Units follow the data adapter: x in µm, t in h, u in cells mm⁻² for MDCK.
+Parameters are carried as ``phi = log([D, r, K])`` so that positivity holds by
+construction; every function that needs physical values exponentiates explicitly.
 
 Nondimensionalisation with scales (L, T, U): x = L x̃, t = T t̃, u = U ũ gives
 

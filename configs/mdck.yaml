@@ -1,6 +1,6 @@
 # Track A (MDCK) settings shared by the training and evaluation scripts.
 data_dir: data/raw/mdck
-downsample: 3            # 150x150 -> 50x50 block averages (dx = 88.2 um)
+downsample: 3            # 150x150 -> 50x50 block averages (dx = 87.6 um)
 
 physics:
   pad_cells: 12          # zero-density padding outside the field of view

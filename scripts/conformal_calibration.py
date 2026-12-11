@@ -24,7 +24,7 @@ from pathlib import Path
 import jax
 import numpy as np
 
-from digital_twin.config import load_config, setup
+from digital_twin.config import fold_setup, load_config, setup
 from digital_twin.twin import DigitalTwin, ReplayStream, TwinConfig, fd_propagator
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,10 +36,9 @@ LEVEL = 0.9
 
 
 def collect(exps, sim, cfg, k, seed) -> dict:
-    from run_digital_twin import fold_setup
-
     tc = cfg["twin"]
-    phis, pod, obs_sd = fold_setup(exps, sim, cfg, k)
+    fs = fold_setup(exps, sim, cfg, {k})
+    phis, pod, obs_sd = fs.phis, fs.pod, fs.obs_sd
     twin = DigitalTwin(fd_propagator(sim), pod, phis.mean(0), np.asarray(tc["prior_sd_log"]),
                        TwinConfig(n_members=tc["n_members"], obs_sd=obs_sd,
                                   inflation=tc["inflation"], param_jitter=tc["param_jitter"],

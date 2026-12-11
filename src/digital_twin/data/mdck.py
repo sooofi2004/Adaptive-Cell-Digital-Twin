@@ -9,10 +9,22 @@ fields with axis 1 = y and axis 2 = x.
 Grid and units are verified against the dataset paper (Liu et al.,
 arXiv:2309.01476) and the Zenodo record (CC BY 4.0): 20-min imaging, a
 4380 µm square field of view, and nuclei counted in 58.4 µm boxes with 50 %
-overlap, giving 150 boxes per side at 29.2 µm spacing. One cell per box is
-293.2 cells mm⁻², the smallest positive value in the files, so densities are
-cells mm⁻². The processed files equal the transposed frames of the official
-CSV export (density(x_i, y_j)), checked frame by frame for all 616 frames.
+overlap, i.e. a 29.2 µm stride. One cell per box is 293.2 cells mm⁻², the
+smallest positive value in the files, so densities are cells mm⁻². The
+processed files equal the transposed frames of the official CSV export
+(density(x_i, y_j)), checked frame by frame for all 616 frames.
+
+Coordinates are cell centres, x_i = (i + ½)·L/N with L = 4380 µm and N = 150,
+so the spacing is 29.2 µm and the centres run from 14.6 to 4365.4 µm. The
+spacing is fixed by the box stride and by the authors' own code
+(github.com/liuyue002/woundhealing at 9ec85a9: ``process_experimental_data.m``
+converts grid index to µm with 29.2 and plots the field over [0, N·29.2];
+``woundhealing_2d.m`` uses dx = L/N in its stencil). The half-cell offset is
+an inference, not stated in the sources: 150 boxes of 58.4 µm at a 29.2 µm
+stride span 4409 µm, more than the field, so the 150 samples tile [0, L] as
+cells rather than spanning it endpoint to endpoint. Before protocol v2 the
+loader used ``linspace(0, L, N)`` (29.396 µm spacing), which overstated
+lengths by 0.67 % and fitted diffusivities by 1.35 %.
 """
 
 from __future__ import annotations
@@ -89,9 +101,14 @@ def load_experiment(index: int, data_dir: str | Path) -> MDCKExperiment:
     geometry = classify_geometry(density[0])
     if geometry != EXPECTED_GEOMETRY[index]:
         raise ValueError(f"{path}: data look {geometry}, expected {EXPECTED_GEOMETRY[index]}")
-    grid = np.linspace(0.0, DOMAIN_UM, NX)
+    grid = cell_centres_um(NX)
     t_h = np.arange(NT) * FRAME_MIN / 60.0
     return MDCKExperiment(index, geometry, density, grid, grid.copy(), t_h)
+
+
+def cell_centres_um(n: int = NX, extent_um: float = DOMAIN_UM) -> np.ndarray:
+    """Centres of ``n`` equal cells tiling [0, extent_um]."""
+    return (np.arange(n) + 0.5) * (extent_um / n)
 
 
 def load_all(data_dir: str | Path, downsample: int = 1) -> dict[int, MDCKExperiment]:
