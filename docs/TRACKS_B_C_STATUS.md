@@ -6,9 +6,9 @@ metadata, licences and checksums: `data/manifests/dataset_catalog.yaml`.
 | Dataset | Obtained | What the data support | Status |
 |---|---|---|---|
 | MV3/A549 spheroids (4TU) | full archive, MD5-checked | effective radius over 25 h for MV3 in 2.4 mg/mL collagen only | **implemented and evaluated** (`spheroid_twin.py`) |
-| Interstitial flow (4TU) | one condition via range requests | reporter intensity every 5 h, same spheroids; flow simulated | inspected; no model |
+| Interstitial flow (4TU) | one condition's images + all Figure 2 tables via range requests | reporter intensity every 5 h, same spheroids; flow simulated | reporter model and kinetics evaluated (`run_reporter_analysis.py`) |
 | Tumour–stroma (figshare) | metadata | cross-sectional 3D morphology (different spheroids per time point) | excluded from forecasting by design |
-| PREDICT-GBM (Hugging Face) | metadata | pre-op state + one post-treatment recurrence per patient | not started (optional track) |
+| PREDICT-GBM (Hugging Face) | 2 patients streamed | pre-op state + one post-treatment recurrence per patient | adapter and coverage metric; growth model not implemented |
 
 ## What changed from the specification's assumptions
 

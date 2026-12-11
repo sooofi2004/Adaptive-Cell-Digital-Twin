@@ -76,5 +76,19 @@
         "extracted": 31
       }
     ]
+  },
+  {
+    "dataset": "predict_gbm",
+    "date": "2026-12-11",
+    "files": [
+      {
+        "url": "https://huggingface.co/datasets/LZimmer/PREDICT-GBM/resolve/main/predict_gbm.tar.gz",
+        "patients": [
+          "predict_gbm/tum_gbm_001",
+          "predict_gbm/tum_gbm_082"
+        ],
+        "members": 46
+      }
+    ]
   }
 ]

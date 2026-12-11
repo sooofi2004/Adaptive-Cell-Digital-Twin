@@ -136,3 +136,29 @@ PRs #1–#4 were merged into `main` in order (merge commits, base retargeted to
 | `python scripts/summarize_results.py` | exit 0 |
 | `pytest -q` | 45 passed |
 | `ruff check .` | clean |
+
+## Phase 7 — remaining open items (`research/phase-7-open-items`, stacked on phase 6)
+
+PR #5 could not be merged from this session (the merge was refused by the
+session's safety check); phase 7 therefore builds on the phase-6 branch.
+
+- Spheroid pixel size: not determinable from the released methods (closed).
+- Spheroid slowdown: diffusive-spreading (r → 0 Fisher–KPP) model added; explains most
+  of the deceleration; motility about halved under MMP inhibition.
+- Track A discrepancy correction (`discrepancy.py`, `evaluate_discrepancy.py`):
+  geometry-conditioned ridge correction improves all 8 folds (325.7 → 310.3).
+- Interstitial flow (`data/reporter.py`, `run_reporter_analysis.py`): reporter
+  model validated against authors (r = 0.995); initial rate rises with pressure.
+- Streamlit replay app (`app/streamlit_app.py`) with headless AppTest.
+- PREDICT-GBM: streaming fetch of first patients, adapter, coverage metric
+  (`data/gbm.py`, `inspect_gbm.py`); growth model not implemented.
+
+| Command | Result |
+|---|---|
+| `python scripts/run_spheroid_twin.py` | exit 0 |
+| `python scripts/evaluate_discrepancy.py [--by-geometry]` | exit 0 (89 s, 46 s) |
+| `python scripts/run_reporter_analysis.py` | exit 0 |
+| `python scripts/download_datasets.py predict_gbm` | exit 0 (2 patients, 46 files) |
+| `python scripts/inspect_gbm.py` | exit 0 |
+| `pytest -q` | 53 passed |
+| `ruff check .` | clean |
