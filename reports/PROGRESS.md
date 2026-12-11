@@ -110,3 +110,29 @@ granted on 2026-12-11 (figshare also reachable).
 
 Result: the constant-speed Fisher–KPP front is contradicted by decelerating
 radii; sequential updating makes forecasts worse than the pooled prior.
+
+## Merge of phases 1–5
+
+PRs #1–#4 were merged into `main` in order (merge commits, base retargeted to
+`main` before each merge) at the collaborator's request.
+
+## Phase 6 — validation (`research/phase-6-validation`)
+
+- Spheroids: `spheroid_twin.py` now has constant and decelerating front
+  models; `data/spheroids.py` adds the dispersal-robust extent radius;
+  `run_spheroid_twin.py` evaluates 2 observables × 2 models. Decelerating fit
+  RMSE 3.2 / 2.2 px vs 12.5 / 6.0 px (control / MMP); its pooled prior is the
+  best forecaster; TGF-β evaluable with the extent radius (n = 3).
+- Track A: `scripts/conformal_calibration.py` (cross-experiment split
+  conformal): coverage 0.45–0.62 → 0.90 (per experiment 0.82–0.96), width ×2–3.
+- Track A: LOO repeated with seeds 1 and 2 (`--seed`); twin wins
+  8.3 ± 1.2 of 40 cases against offline Fisher–KPP; conclusions unchanged.
+
+| Command | Result |
+|---|---|
+| `python scripts/run_spheroid_twin.py` | exit 0 |
+| `PYTHONPATH=scripts python scripts/conformal_calibration.py` | exit 0, 240 s |
+| `python scripts/run_digital_twin.py --seed {1,2}` | exit 0, 504 s total |
+| `python scripts/summarize_results.py` | exit 0 |
+| `pytest -q` | 45 passed |
+| `ruff check .` | clean |

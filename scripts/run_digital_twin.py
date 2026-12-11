@@ -59,10 +59,13 @@ def main() -> None:
     p.add_argument("--checkpoint", type=Path, default=ROOT / "checkpoints/operator_fold_2_7.pkl")
     p.add_argument("--experiments", type=int, nargs="*", help="held-out experiments (default all)")
     p.add_argument("--out", type=Path)
+    p.add_argument("--seed", type=int, help="override twin.seed (ensemble and noise draws)")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     cfg = load_config(args.config)
     ev, tc = cfg["evaluation"], cfg["twin"]
+    if args.seed is not None:
+        tc["seed"] = args.seed
     jax.config.update("jax_enable_x64", True)
     exps, sim = setup(cfg, ROOT)
     dx = next(iter(exps.values())).dx_um

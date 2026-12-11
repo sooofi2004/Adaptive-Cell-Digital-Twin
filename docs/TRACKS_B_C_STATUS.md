@@ -34,10 +34,10 @@ metadata, licences and checksums: `data/manifests/dataset_catalog.yaml`.
 
 ## Next steps that the data allow
 
-1. Spheroids: a radius model that allows deceleration (the constant-speed
-   Fisher–KPP front is contradicted, see the research report), and an
-   observable robust to dispersal (e.g. radius enclosing 90 % of textured
-   pixels) so that the TGF-β series can be used.
+1. Spheroids: done in phase 6 — a decelerating front model (fits 4× better
+   than constant speed) and an extent radius robust to dispersal (3 TGF-β
+   series usable). Open: a mechanistic reason for the deceleration (e.g.
+   nutrient- or matrix-limited growth) and a pixel size to report µm.
 2. Interstitial flow: reporter-intensity observation model per spheroid
    (background-corrected mean GFP within the spheroid mask) and a condition-
    dependent kinetics model; flow enters only as a simulated covariate.

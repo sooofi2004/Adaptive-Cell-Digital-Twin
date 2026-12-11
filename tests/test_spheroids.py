@@ -1,7 +1,7 @@
 import numpy as np
 
 from digital_twin.data import spheroids as sp
-from digital_twin.spheroid_twin import curve, fit_curve, ramp, run_replay
+from digital_twin.spheroid_twin import anchored_forecast, curve, fit_curve, ramp, run_replay
 
 
 def _textured_disc(radius, n=256, seed=0):
@@ -53,3 +53,33 @@ def test_twin_beats_wrong_prior_and_learns_speed():
     err = out["origins"][12]
     assert np.mean(err["twin"]) < np.mean(err["offline"])
     assert abs(np.exp(out["params"][-1]["mean"][0]) - 4.0) < 0.4
+
+
+def test_decelerating_model_fit_and_anchoring():
+    t = np.arange(26.0)
+    truth = np.array([np.log(8.0), np.log(6.0)])
+    r = curve(80.0, truth, t, "decelerating")[0]
+    assert np.isclose(r[-1] - 80.0, 8.0 * 6.0 * (1 - np.exp(-25 / 6.0)))
+    est = fit_curve(r + np.random.default_rng(3).normal(0, 0.3, t.size), t, "decelerating")
+    assert np.allclose(est, truth, atol=0.1)
+    f = anchored_forecast(r[10], t[10], truth, t[11:], "decelerating")[0]
+    np.testing.assert_allclose(f, r[11:], atol=1e-9)
+
+
+def test_extent_radius_survives_dispersal():
+    rng = np.random.default_rng(4)
+    n = 256
+    img = np.full((n, n), 180.0) + rng.normal(0, 1.0, (n, n))
+    yy, xx = np.mgrid[:n, :n]
+    core = np.hypot(xx - 128, yy - 128) < 20
+    img[core] = 120 + rng.normal(0, 25, core.sum())
+    frame0 = img.copy()
+    ang, rad = rng.uniform(0, 2 * np.pi, 40), rng.uniform(50, 110, 40)
+    for cy, cx in zip(128 + rad * np.sin(ang), 128 + rad * np.cos(ang), strict=True):
+        blob = np.hypot(xx - cx, yy - cy) < 4  # scattered single cells
+        img[blob] = 120 + rng.normal(0, 25, blob.sum())
+    frames = np.stack([frame0, img]).clip(0, 255).astype(np.uint8)
+    eff = sp.effective_radius(frames)
+    ext = sp.extent_radius(frames)
+    assert ext[1] > 2 * ext[0]          # extent grows with dispersal
+    assert eff[1] < 1.3 * eff[0]        # connected area barely changes
