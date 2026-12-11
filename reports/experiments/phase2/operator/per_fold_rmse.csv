@@ -1,0 +1,3 @@
+experiment,geometry,persistence,offline_pde,offline_pde_corrected,enkf_state,enkf_state_params,twin_param,twin_param_corrected,pod_enkf_reduced,deeponet_physics_informed,deeponet_data_only
+2,circular,707.2,334.0,326.5,591.5,449.7,359.0,351.6,409.6,787.6,609.7
+7,triangular,569.0,289.8,285.8,663.8,410.4,309.6,303.2,477.4,854.6,503.4

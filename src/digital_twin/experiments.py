@@ -16,15 +16,29 @@ from . import metrics
 from .twin import DigitalTwin, Propagator, ReplayStream
 
 
+def score_point(pred: np.ndarray, truth: np.ndarray, dx: float, front_threshold: float) -> dict:
+    """Per-horizon RMSE, MAE, relative L2 and front distance of a point forecast (H, ny, nx).
+
+    Every pixel of the field of view is scored; the front distance is in the unit of dx.
+    """
+    out = {"rmse": [], "mae": [], "rel_l2": [], "front_um": []}
+    for h in range(truth.shape[0]):
+        out["rmse"].append(metrics.rmse(pred[h], truth[h]))
+        out["mae"].append(metrics.mae(pred[h], truth[h]))
+        out["rel_l2"].append(metrics.rel_l2(pred[h], truth[h]))
+        out["front_um"].append(metrics.front_distance(pred[h], truth[h], front_threshold, dx))
+    return out
+
+
 def score_forecast(ensemble: np.ndarray, truth: np.ndarray, obs_sd: float, dx: float,
                    front_threshold: float, rng: np.random.Generator) -> dict:
-    """Per-horizon scores. ensemble (N, H, ny, nx) or (1, H, ...) for point forecasts."""
-    mean = ensemble.mean(0)
-    out = {"rmse": [], "rel_l2": [], "front_um": [], "coverage90": [], "width90": []}
+    """Per-horizon scores of the ensemble mean, plus 90 % interval coverage for ensembles.
+
+    ensemble (N, H, ny, nx), or (1, H, ...) for point forecasts.
+    """
+    out = score_point(ensemble.mean(0), truth, dx, front_threshold)
+    out["coverage90"], out["width90"] = [], []
     for h in range(truth.shape[0]):
-        out["rmse"].append(metrics.rmse(mean[h], truth[h]))
-        out["rel_l2"].append(metrics.rel_l2(mean[h], truth[h]))
-        out["front_um"].append(metrics.front_distance(mean[h], truth[h], front_threshold, dx))
         if ensemble.shape[0] > 1:
             cov, wid = metrics.interval_coverage(ensemble[:, h], truth[h], 0.9, obs_sd, rng)
             out["coverage90"].append(cov)

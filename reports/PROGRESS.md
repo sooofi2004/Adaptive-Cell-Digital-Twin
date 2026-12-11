@@ -252,3 +252,24 @@ Phase 0 audit and Phase 1 corrections only; full account in
 | `python scripts/summarize_protocol_v2.py` | exit 0 |
 | `pytest -q` | 72 passed |
 | `ruff check .` | clean |
+
+## Phase 2 (second specification) — evaluation framework (`research/phase-2-evaluation-framework`)
+
+- Pre-specified protocol (`configs/track_a_protocol.yaml`, committed before the runs), a
+  single entry point (`scripts/evaluate_track_a.py`), shared scoring, and a nested
+  cross-fitted correction library (`digital_twin.nested`) for offline and twin forecasters.
+- LOO, 8 folds: offline + correction 310.1 (8/8 better than offline 325.7); twin 355.3
+  (better than offline in 1/8); twin + correction 347.5 (0/8 better than offline +
+  correction).
+- Operator block (experiments 2 and 7): data-only DeepONet 556.5 and physics-informed 821.1,
+  vs solver 311.9 and persistence 638.1.
+
+| Command | Result |
+|---|---|
+| `python scripts/evaluate_track_a.py --part loo` | exit 0, 663 s |
+| `python scripts/train_operator.py --w-pde 0 --tag fold_2_7_nopde_v2` | exit 0, 683 s |
+| `python scripts/evaluate_track_a.py --part operator` | exit 0, 166 s |
+| `python scripts/evaluate_track_a.py --part loo --twin-corrected` | exit 0, 2219 s |
+| `python scripts/evaluate_track_a.py --part operator --twin-corrected` | exit 0, 342 s |
+| `pytest -q` | 76 passed |
+| `ruff check .` | clean |
