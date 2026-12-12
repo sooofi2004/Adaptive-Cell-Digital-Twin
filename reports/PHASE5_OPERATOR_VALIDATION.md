@@ -1,7 +1,7 @@
 # Phase 5: PI-DeepONet scientific validation (Track A, MDCK)
 
 Branch `research/phase-5-operator-validation`, stacked on
-`research/phase-4-discrepancy-robustness`. The plan (runs, seeds, evaluation) was fixed
+`research/phase-4-discrepancy-robustness` (PR #13). The plan (runs, seeds, evaluation) was fixed
 in `configs/phase5_operator.yaml` before training. Every run withholds experiments 2
 and 7 (`configs/mdck.yaml: operator.test_experiments`). The evaluation is
 `scripts/operator_validation.py`; results are in
@@ -241,7 +241,8 @@ Checkpoint selection on validation experiment 6 (both runs train on 1, 3, 4, 5, 
 - **Commit difference.** The trainings ran at commit `ec4ff9d`, before the Phase 3
   simulator-caching fix (`1ab5f54`) was in this branch's history. That fix touches only
   the twin's ensemble propagator, which no training or validation step uses. The
-  validation was re-run on the rebased branch with identical results.
+  validation was re-run at `fc2e3cd` (rebased onto the final Phase 4 branch) and gave a
+  byte-identical `operator_validation.json`.
 
 ## 7. Reproduce
 
