@@ -164,42 +164,71 @@ def residual_block(fc, exps, j, exclude, train_origins, *, dt, dx, pix, seed,
     return out[seed]
 
 
-def _target(fc, exps, k, exclude, origins, dt, dx):
+def target_forecasts(fc, exps, k, exclude, origins, dt, dx, cache_dir=None):
+    """Point forecasts of k from each origin, their features and the truth.
+
+    Forecasts are cached on disk when ``cache_dir`` is given (keyed by forecaster,
+    experiment, exclusion set and origins), so seeds and model variants reuse them.
+    """
     d, out = exps[k].density, {}
-    for o, f in fc.run(k, exclude, origins).items():
+    path = None if cache_dir is None else Path(cache_dir) / (
+        f"{fc.name}_target_k{k}_x{'-'.join(map(str, sorted(exclude)))}"
+        f"_o{'-'.join(map(str, origins))}.npz")
+    if path is not None and path.exists():
+        z = np.load(path)
+        fcs = {o: z[f"o{o}"] for o in origins}
+    else:
+        fcs = fc.run(k, exclude, origins)
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.savez(path, **{f"o{o}": f for o, f in fcs.items()})
+    for o, f in fcs.items():
         out[o] = (f, [features(f[h], (h + 1) * dt, dx, SCALE) for h in range(f.shape[0])],
                   d[o + 1:])
     return out
 
 
-def _corrected(target, model):
+def _corrected(target, model, idx=None):
     out = {}
     for o, (f, xs, _) in target.items():
         out[o] = f if model is None else np.stack(
-            [np.maximum(f[h] + model.predict(xs[h]).reshape(f[h].shape), 0.0)
-             for h in range(f.shape[0])])
+            [np.maximum(f[h] + model.predict(xs[h] if idx is None else xs[h][:, idx])
+                        .reshape(f[h].shape), 0.0) for h in range(f.shape[0])])
     return out
 
 
-def primary_rmse(target, model) -> float:
+def primary_rmse(target, model, idx=None) -> float:
     """Mean over origins of the mean RMSE over the remaining horizons."""
-    pred = _corrected(target, model)
+    pred = _corrected(target, model, idx)
     return float(np.mean([np.mean(np.sqrt(np.mean((pred[o] - truth) ** 2, axis=(1, 2))))
                           for o, (_, _, truth) in target.items()]))
 
 
-def _members(strategy, ids, exps, geometry):
+def strategy_members(strategy, ids, exps, geometry):
     return [j for j in ids if strategy == "pooled" or exps[j].geometry == geometry]
 
 
-def _fit(blocks, ids, lam):
-    return fit_ridge(np.concatenate([blocks[j][0] for j in ids]),
+def fit_model(blocks, ids, lam, idx=None):
+    x = np.concatenate([blocks[j][0] for j in ids])
+    return fit_ridge(x if idx is None else x[:, idx],
                      np.concatenate([blocks[j][1] for j in ids]), lam, SCALE)
 
 
+def model_record(model) -> dict | None:
+    """Serialisable ridge model (coefficients on standardised features)."""
+    if model is None:
+        return None
+    return {"mean": model.mean.tolist(), "std": model.std.tolist(), "coef": model.coef.tolist(),
+            "intercept": model.intercept, "lam": model.lam, "scale": model.scale}
+
+
 def nested_fold(fc, exps, k, held, origins, *, train_origins, lams, strategies, dt, dx, pix,
-                seed, front_threshold, cache_dir=None, extra_seeds=()) -> dict:
-    """Nested selection and outer test of the correction for test experiment k ∈ held."""
+                seed, front_threshold, cache_dir=None, extra_seeds=(), feature_idx=None,
+                return_models=False, return_predictions=False) -> dict:
+    """Nested selection and outer test of the correction for test experiment k ∈ held.
+
+    ``feature_idx`` restricts the correction to a subset of ``discrepancy.FEATURES``.
+    """
     held = frozenset(held)
     if k not in held:
         raise ValueError("the test experiment must be held out")
@@ -211,12 +240,13 @@ def nested_fold(fc, exps, k, held, origins, *, train_origins, lams, strategies, 
         plan = crossfit_plan(T, held | {v})
         blocks = {j: residual_block(fc, exps, j, ex, train_origins, **blk)
                   for j, ex in plan.items()}
-        tgt = _target(fc, exps, v, held | {v}, origins, dt, dx)
+        tgt = target_forecasts(fc, exps, v, held | {v}, origins, dt, dx, cache_dir)
         row = {"none": primary_rmse(tgt, None)}
         for s in strategies:
-            use = _members(s, plan, exps, exps[v].geometry)
+            use = strategy_members(s, plan, exps, exps[v].geometry)
             for lam in lams:
-                row[f"{s}:{lam:g}"] = primary_rmse(tgt, _fit(blocks, use, lam))
+                row[f"{s}:{lam:g}"] = primary_rmse(tgt, fit_model(blocks, use, lam, feature_idx),
+                                                   feature_idx)
         val[v] = row
     mean_val = {c: float(np.mean([val[v][c] for v in T])) for c in cands}
     selected = min(mean_val, key=mean_val.get)
@@ -225,18 +255,25 @@ def nested_fold(fc, exps, k, held, origins, *, train_origins, lams, strategies, 
 
     plan = crossfit_plan(T, held)
     blocks = {j: residual_block(fc, exps, j, ex, train_origins, **blk) for j, ex in plan.items()}
-    tgt = _target(fc, exps, k, held, origins, dt, dx)
+    tgt = target_forecasts(fc, exps, k, held, origins, dt, dx, cache_dir)
     models = {"none": None}
     for s in strategies:
-        models[s] = _fit(blocks, _members(s, plan, exps, exps[k].geometry),
-                         float(best[s].split(":")[1]))
+        models[s] = fit_model(blocks, strategy_members(s, plan, exps, exps[k].geometry),
+                         float(best[s].split(":")[1]), feature_idx)
     models["selected"] = models[selected.split(":")[0]]
-    scores = {}
+    scores, preds = {}, {}
     for m, model in models.items():
-        pred = _corrected(tgt, model)
+        pred = _corrected(tgt, model, feature_idx)
+        preds[m] = pred
         scores[m] = {int(o): score_point(pred[o], truth, dx, front_threshold)
                      for o, (_, _, truth) in tgt.items()}
-    return {"held": sorted(held), "train": T, "selected": selected, "best_lambda": best,
+    extra = {}
+    if return_models:
+        extra["models"] = {m: model_record(md) for m, md in models.items()}
+    if return_predictions:
+        extra["predictions"] = preds
+        extra["truth"] = {o: truth for o, (_, _, truth) in tgt.items()}
+    return {**extra, "held": sorted(held), "train": T, "selected": selected, "best_lambda": best,
             "inner_mean": mean_val, "inner_per_validation": {int(v): val[v] for v in T},
             "inner_winner_counts": dict(Counter(min(val[v], key=val[v].get).split(":")[0]
                                                 for v in T)),

@@ -1,0 +1,29 @@
+# Phase 4: robustness of the nested discrepancy correction (Track A). Fixed before the
+# Phase 4 runs. Everything not listed here (origins, residual origins, pixels per frame,
+# strategies) follows configs/track_a_protocol.yaml.
+
+# Residual pixel-sampling seeds. For the offline model these are the only random element
+# of the correction; for the twin the ensemble seed stays at configs/mdck.yaml's value.
+seeds: [0, 1, 2, 3, 4]
+
+# Penalty grid widened downwards because the pooled penalty selected in Phases 1–2 sat at
+# the old lower edge (1e-4) in 6 of 8 folds. 0 is ordinary least squares, so a choice at
+# the lower edge now means "no shrinkage" rather than an unexplored region.
+lambdas: [0.0, 1.0e-8, 1.0e-7, 1.0e-6, 1.0e-5, 1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1, 1.0, 10.0,
+          100.0, 1000.0]
+
+# Feature subsets (indices into digital_twin.discrepancy.FEATURES =
+# u, u2, lap, h, h*u, h*u2, h*lap); each is evaluated with its own nested selection.
+feature_sets:
+  full: [0, 1, 2, 3, 4, 5, 6]
+  no_curvature: [0, 1, 3, 4, 5]
+  no_horizon: [0, 1, 2]
+  density_only: [0, 1]
+  horizon_only: [3]
+
+# Extrapolation in time: the correction is refitted on residual rows with horizon
+# <= short_horizon_h only and scored on test horizons beyond it.
+short_horizon_h: 8.0
+
+# Twin forecaster: the per-fold settings selected in Phase 3.
+twin_search_dir: reports/experiments/phase3/twin_search

@@ -97,3 +97,22 @@ def test_extra_seed_blocks_match_single_seed_generation(tmp_path):
     np.testing.assert_array_equal(alone[0], cached[0])
     np.testing.assert_array_equal(alone[1], cached[1])
     assert len(list(tmp_path.glob("*.npz"))) == 3 and together[0].shape == alone[0].shape
+
+
+def test_forecast_cache_and_feature_subset(tmp_path):
+    exps = _exps()
+    base = nested_fold(Recorder(exps), exps, 1, {1}, [2, 6], **KW)
+    fc = Recorder(exps)
+    cached = nested_fold(fc, exps, 1, {1}, [2, 6], cache_dir=tmp_path, **KW)
+    n_calls = len(fc.calls)
+    again = nested_fold(fc, exps, 1, {1}, [2, 6], cache_dir=tmp_path, return_models=True, **KW)
+    assert len(fc.calls) == n_calls  # everything came from the cache
+    for a in (cached, again):
+        for m in base["scores"]:
+            for o in base["scores"][m]:
+                for metric, v in base["scores"][m][o].items():
+                    np.testing.assert_array_equal(a["scores"][m][o][metric], v)  # NaN-aware
+    sub = nested_fold(Recorder(exps), exps, 1, {1}, [2, 6], feature_idx=[0, 1],
+                      return_models=True, **KW)
+    assert len(sub["models"]["pooled"]["coef"]) == 2
+    assert len(again["models"]["pooled"]["coef"]) == 7
