@@ -173,7 +173,7 @@ def part_structure(args, proto, p4, cfg, exps, sim, fits):
             r = nested_fold(fc, exps, k, {k}, proto["origins"], return_predictions=True,
                             **common(proto, exps, cfg, p4, p4["seeds"][0], args.cache_dir))
             for m in ("none", "selected"):
-                for o, pred in r["predictions"].items():
+                for o, pred in r["predictions"][m].items():
                     res = r["truth"][o] - pred
                     corr = r["predictions"]["selected"][o] - r["predictions"]["none"][o]
                     rows.append({
