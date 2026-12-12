@@ -59,3 +59,36 @@ def identifiability(fit: Fit, noise_sd: float | None = None) -> dict:
     eig = np.linalg.eigvalsh(fim)
     return {"se_log": se, "corr": corr, "condition_number": float(eig[-1] / max(eig[0], 1e-300)),
             "fim_eigenvalues": eig}
+
+
+def profile_parameter(simulate, u0, observed, frame_idx, phi_hat, i: int, grid,
+                      bounds=None) -> np.ndarray:
+    """Profile of the least-squares cost over log-parameter ``i``.
+
+    For each value in ``grid`` the parameter is fixed and the others are refitted,
+    starting from ``phi_hat``. Returns the minimised cost 0.5·Σ residual² per grid value.
+    The cost is a likelihood only under independent Gaussian errors; with correlated
+    residuals its curvature overstates the information, so use it for the shape (flat
+    directions, asymmetry), not for calibrated intervals.
+    """
+    frame_idx = np.asarray(frame_idx)
+    n = int(frame_idx.max())
+    obs, sel = jnp.asarray(observed), jnp.asarray(frame_idx - 1)
+    free = np.array([j for j in range(len(phi_hat)) if j != i])
+
+    def full(p_free, val):
+        return jnp.zeros(len(phi_hat)).at[free].set(p_free).at[i].set(val)
+
+    def res(p_free, val):
+        return (simulate(u0, full(p_free, val), n)[sel] - obs).ravel()
+
+    res_j, jac = jax.jit(res), jax.jit(jax.jacfwd(res))
+    lo, hi = (-np.inf, np.inf) if bounds is None else (np.asarray(bounds[0])[free],
+                                                       np.asarray(bounds[1])[free])
+    costs, start = [], np.asarray(phi_hat, float)[free]
+    for val in grid:
+        out = least_squares(lambda p, v=val: np.asarray(res_j(p, v)), start,
+                            jac=lambda p, v=val: np.asarray(jac(p, v)), bounds=(lo, hi),
+                            method="trf", x_scale="jac")
+        costs.append(out.cost)
+    return np.asarray(costs)

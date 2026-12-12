@@ -50,60 +50,118 @@ class OfflineForecaster:
         return {o: np.asarray(self.sim(d[o], phi, d.shape[0] - 1 - o)) for o in origins}
 
 
+UPDATE_MASKS = {"all": (True, True, True), "none": (False, False, False),
+                "rK": (False, True, True)}
+
+
+def twin_settings(cfg: dict, overrides: dict | None = None) -> dict:
+    """Twin settings: configs/mdck.yaml values (frame insertion, all parameters updated,
+    every frame assimilated) with ``overrides`` applied."""
+    tc = cfg["twin"]
+    s = {"mode": "insert", "update": "all", "obs_mult": 1.0, "jitter": tc["param_jitter"],
+         "prior_mult": 1.0, "assim_every": 1, "n_members": tc["n_members"],
+         "inflation": tc["inflation"], "pod_rank": tc["pod_rank"]}
+    unknown = set(overrides or {}) - set(s)
+    if unknown:
+        raise ValueError(f"unknown twin settings {sorted(unknown)}")
+    return {**s, **(overrides or {})}
+
+
+def settings_key(s: dict) -> str:
+    return "-".join(f"{k}={s[k]}" for k in sorted(s))
+
+
+def make_twin(sim, exps, cfg, fits, exclude, s: dict, seed: int, record: bool = False):
+    """Build the twin for settings ``s``; prior, POD and noise level exclude ``exclude``."""
+    tc = cfg["twin"]
+    fcfg = {**cfg, "twin": {**tc, "pod_rank": s["pod_rank"]}}
+    fs = fold_setup(exps, sim, fcfg, set(exclude), fits)
+    mask = UPDATE_MASKS[s["update"]]
+    twin = DigitalTwin(fd_propagator(sim), fs.pod, fs.phis.mean(0),
+                       np.asarray(tc["prior_sd_log"]) * s["prior_mult"],
+                       TwinConfig(n_members=s["n_members"], obs_sd=fs.obs_sd * s["obs_mult"],
+                                  inflation=s["inflation"],
+                                  param_jitter=s["jitter"] if any(mask) else 0.0,
+                                  seed=seed, state_update=s["mode"], update_mask=mask,
+                                  record=record),
+                       update_params=any(mask))
+    return twin, fs
+
+
+def twin_replay(twin, frames, origins, every: int = 1) -> dict:
+    """Assimilate every ``every``-th frame chronologically; ensemble forecast to the last
+    frame from each origin (from the last analysis if the origin is not one)."""
+    stream = ReplayStream(frames)
+    twin.initialize(stream.reveal(0), 0)
+    out, n_t = {}, frames.shape[0]
+    for o in sorted(origins):
+        for k in range(twin.time + 1, o + 1):
+            if k % every == 0:
+                twin.advance_to(k)
+                twin.assimilate(stream.reveal(k))
+        gap = o - twin.time
+        out[o] = twin.forecast_fields(n_t - 1 - o + gap)[:, gap:]
+    return out
+
+
 class TwinForecaster:
-    """Ensemble mean of the frame-insertion twin; prior, POD and noise exclude ``exclude``."""
+    """Ensemble mean of the twin with ``settings``; prior, POD and noise exclude ``exclude``."""
 
-    name = "twin"
-
-    def __init__(self, sim, exps: dict, cfg: dict, fits: dict):
+    def __init__(self, sim, exps: dict, cfg: dict, fits: dict, overrides: dict | None = None,
+                 seed: int | None = None):
         self.sim, self.exps, self.cfg, self.fits = sim, exps, cfg, fits
+        self.settings = twin_settings(cfg, overrides)
+        self.seed = cfg["twin"]["seed"] if seed is None else seed
+        # Default settings keep the Phase 2 cache name, so cached residual blocks stay valid.
+        self.name = "twin" if not overrides else "twin-" + settings_key(self.settings)
 
     def run(self, k, exclude, origins):
         if k not in exclude:
             raise ValueError("the forecast experiment must be excluded from its own fold setup")
-        tc = self.cfg["twin"]
-        fs = fold_setup(self.exps, self.sim, self.cfg, set(exclude), self.fits)
-        twin = DigitalTwin(fd_propagator(self.sim), fs.pod, fs.phis.mean(0),
-                           np.asarray(tc["prior_sd_log"]),
-                           TwinConfig(n_members=tc["n_members"], obs_sd=fs.obs_sd,
-                                      inflation=tc["inflation"], param_jitter=tc["param_jitter"],
-                                      seed=tc["seed"], state_update="insert"))
-        frames = self.exps[k].density
-        stream = ReplayStream(frames)
-        twin.initialize(stream.reveal(0), 0)
-        out = {}
-        for o in sorted(origins):
-            while twin.time < o:
-                twin.advance_to(twin.time + 1)
-                twin.assimilate(stream.reveal(twin.time))
-            out[o] = twin.forecast_fields(frames.shape[0] - 1 - o).mean(0)
-        return out
+        twin, _ = make_twin(self.sim, self.exps, self.cfg, self.fits, exclude, self.settings,
+                            self.seed)
+        ens = twin_replay(twin, self.exps[k].density, origins, self.settings["assim_every"])
+        return {o: e.mean(0) for o, e in ens.items()}
+
+
+def _block_path(cache_dir, fc, j, exclude, pix, seed) -> Path:
+    return Path(cache_dir) / (f"{fc.name}_j{j}_x{'-'.join(map(str, sorted(exclude)))}"
+                              f"_p{pix}_s{seed}.npz")
 
 
 def residual_block(fc, exps, j, exclude, train_origins, *, dt, dx, pix, seed,
-                   cache_dir: Path | None = None):
-    """Residuals (observed − forecast) and features at sampled pixels for experiment j."""
+                   cache_dir: Path | None = None, extra_seeds=()):
+    """Residuals (observed − forecast) and features at sampled pixels for experiment j.
+
+    ``extra_seeds``: also sample and cache blocks for these pixel-sampling seeds from the
+    same forecasts (each seed has its own random stream, so a seed's block does not depend
+    on which other seeds were generated with it).
+    """
     if j not in exclude:
         raise ValueError("cross-fitting requires the block's own experiment to be excluded")
-    path = None
     if cache_dir is not None:
-        path = Path(cache_dir) / (f"{fc.name}_j{j}_x{'-'.join(map(str, sorted(exclude)))}"
-                                  f"_p{pix}_s{seed}.npz")
+        path = _block_path(cache_dir, fc, j, exclude, pix, seed)
         if path.exists():
             z = np.load(path)
             return z["x"], z["y"]
-    rng = np.random.default_rng([seed, j, *sorted(exclude)])
-    d, xs, ys = exps[j].density, [], []
+    seeds = [seed, *[s for s in extra_seeds if s != seed]]
+    rngs = {s: np.random.default_rng([s, j, *sorted(exclude)]) for s in seeds}
+    d = exps[j].density
+    xs, ys = {s: [] for s in seeds}, {s: [] for s in seeds}
     for o, f in fc.run(j, exclude, train_origins).items():
         for h in range(f.shape[0]):
-            idx = rng.choice(d[0].size, pix, replace=False)
-            xs.append(features(f[h], (h + 1) * dt, dx, SCALE)[idx])
-            ys.append((d[o + h + 1] - f[h]).ravel()[idx])
-    x, y = np.concatenate(xs), np.concatenate(ys)
-    if path is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(path, x=x, y=y)
-    return x, y
+            feat = features(f[h], (h + 1) * dt, dx, SCALE)
+            res = (d[o + h + 1] - f[h]).ravel()
+            for s in seeds:
+                idx = rngs[s].choice(d[0].size, pix, replace=False)
+                xs[s].append(feat[idx])
+                ys[s].append(res[idx])
+    out = {s: (np.concatenate(xs[s]), np.concatenate(ys[s])) for s in seeds}
+    if cache_dir is not None:
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+        for s, (x, y) in out.items():
+            np.savez(_block_path(cache_dir, fc, j, exclude, pix, s), x=x, y=y)
+    return out[seed]
 
 
 def _target(fc, exps, k, exclude, origins, dt, dx):
@@ -140,13 +198,13 @@ def _fit(blocks, ids, lam):
 
 
 def nested_fold(fc, exps, k, held, origins, *, train_origins, lams, strategies, dt, dx, pix,
-                seed, front_threshold, cache_dir=None) -> dict:
+                seed, front_threshold, cache_dir=None, extra_seeds=()) -> dict:
     """Nested selection and outer test of the correction for test experiment k ∈ held."""
     held = frozenset(held)
     if k not in held:
         raise ValueError("the test experiment must be held out")
     T = [j for j in sorted(exps) if j not in held]
-    blk = dict(dt=dt, dx=dx, pix=pix, seed=seed, cache_dir=cache_dir)
+    blk = dict(dt=dt, dx=dx, pix=pix, seed=seed, cache_dir=cache_dir, extra_seeds=extra_seeds)
     cands = ["none"] + [f"{s}:{lam:g}" for s in strategies for lam in lams]
     val = {}
     for v in T:

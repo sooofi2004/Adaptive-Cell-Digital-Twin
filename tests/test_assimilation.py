@@ -131,3 +131,27 @@ def test_schedules_spend_budget_and_end_at_origin(strategy):
     s = out["schedule"]
     assert len(s) == 5 and s[-1] == 20 and s == sorted(set(s)) and s[0] >= 1
     assert len(out["scores"]["rmse"]) == 9  # frames 21..29
+
+
+def test_update_mask_freezes_selected_parameters():
+    from digital_twin.pod import fit_pod
+    from digital_twin.twin import DigitalTwin, TwinConfig
+
+    rng = np.random.default_rng(0)
+    snaps = rng.random((30, 6, 6)) * 100
+    pod = fit_pod(snaps, rank=4)
+
+    def prop(fields, phis, n):  # growth rate exp(phi_r) drives the fields
+        g = np.exp(phis[:, 1])[:, None, None]
+        return np.stack([fields * (1 + 0.1 * g) ** (i + 1) for i in range(n)], 1)
+
+    cfg = TwinConfig(n_members=30, obs_sd=1.0, inflation=1.0, param_jitter=0.01,
+                     state_update="insert", update_mask=(False, True, True), seed=1)
+    twin = DigitalTwin(prop, pod, np.zeros(3), np.full(3, 0.5), cfg)
+    twin.initialize(snaps[0], 0)
+    d0 = twin.phis()[:, 0].copy()
+    for k in range(1, 4):
+        twin.advance_to(k)
+        twin.assimilate(snaps[0] * 1.3**k)
+    np.testing.assert_array_equal(twin.phis()[:, 0], d0)  # D never changes
+    assert not np.allclose(twin.phis()[:, 1], twin.phis()[:, 1].mean())  # r ensemble alive

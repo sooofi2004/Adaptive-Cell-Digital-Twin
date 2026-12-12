@@ -21,6 +21,7 @@ ensemble collapse and is not a claim that biology changes over time.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -28,7 +29,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from .assimilation import analysis, information_gain, predicted_covariance_reduction
+from .assimilation import _apply_inverse, analysis, information_gain, predicted_covariance_reduction
 from .pod import POD
 
 # propagate(fields (N, ny, nx), phis (N, 3), n_frames) -> (N, n_frames, ny, nx)
@@ -62,9 +63,16 @@ class ReplayStream:
         return self._frames[k].copy()
 
 
+@functools.lru_cache(maxsize=8)
+def _batched(simulate):
+    # One compiled ensemble simulator per simulate function: building a new jit object for
+    # every twin would recompile it for every forecast length.
+    return jax.jit(jax.vmap(simulate, in_axes=(0, 0, None)), static_argnums=2)
+
+
 def fd_propagator(simulate) -> Propagator:
     """Ensemble propagator from ``physics.fisher_kpp.make_simulator``."""
-    batched = jax.jit(jax.vmap(simulate, in_axes=(0, 0, None)), static_argnums=2)
+    batched = _batched(simulate)
 
     def run(fields, phis, n_frames):
         return np.asarray(batched(jnp.asarray(fields), jnp.asarray(phis), n_frames))
@@ -113,6 +121,13 @@ class TwinConfig:
     static_unresolved: bool = True  # hybrid update of the part outside the POD span
     state_update: str = "hybrid"  # "hybrid" (EnKF state update) or "insert" (see assimilate)
     seed: int = 0
+    # Optional (lower, upper) log-parameter bounds. Members are projected into them after
+    # each analysis and random-walk step; None leaves parameters unconstrained.
+    param_bounds: tuple | None = None
+    record: bool = False  # keep per-analysis diagnostics in DigitalTwin.diagnostics
+    # Which log-parameters (D, r, K) the analysis and the random walk may change when
+    # parameters are updated; the others stay at their prior draws.
+    update_mask: tuple = (True, True, True)
 
 
 class DigitalTwin:
@@ -127,6 +142,7 @@ class DigitalTwin:
         self.z: np.ndarray | None = None
         self.u: np.ndarray | None = None  # full member fields (default representation)
         self.time = None
+        self.diagnostics: list[dict] = []
 
     def fields(self) -> np.ndarray:
         if self.reduced_only:
@@ -173,17 +189,31 @@ class DigitalTwin:
         a = self.pod.project(self.u)
         phi = self.phis()
         if self.update_params and self.cfg.param_jitter > 0:
-            phi = phi + self.rng.normal(0.0, self.cfg.param_jitter, phi.shape)
+            step = self.rng.normal(0.0, self.cfg.param_jitter, phi.shape)
+            phi = self._bound(phi + step * np.asarray(self.cfg.update_mask, float))
         self.z = np.concatenate([a, phi], axis=1)
         self.time = k
         return frames[:, -1]
 
+    def _bound(self, phi: np.ndarray) -> np.ndarray:
+        if self.cfg.param_bounds is None:
+            return phi
+        lo, hi = self.cfg.param_bounds
+        return np.clip(phi, lo, hi)
+
     def assimilate(self, frame: np.ndarray) -> None:
         y = self.pod.project(frame)
-        z_new = analysis(self.z, self._observe(self.z, self.u), y, self.cfg.obs_sd, self.rng,
-                         self.cfg.inflation)
+        y_pred = self._observe(self.z, self.u)
+        z_new = analysis(self.z, y_pred, y, self.cfg.obs_sd, self.rng, self.cfg.inflation)
+        raw_phi = z_new[:, self.q:].copy()
         if not self.update_params:
             z_new[:, self.q:] = self.z[:, self.q:]
+        else:
+            keep = ~np.asarray(self.cfg.update_mask, bool)
+            raw_phi[:, keep] = self.z[:, self.q:][:, keep]
+            z_new[:, self.q:] = self._bound(raw_phi)
+        if self.cfg.record:
+            self.diagnostics.append(self._diagnose(y, y_pred, z_new, raw_phi))
         if not np.all(np.isfinite(z_new)):
             raise FloatingPointError("non-finite analysis state")
         if self.cfg.state_update == "insert":
@@ -200,6 +230,38 @@ class DigitalTwin:
                 self._update_unresolved(frame.ravel())
             z_new[:, : self.q] = self.pod.project(self.u)
         self.z = z_new
+
+    def _diagnose(self, y, y_pred, z_new, raw_phi) -> dict:
+        """Filter-consistency diagnostics for one analysis (forecast ensemble before it).
+
+        nis: normalised innovation squared d̄ᵀ (P_yy + R)⁻¹ d̄ / q with P_yy the inflated
+        ensemble covariance of the predicted observations; ≈ 1 when forecast spread and
+        observation error account for the actual innovations, ≫ 1 when they do not.
+        """
+        n, q, sd = y_pred.shape[0], self.q, self.cfg.obs_sd
+        ya = (y_pred - y_pred.mean(0)) * self.cfg.inflation
+        s = ya / (np.sqrt(n - 1) * sd)
+        d = (y - y_pred.mean(0)) / sd
+        nis = float(_apply_inverse(s, d[None])[0] @ d) / q
+        phi_f, phi_a = self.z[:, q:], z_new[:, q:]
+        cov_a = np.cov(phi_a.T)
+        eig = np.linalg.eigvalsh(cov_a)
+        sv = np.linalg.svd(self.z[:, :q] - self.z[:, :q].mean(0), compute_uv=False)
+        eff_rank = float(sv.sum() ** 2 / max((sv**2).sum(), 1e-300)) if sv.any() else 0.0
+        out = {"time": int(self.time), "nis": nis,
+               "innovation_rms": float(np.sqrt(np.mean((y - y_pred.mean(0)) ** 2))),
+               "pred_spread_rms": float(np.sqrt(np.mean(ya**2))), "obs_sd": float(sd),
+               "phi_mean": phi_a.mean(0).tolist(), "phi_sd_forecast": phi_f.std(0, ddof=1).tolist(),
+               "phi_sd_analysis": phi_a.std(0, ddof=1).tolist(),
+               "phi_raw_min": raw_phi.min(0).tolist(), "phi_raw_max": raw_phi.max(0).tolist(),
+               "phi_increment": (phi_a.mean(0) - phi_f.mean(0)).tolist(),
+               "phi_cov_eigenvalues": eig.tolist(), "phi_cov_psd": bool(eig.min() > -1e-12),
+               "phi_corr": np.corrcoef(phi_a.T).tolist(), "state_effective_rank": eff_rank}
+        if self.cfg.param_bounds is not None:
+            lo, hi = self.cfg.param_bounds
+            out["members_outside_before_projection"] = int(
+                np.sum(np.any((raw_phi < lo) | (raw_phi > hi), 1)))
+        return out
 
     def _update_unresolved(self, y: np.ndarray) -> None:
         """Static Kalman update of the component outside the POD span.

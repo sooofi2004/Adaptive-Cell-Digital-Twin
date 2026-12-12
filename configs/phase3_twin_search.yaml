@@ -1,0 +1,42 @@
+# Phase 3: staged, nested selection of twin settings (Track A). Fixed before the search
+# was run. Evaluation protocol (origins, primary metric, folds) is
+# configs/track_a_protocol.yaml.
+#
+# Reference settings (configs/mdck.yaml): frame insertion, D, r and K updated, every
+# frame assimilated, observation SD from the noise estimate (multiplier 1), random-walk
+# jitter 0.01, prior SDs [0.5, 0.5, 0.3] (multiplier 1), 40 members, inflation 1.05,
+# POD rank 20.
+#
+# Stage 1: one factor at a time from the reference. Each factor targets a failure mode
+# seen in reports/experiments/phase3/twin_diagnostics.json.
+stage1:
+  update_rK: {update: rK}              # D poorly identified by one-step updates
+  update_none: {update: none}          # no parameter updates (insertion only)
+  obs_x2: {obs_mult: 2.0}              # model error added to R
+  obs_x4: {obs_mult: 4.0}
+  obs_x8: {obs_mult: 8.0}
+  jitter_0: {jitter: 0.0}              # random walk adds drift
+  jitter_0.003: {jitter: 0.003}
+  prior_x0.5: {prior_mult: 0.5}        # less freedom to drift
+  prior_x2: {prior_mult: 2.0}
+  every_3: {assim_every: 3}            # 1 h innovations carry more diffusion signal
+  every_6: {assim_every: 6}
+  hybrid: {mode: hybrid}               # EnKF state update instead of insertion
+  inflation_1.0: {inflation: 1.0}
+  inflation_1.1: {inflation: 1.1}
+  members_80: {n_members: 80}
+  pod_rank_10: {pod_rank: 10}
+  pod_rank_40: {pod_rank: 40}
+
+# Stage 2, within each outer fold: greedy forward combination. Start from the best
+# stage-1 candidate (or the reference if none beats it); try adding each other
+# stage-1 change that beat the reference, best first, keeping it only if the inner
+# validation metric improves; at most max_additions accepted changes.
+stage2:
+  max_additions: 3
+
+# Selection metric: mean over the seven inner validation experiments of the primary
+# metric; inner runs use ensemble seed `inner_seed`. The selected settings are scored
+# on the outer test experiment with every seed in `outer_seeds`.
+inner_seed: 0
+outer_seeds: [0, 1, 2]
