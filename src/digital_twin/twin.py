@@ -21,6 +21,7 @@ ensemble collapse and is not a claim that biology changes over time.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -62,9 +63,16 @@ class ReplayStream:
         return self._frames[k].copy()
 
 
+@functools.lru_cache(maxsize=8)
+def _batched(simulate):
+    # One compiled ensemble simulator per simulate function: building a new jit object for
+    # every twin would recompile it for every forecast length.
+    return jax.jit(jax.vmap(simulate, in_axes=(0, 0, None)), static_argnums=2)
+
+
 def fd_propagator(simulate) -> Propagator:
     """Ensemble propagator from ``physics.fisher_kpp.make_simulator``."""
-    batched = jax.jit(jax.vmap(simulate, in_axes=(0, 0, None)), static_argnums=2)
+    batched = _batched(simulate)
 
     def run(fields, phis, n_frames):
         return np.asarray(batched(jnp.asarray(fields), jnp.asarray(phis), n_frames))
