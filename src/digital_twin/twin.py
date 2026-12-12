@@ -102,6 +102,9 @@ def operator_propagator(bundle) -> Propagator:
             a = jnp.asarray(bundle.coeffs(cur))
             frames = np.stack([np.asarray(pred(bundle.params, a, th, grids[h]))
                                for h in range(1, block + 1)], axis=1)
+            if getattr(bundle, "residual", False):  # u = u_k + t̃ N
+                u0 = cur.reshape(cur.shape[0], 1, -1) / bundle.scales.density
+                frames = u0 + (np.arange(1, block + 1) / H)[None, :, None] * frames
             frames = np.maximum(frames * bundle.scales.density, 0.0).reshape(
                 fields.shape[0], block, *fields.shape[1:])
             out.append(frames)

@@ -1,0 +1,36 @@
+# Phase 5: operator validation (Track A). Fixed before the Phase 5 runs.
+# Every run withholds the operator test experiments (configs/mdck.yaml:
+# operator.test_experiments = [2, 7]) from POD, scaling, fits and training. Runs with
+# val_experiments also withhold those and use them only for checkpoint selection.
+# Architecture, optimiser, steps and batch sizes are those of configs/mdck.yaml.
+
+runs:
+  # Current operators (existing protocol-v2 checkpoints for seed 0; new seeds 1, 2).
+  pi_s0: {tag: fold_2_7_v2, w_pde: 1.0, residual: false, seed: 0, existing: true}
+  pi_s1: {tag: fold_2_7_pi_s1, w_pde: 1.0, residual: false, seed: 1}
+  pi_s2: {tag: fold_2_7_pi_s2, w_pde: 1.0, residual: false, seed: 2}
+  data_s0: {tag: fold_2_7_nopde_v2, w_pde: 0.0, residual: false, seed: 0, existing: true}
+  data_s1: {tag: fold_2_7_data_s1, w_pde: 0.0, residual: false, seed: 1}
+  data_s2: {tag: fold_2_7_data_s2, w_pde: 0.0, residual: false, seed: 2}
+  # Residual (exact initial condition) operator: one intervention, addressing the
+  # horizon-0 reconstruction error of 450-570 cells mm^-2 found in the audit.
+  res_pi_s0: {tag: fold_2_7_res_pi_s0, w_pde: 1.0, residual: true, seed: 0}
+  res_pi_s1: {tag: fold_2_7_res_pi_s1, w_pde: 1.0, residual: true, seed: 1}
+  res_pi_s2: {tag: fold_2_7_res_pi_s2, w_pde: 1.0, residual: true, seed: 2}
+  res_data_s0: {tag: fold_2_7_res_data_s0, w_pde: 0.0, residual: true, seed: 0}
+  # Checkpoint selection on an inner validation experiment (one circular experiment,
+  # so both geometries stay in training): the best-validation checkpoint and the
+  # final step of the same run are both evaluated.
+  pi_val_s0: {tag: fold_2_7_pi_val6_s0, w_pde: 1.0, residual: false, seed: 0,
+              val_experiments: [6]}
+  res_pi_val_s0: {tag: fold_2_7_res_pi_val6_s0, w_pde: 1.0, residual: true, seed: 0,
+                  val_experiments: [6]}
+
+evaluation:
+  held: [2, 7]
+  origins: [6, 12, 24, 36, 48]          # as configs/track_a_protocol.yaml
+  sensitivity_origins: [12, 24]
+  sensitivity_step_log: 0.05            # central finite differences of the solver
+  sensitivity_horizon_frames: 12
+  input_noise_sd: 141.0                 # cells mm^-2, the estimated observation noise
+  noise_replicates: 3
