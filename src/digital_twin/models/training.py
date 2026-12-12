@@ -40,6 +40,11 @@ from ..physics.fisher_kpp import Scales
 from ..pod import POD
 from . import deeponet as don
 
+
+def _tree_norm(tree) -> jax.Array:
+    """Euclidean norm over all leaves (as optax.global_norm, without its deprecation)."""
+    return jnp.sqrt(sum(jnp.sum(jnp.square(x)) for x in jax.tree_util.tree_leaves(tree)))
+
 log = logging.getLogger(__name__)
 
 
@@ -193,8 +198,8 @@ def train_operator(train: dict[int, MDCKExperiment], theta_fits: dict[int, np.nd
         out = []
         for i, w in enumerate((cfg.w_data, cfg.w_ic, cfg.w_pde)):
             g = jax.grad(lambda p, i=i: losses(p, key)[1][i])(params)
-            nb = optax.global_norm(g["branch"]) * w
-            nt = optax.global_norm(g["trunk"]) * w
+            nb = _tree_norm(g["branch"]) * w
+            nt = _tree_norm(g["trunk"]) * w
             out.append(jnp.stack([jnp.sqrt(nb**2 + nt**2), nb, nt]))
         return jnp.stack(out)
 
