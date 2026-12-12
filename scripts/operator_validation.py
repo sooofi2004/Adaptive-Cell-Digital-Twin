@@ -76,6 +76,13 @@ def evaluate(model, prop, phi, exps, ev, cfg, noise_rng):
             H = ev["sensitivity_horizon_frames"]
             rec["direct_h0"] = float(np.mean([rmse(model.forecast(d[o], phi, [0])[0], d[o])
                                               for o in ev["origins"]]))
+            # The branch sees the field only through its POD coefficients, so the POD
+            # reconstruction error of the input is a floor for a non-residual operator
+            # at horizon 0.
+            sc, pod = model.scales.density, model.pod
+            rec["pod_reconstruction"] = float(np.mean([
+                rmse(pod.reconstruct(pod.project(d[o] / sc)).reshape(d[o].shape) * sc, d[o])
+                for o in ev["origins"]]))
             for h, name in ((1, "direct_h1"), (H, "direct_h12")):
                 rec[name] = float(np.mean([rmse(model.forecast(d[o], phi, [h])[0], d[o + h])
                                            for o in ev["origins"]]))
