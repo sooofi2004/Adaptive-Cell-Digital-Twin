@@ -109,3 +109,24 @@ def test_parameter_recovery_from_synthetic_data(true):
     data = data + np.random.default_rng(0).normal(0, 20.0, data.shape)
     fit = fit_log_parameters(sim, u0, data, idx, np.log([1000.0, 0.1, 4000.0]))
     np.testing.assert_allclose(np.exp(fit.phi), true, rtol=0.03)
+
+
+def test_profile_parameter_matches_analytic_profile():
+    # Linear model y = a·t + b·t² with independent noise-free data: fixing a and refitting
+    # b gives an exactly quadratic profile with its minimum at the true a.
+    import jax.numpy as jnp
+
+    from digital_twin.estimation import profile_parameter
+
+    t = jnp.arange(1.0, 9.0)
+
+    def sim(u0, phi, n):
+        return (phi[0] * t[:n] + phi[1] * t[:n] ** 2)[:, None, None] + 0 * u0
+
+    obs = np.asarray(sim(jnp.zeros((1, 1)), jnp.array([1.5, -0.2]), 8))
+    grid = np.linspace(0.5, 2.5, 9)
+    cost = profile_parameter(sim, jnp.zeros((1, 1)), obs, np.arange(1, 9),
+                             np.array([1.5, -0.2]), 0, grid)
+    assert np.argmin(cost) == 4 and cost[4] < 1e-12
+    c2 = np.polyfit(grid, cost, 2)
+    np.testing.assert_allclose(np.polyval(c2, grid), cost, atol=1e-8 * cost.max())
