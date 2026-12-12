@@ -82,3 +82,18 @@ def test_systematic_bias_is_corrected_and_none_is_raw():
 def test_offline_forecaster_refuses_its_own_experiment_in_the_prior():
     with pytest.raises(ValueError):
         OfflineForecaster(None, {}, {}).run(1, {2}, [0])
+
+
+def test_extra_seed_blocks_match_single_seed_generation(tmp_path):
+    from digital_twin.nested import residual_block
+
+    exps = _exps()
+    kw = dict(dt=1 / 3, dx=87.6, pix=16)
+    alone = residual_block(Recorder(exps), exps, 3, {1, 3}, (0, 4), seed=2, **kw)
+    together = residual_block(Recorder(exps), exps, 3, {1, 3}, (0, 4), seed=0,
+                              cache_dir=tmp_path, extra_seeds=(1, 2), **kw)
+    cached = residual_block(Recorder(exps), exps, 3, {1, 3}, (0, 4), seed=2,
+                            cache_dir=tmp_path, **kw)
+    np.testing.assert_array_equal(alone[0], cached[0])
+    np.testing.assert_array_equal(alone[1], cached[1])
+    assert len(list(tmp_path.glob("*.npz"))) == 3 and together[0].shape == alone[0].shape

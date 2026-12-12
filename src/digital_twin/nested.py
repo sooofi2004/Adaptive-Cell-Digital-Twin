@@ -124,30 +124,44 @@ class TwinForecaster:
         return {o: e.mean(0) for o, e in ens.items()}
 
 
+def _block_path(cache_dir, fc, j, exclude, pix, seed) -> Path:
+    return Path(cache_dir) / (f"{fc.name}_j{j}_x{'-'.join(map(str, sorted(exclude)))}"
+                              f"_p{pix}_s{seed}.npz")
+
+
 def residual_block(fc, exps, j, exclude, train_origins, *, dt, dx, pix, seed,
-                   cache_dir: Path | None = None):
-    """Residuals (observed − forecast) and features at sampled pixels for experiment j."""
+                   cache_dir: Path | None = None, extra_seeds=()):
+    """Residuals (observed − forecast) and features at sampled pixels for experiment j.
+
+    ``extra_seeds``: also sample and cache blocks for these pixel-sampling seeds from the
+    same forecasts (each seed has its own random stream, so a seed's block does not depend
+    on which other seeds were generated with it).
+    """
     if j not in exclude:
         raise ValueError("cross-fitting requires the block's own experiment to be excluded")
-    path = None
     if cache_dir is not None:
-        path = Path(cache_dir) / (f"{fc.name}_j{j}_x{'-'.join(map(str, sorted(exclude)))}"
-                                  f"_p{pix}_s{seed}.npz")
+        path = _block_path(cache_dir, fc, j, exclude, pix, seed)
         if path.exists():
             z = np.load(path)
             return z["x"], z["y"]
-    rng = np.random.default_rng([seed, j, *sorted(exclude)])
-    d, xs, ys = exps[j].density, [], []
+    seeds = [seed, *[s for s in extra_seeds if s != seed]]
+    rngs = {s: np.random.default_rng([s, j, *sorted(exclude)]) for s in seeds}
+    d = exps[j].density
+    xs, ys = {s: [] for s in seeds}, {s: [] for s in seeds}
     for o, f in fc.run(j, exclude, train_origins).items():
         for h in range(f.shape[0]):
-            idx = rng.choice(d[0].size, pix, replace=False)
-            xs.append(features(f[h], (h + 1) * dt, dx, SCALE)[idx])
-            ys.append((d[o + h + 1] - f[h]).ravel()[idx])
-    x, y = np.concatenate(xs), np.concatenate(ys)
-    if path is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(path, x=x, y=y)
-    return x, y
+            feat = features(f[h], (h + 1) * dt, dx, SCALE)
+            res = (d[o + h + 1] - f[h]).ravel()
+            for s in seeds:
+                idx = rngs[s].choice(d[0].size, pix, replace=False)
+                xs[s].append(feat[idx])
+                ys[s].append(res[idx])
+    out = {s: (np.concatenate(xs[s]), np.concatenate(ys[s])) for s in seeds}
+    if cache_dir is not None:
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+        for s, (x, y) in out.items():
+            np.savez(_block_path(cache_dir, fc, j, exclude, pix, s), x=x, y=y)
+    return out[seed]
 
 
 def _target(fc, exps, k, exclude, origins, dt, dx):
@@ -184,13 +198,13 @@ def _fit(blocks, ids, lam):
 
 
 def nested_fold(fc, exps, k, held, origins, *, train_origins, lams, strategies, dt, dx, pix,
-                seed, front_threshold, cache_dir=None) -> dict:
+                seed, front_threshold, cache_dir=None, extra_seeds=()) -> dict:
     """Nested selection and outer test of the correction for test experiment k ∈ held."""
     held = frozenset(held)
     if k not in held:
         raise ValueError("the test experiment must be held out")
     T = [j for j in sorted(exps) if j not in held]
-    blk = dict(dt=dt, dx=dx, pix=pix, seed=seed, cache_dir=cache_dir)
+    blk = dict(dt=dt, dx=dx, pix=pix, seed=seed, cache_dir=cache_dir, extra_seeds=extra_seeds)
     cands = ["none"] + [f"{s}:{lam:g}" for s in strategies for lam in lams]
     val = {}
     for v in T:
