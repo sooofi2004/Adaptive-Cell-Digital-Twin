@@ -273,3 +273,77 @@ Phase 0 audit and Phase 1 corrections only; full account in
 | `python scripts/evaluate_track_a.py --part operator --twin-corrected` | exit 0, 342 s |
 | `pytest -q` | 76 passed |
 | `ruff check .` | clean |
+
+## Continuation phases 3–6 (third specification)
+
+Stacked branches, each with an open pull request against the previous phase; none merged.
+Started from `research/phase-2-evaluation-framework` at `69e1df2`, verified identical
+locally and on `origin`.
+
+### Phase 3 — twin and EnKF robustness (`research/phase-3-twin-robustness`, PR #12)
+
+- Filter diagnostics (NIS, spreads, covariance eigenvalues, effective rank), parameter
+  bounds and update masks; identifiability (profiles, windows, synthetic recovery); a
+  pre-specified nested search of twin settings.
+- The search turned parameter updates off in all 8 folds. Improved twin 335.2 ± 8.8 (seed
+  SD), against 355.3 for the reference twin and 325.7 offline. Improved twin + correction:
+  311.6, against offline + correction 310.1. The state + parameter EnKF is inconsistent
+  even on synthetic data (NIS 18).
+
+| Command | Result |
+|---|---|
+| `python scripts/twin_nested_search.py` | exit 0; 2 976 s (folds 1–2) + 11 347 s (folds 3–8) |
+| `python scripts/phase3_twin_corrected.py --cache-dir $C` | exit 0, 1 107 s |
+| `python scripts/phase3_compare.py`; `python scripts/phase3_figures.py` | exit 0 |
+| `pytest -q` | 79 passed |
+| `ruff check .` | clean |
+
+### Phase 4 — discrepancy robustness (`research/phase-4-discrepancy-robustness`, PR #13)
+
+- Five residual-sampling seeds, a widened penalty grid, feature subsets, horizon
+  extrapolation, residual structure and design conditioning, with offline and
+  improved-twin forecasters.
+- The gain is unchanged across seeds (SD 0.07); 40/40 fold–seed cases improve. The
+  correction does not extrapolate beyond its training horizons, and the residuals stay
+  correlated in space (0.42) and time (0.86).
+
+| Command | Result |
+|---|---|
+| `discrepancy_robustness.py --part seeds --forecaster offline` | exit 0, 1 488 s |
+| `… --part features` / `--part extrapolation` | exit 0, 600 s / 28 s |
+| `… --part seeds --forecaster twin` | exit 0, 740 s |
+| `… --part structure` | first run failed (loop over prediction sets; no output written); fixed, then exit 0, 214 s |
+| `pytest -q` | 80 passed |
+| `ruff check .` | clean |
+
+### Phase 5 — operator validation (`research/phase-5-operator-validation`, PR #14)
+
+- Audit: horizon-0 error of about 500, of which the POD floor is 268. Residual
+  (exact-initial-condition) operator; three training seeds per main variant; gradient-norm
+  diagnostics; checkpoint selection on experiment 6.
+- Residual PI 588 ± 11 against PI 784 ± 39 (persistence 638, solver 312). Sensitivity: right
+  for K, wrong sign for r, absent for D.
+
+| Command | Result |
+|---|---|
+| 10 × `python scripts/train_operator.py …` | exit 0, 1 015–1 187 s each |
+| `python scripts/operator_validation.py` | exit 0, 52 s; re-run after rebasing: byte-identical |
+| `pytest -q` | 81 passed |
+| `ruff check .` | clean |
+
+### Phase 6 — tests, CI and documentation (`research/phase-6-reproducibility`)
+
+- `.github/workflows/ci.yml`: ruff and pytest on Python 3.12 and 3.13, no dataset
+  downloads.
+- `tests/test_reproducibility.py`: seeded twin reproducibility, analysis spread and
+  positive-definiteness, NIS ≈ 1 for a consistent filter, recorded diagnostics,
+  equal-weight aggregation over experiments.
+- `docs/REPRODUCIBILITY.md`: commit, configuration, seeds, command, run time and output for
+  every protocol-v2 experiment. README, research report and specification compliance
+  updated.
+
+| Command | Result |
+|---|---|
+| `pytest -q` (data present) | 86 passed |
+| `pytest -q -rs` with `data/raw/mdck` and `checkpoints` hidden (as in CI) | 75 passed, 11 skipped |
+| `ruff check .` | clean |

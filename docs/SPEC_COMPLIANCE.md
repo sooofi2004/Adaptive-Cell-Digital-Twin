@@ -1,6 +1,6 @@
 # Specification compliance
 
-Status on 2026-12-11 against the project specification ("Adaptive Multi-Domain
+Status on 2026-12-12 against the project specification ("Adaptive Multi-Domain
 Physics-Informed Digital Twin for Cell Invasion and Tumor Growth"). Status values:
 
 - **Done**: implemented and run, with results in `reports/`.
@@ -18,7 +18,7 @@ A negative result still counts as done when the experiment was run and reported.
 | Definition of success (§22, 10 criteria) | 8 met, 1 partially met, 1 not met |
 | Baselines (§15, 8 items) | 7 run, 1 partial (original PI-DeepONet audited and rerun, not evaluated as a forecaster across folds) |
 | Audit items (§6, 12 items) | 12 of 12 addressed |
-| Quality gates (§16A) | ruff clean, 57 tests pass, end-to-end runs recorded |
+| Quality gates (§16A) | ruff clean, 86 tests pass (75 pass and 11 dataset tests skip without data, as in CI), end-to-end runs recorded |
 
 The primary research question (§1) is answered, negatively for MDCK: sequential
 assimilation did not improve long-horizon forecasts over a well-specified
@@ -33,7 +33,7 @@ forecast error at equal budgets.
 | No copied code (original has no licence) | Done | independent implementation; `reports/audit/AUDIT.md` |
 | Bootstrap commit, then feature branches | Done | `f5f4038`, branches `research/phase-1` … `phase-9`, `final-shape` (data pipeline was folded into phase 1, so there is no phase-2 branch) |
 | No force-push, no history rewrite, no settings changes | Done | |
-| Pull request per phase | Done | PRs #1–#9 |
+| Pull request per phase | Done | PRs #1–#9 (merged at the owner's request); continuation PRs #10–#15, stacked and open for review |
 | Do not merge automatically | Deviation, owner-authorised | the owner explicitly asked for the PRs to be merged; merges were made from the collaborator account |
 | Commit identity reflects who made the commit | Done | commits authored by the agent identity that made them; merges by the collaborator account |
 | No AI branding in files or commit messages | Done | none in files or messages |
@@ -85,9 +85,9 @@ boundary assumptions, training quality. Fixes are tested
 |---|---|---|
 | Branch encodes a function (POD coefficients + parameters); trunk (x, y, Δt) | Done | `models/deeponet.py`, unit tests |
 | Zero-target PDE residual with exponentiated parameters and chain rule | Done | `tests/test_physics.py`, `tests/test_operator_and_pod.py` |
-| Direct vs autoregressive rollout | Done (one fold) | report §4.5 |
-| Accurate forecasting | Not met | worse than persistence; parameter sensitivity uncorrelated with the solver's |
-| Data-only DeepONet ablation | Done (one fold) | report §4.14 |
+| Direct vs autoregressive rollout | Done (one fold) | report §4.5; 48-step rollouts for all Phase 5 variants (`reports/PHASE5_OPERATOR_VALIDATION.md` §4.1) |
+| Accurate forecasting | Not met | Phase 5: the residual (exact-IC) form beats persistence overall (588 ± 11 vs 638) but not at 20 min, and is ~2× the solver's error; it learns the K sensitivity, not D, and r with the wrong sign |
+| Data-only DeepONet ablation | Done (one fold, 3 seeds) | report §4.14; Phase 5 |
 
 ## §8 PDE development
 
@@ -115,13 +115,13 @@ separately.
 | Requirement | Status | Note |
 |---|---|---|
 | Replay stream; no future access | Done | `ReplayStream`, leakage test |
-| POD-EnKF with state and parameter update, configurable | Done | plus full-field and frame-insertion variants (report §3) |
-| POD rank by variance and predictive validation | Partial | rank 20 fixed in advance; ranks 10/20/40 compared on one experiment |
-| Compare with non-assimilated forecasting | Done | report §4.2, §4.8, §4.13 |
+| POD-EnKF with state and parameter update, configurable | Done | plus full-field and frame-insertion variants (report §3); NIS and covariance diagnostics, update masks, optional bounds (Phase 3) |
+| POD rank by variance and predictive validation | Done (Phase 3) | ranks 10/20/40 among the nested-search candidates on inner folds; rank 20 kept in every fold |
+| Compare with non-assimilated forecasting | Done | report §4.2, §4.8, §4.13; Phase 3 §5: no twin variant beats offline + correction |
 | Ensemble UQ, coverage and width by horizon | Done | under-dispersed raw intervals |
 | Conformal calibration without cross-experiment leakage | Done (protocol v2) | experiments as units; supported level 0.875, 90 % unsupported with 8 experiments (`reports/PHASE1_PROTOCOL_V2.md` §4.4) |
 | Equal-budget uniform / random / uncertainty / identifiability schedules | Done | no gain (report §4.4) |
-| Discrepancy correction tested on independent data | Done | geometry-conditioned version improves all 8 folds (report §4.9, §4.12) |
+| Discrepancy correction tested on independent data | Done | geometry-conditioned version improves all 8 folds (report §4.9, §4.12); robustness to seeds, penalty grid, features, horizon extrapolation (Phase 4) |
 
 ## §14 Multi-domain transfer
 
@@ -140,7 +140,7 @@ separately.
 |---|---|
 | 1 Original PI-DeepONet | Partial: rerun and shown to use the target as input (report §4.1) |
 | 2 Corrected offline PI-DeepONet | Done |
-| 3 Data-driven DeepONet without PDE loss | Done (one fold, report §4.14) |
+| 3 Data-driven DeepONet without PDE loss | Done (one fold, 3 seeds; report §4.14, Phase 5) |
 | 4 Physics without assimilation | Done (offline Fisher–KPP) |
 | 5 State assimilation | Done (`enkf_state`) |
 | 6 State + parameter assimilation | Done (`enkf_state_params`, `twin_param`) |
@@ -150,14 +150,17 @@ separately.
 Metrics: RMSE, relative L2, front distance, interval coverage and width,
 parameter uncertainty, error vs budget and latency for Track A; mean absolute
 radius error for spheroids; recurrence coverage for GBM: done. MAE is implemented
-(`metrics.mae`) but not reported for Track A. Dice: GBM fit only. SSIM: not
-done. Multiple seeds: filter seeds 0–2; operator one seed. PREDICT-GBM: own
+(`metrics.mae`). Dice: GBM fit only. SSIM: not
+done (MAE is reported from Phase 3 on). Multiple seeds: filter seeds 0–2; correction sampling seeds 0–4; operator training seeds 0–2. PREDICT-GBM: own
 reimplementation of the coverage metric; the official pipeline was not run.
 
 ## §16A Code quality
 
-Done: ruff clean; 57 tests pass; no placeholders, dead code or AI branding; seeds
-explicit; CPU-sized defaults; raw data, checkpoints and caches ignored.
+Done: ruff clean; 86 tests pass; no placeholders, dead code or AI branding; seeds
+explicit; CPU-sized defaults; raw data, checkpoints and caches ignored. Continuous
+integration (`.github/workflows/ci.yml`) runs ruff and pytest on Python 3.12 and 3.13
+without downloading datasets; dataset-dependent tests skip. Per-experiment commits,
+configurations, commands, run times and hardware: `docs/REPRODUCIBILITY.md`.
 
 ## §17 Monitoring application
 
