@@ -117,6 +117,9 @@ class TwinConfig:
     # each analysis and random-walk step; None leaves parameters unconstrained.
     param_bounds: tuple | None = None
     record: bool = False  # keep per-analysis diagnostics in DigitalTwin.diagnostics
+    # Which log-parameters (D, r, K) the analysis and the random walk may change when
+    # parameters are updated; the others stay at their prior draws.
+    update_mask: tuple = (True, True, True)
 
 
 class DigitalTwin:
@@ -178,7 +181,8 @@ class DigitalTwin:
         a = self.pod.project(self.u)
         phi = self.phis()
         if self.update_params and self.cfg.param_jitter > 0:
-            phi = self._bound(phi + self.rng.normal(0.0, self.cfg.param_jitter, phi.shape))
+            step = self.rng.normal(0.0, self.cfg.param_jitter, phi.shape)
+            phi = self._bound(phi + step * np.asarray(self.cfg.update_mask, float))
         self.z = np.concatenate([a, phi], axis=1)
         self.time = k
         return frames[:, -1]
@@ -197,6 +201,8 @@ class DigitalTwin:
         if not self.update_params:
             z_new[:, self.q:] = self.z[:, self.q:]
         else:
+            keep = ~np.asarray(self.cfg.update_mask, bool)
+            raw_phi[:, keep] = self.z[:, self.q:][:, keep]
             z_new[:, self.q:] = self._bound(raw_phi)
         if self.cfg.record:
             self.diagnostics.append(self._diagnose(y, y_pred, z_new, raw_phi))

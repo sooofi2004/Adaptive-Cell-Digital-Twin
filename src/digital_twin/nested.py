@@ -50,34 +50,78 @@ class OfflineForecaster:
         return {o: np.asarray(self.sim(d[o], phi, d.shape[0] - 1 - o)) for o in origins}
 
 
+UPDATE_MASKS = {"all": (True, True, True), "none": (False, False, False),
+                "rK": (False, True, True)}
+
+
+def twin_settings(cfg: dict, overrides: dict | None = None) -> dict:
+    """Twin settings: configs/mdck.yaml values (frame insertion, all parameters updated,
+    every frame assimilated) with ``overrides`` applied."""
+    tc = cfg["twin"]
+    s = {"mode": "insert", "update": "all", "obs_mult": 1.0, "jitter": tc["param_jitter"],
+         "prior_mult": 1.0, "assim_every": 1, "n_members": tc["n_members"],
+         "inflation": tc["inflation"], "pod_rank": tc["pod_rank"]}
+    unknown = set(overrides or {}) - set(s)
+    if unknown:
+        raise ValueError(f"unknown twin settings {sorted(unknown)}")
+    return {**s, **(overrides or {})}
+
+
+def settings_key(s: dict) -> str:
+    return "-".join(f"{k}={s[k]}" for k in sorted(s))
+
+
+def make_twin(sim, exps, cfg, fits, exclude, s: dict, seed: int, record: bool = False):
+    """Build the twin for settings ``s``; prior, POD and noise level exclude ``exclude``."""
+    tc = cfg["twin"]
+    fcfg = {**cfg, "twin": {**tc, "pod_rank": s["pod_rank"]}}
+    fs = fold_setup(exps, sim, fcfg, set(exclude), fits)
+    mask = UPDATE_MASKS[s["update"]]
+    twin = DigitalTwin(fd_propagator(sim), fs.pod, fs.phis.mean(0),
+                       np.asarray(tc["prior_sd_log"]) * s["prior_mult"],
+                       TwinConfig(n_members=s["n_members"], obs_sd=fs.obs_sd * s["obs_mult"],
+                                  inflation=s["inflation"],
+                                  param_jitter=s["jitter"] if any(mask) else 0.0,
+                                  seed=seed, state_update=s["mode"], update_mask=mask,
+                                  record=record),
+                       update_params=any(mask))
+    return twin, fs
+
+
+def twin_replay(twin, frames, origins, every: int = 1) -> dict:
+    """Assimilate every ``every``-th frame chronologically; ensemble forecast to the last
+    frame from each origin (from the last analysis if the origin is not one)."""
+    stream = ReplayStream(frames)
+    twin.initialize(stream.reveal(0), 0)
+    out, n_t = {}, frames.shape[0]
+    for o in sorted(origins):
+        for k in range(twin.time + 1, o + 1):
+            if k % every == 0:
+                twin.advance_to(k)
+                twin.assimilate(stream.reveal(k))
+        gap = o - twin.time
+        out[o] = twin.forecast_fields(n_t - 1 - o + gap)[:, gap:]
+    return out
+
+
 class TwinForecaster:
-    """Ensemble mean of the frame-insertion twin; prior, POD and noise exclude ``exclude``."""
+    """Ensemble mean of the twin with ``settings``; prior, POD and noise exclude ``exclude``."""
 
-    name = "twin"
-
-    def __init__(self, sim, exps: dict, cfg: dict, fits: dict):
+    def __init__(self, sim, exps: dict, cfg: dict, fits: dict, overrides: dict | None = None,
+                 seed: int | None = None):
         self.sim, self.exps, self.cfg, self.fits = sim, exps, cfg, fits
+        self.settings = twin_settings(cfg, overrides)
+        self.seed = cfg["twin"]["seed"] if seed is None else seed
+        # Default settings keep the Phase 2 cache name, so cached residual blocks stay valid.
+        self.name = "twin" if not overrides else "twin-" + settings_key(self.settings)
 
     def run(self, k, exclude, origins):
         if k not in exclude:
             raise ValueError("the forecast experiment must be excluded from its own fold setup")
-        tc = self.cfg["twin"]
-        fs = fold_setup(self.exps, self.sim, self.cfg, set(exclude), self.fits)
-        twin = DigitalTwin(fd_propagator(self.sim), fs.pod, fs.phis.mean(0),
-                           np.asarray(tc["prior_sd_log"]),
-                           TwinConfig(n_members=tc["n_members"], obs_sd=fs.obs_sd,
-                                      inflation=tc["inflation"], param_jitter=tc["param_jitter"],
-                                      seed=tc["seed"], state_update="insert"))
-        frames = self.exps[k].density
-        stream = ReplayStream(frames)
-        twin.initialize(stream.reveal(0), 0)
-        out = {}
-        for o in sorted(origins):
-            while twin.time < o:
-                twin.advance_to(twin.time + 1)
-                twin.assimilate(stream.reveal(twin.time))
-            out[o] = twin.forecast_fields(frames.shape[0] - 1 - o).mean(0)
-        return out
+        twin, _ = make_twin(self.sim, self.exps, self.cfg, self.fits, exclude, self.settings,
+                            self.seed)
+        ens = twin_replay(twin, self.exps[k].density, origins, self.settings["assim_every"])
+        return {o: e.mean(0) for o, e in ens.items()}
 
 
 def residual_block(fc, exps, j, exclude, train_origins, *, dt, dx, pix, seed,
