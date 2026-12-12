@@ -1,6 +1,6 @@
 # Adaptive physics-informed digital twins for cell invasion and tumour growth — research report
 
-Status date: 2026-12-11. Scope: Track A (MDCK barrier assays, 8 experiments),
+Status date: 2026-12-12. Scope: Track A (MDCK barrier assays, 8 experiments),
 Track B as far as the released data allow (MV3 spheroid invasion; interstitial-flow
 reporter kinetics; tumour–stroma data catalogued but cross-sectional), and
 Track C (PREDICT-GBM recurrence benchmark, 234 scorable patients). See
@@ -25,6 +25,23 @@ here is a clinical model or has been clinically validated.
 > pre-specified, nested protocol. Twin + nested correction: 347.5. It improves the twin
 > in 7/8 folds, but is worse than offline + correction (310.1) in 8/8. DeepONets on
 > experiments 2 and 7: data-only 556.5, physics-informed 821.1, vs solver 311.9.
+>
+> **Phases 3–5 (robustness).** These are stacked on Phase 2 and remain under review.
+>
+> - **Twin (`reports/PHASE3_TWIN_ROBUSTNESS.md`).** A pre-specified nested search of twin
+>   settings chose *no parameter updates* in all 8 folds. The diagnostics explain why: D is
+>   not learnable from 20-min updates, r and K drift with the model misfit, and the state +
+>   parameter EnKF is inconsistent even on synthetic data (NIS 18). The improved twin
+>   scores 335.2 ± 8.8 (seed SD), against 355.3 for the old twin and 325.7 offline. Its raw
+>   90 % intervals cover 92 %, against 66 %.
+> - **Correction (`reports/PHASE4_DISCREPANCY_ROBUSTNESS.md`).** The correction's gain is
+>   unchanged across five residual samples (SD 0.07). It improves 40/40 fold–seed cases
+>   and uses an interior penalty. It does not extrapolate beyond its training horizons, and
+>   the residuals stay correlated in space and time.
+> - **Operator (`reports/PHASE5_OPERATOR_VALIDATION.md`).** The operator's failure is
+>   traced to its input encoding: about 500 error at horizon 0, of which the POD floor is
+>   268. A residual form removes that error (588 ± 11 vs 784 ± 39). It is still about 2×
+>   the solver's error, and its learned r sensitivity has the wrong sign.
 >
 > **Protocol v2.** `reports/PHASE1_PROTOCOL_V2.md` corrects the MDCK grid
 > spacing, the operator-twin fold exclusions, the discrepancy model selection
@@ -558,14 +575,14 @@ use. One seed and one fold, so this is indicative only.
 | Forensic audit with evidence | implemented, run |
 | Verified MDCK adapter, manifests, checksums | implemented, tested |
 | Fisher–KPP residual, nondimensionalisation, padded solver | implemented, tested |
-| Function-to-function PI-DeepONet | implemented, tested (unit), trained on one fold; fails accuracy and parameter-sensitivity checks |
+| Function-to-function PI-DeepONet | implemented, tested; 3 training seeds per variant, residual (exact-IC) form and checkpoint selection evaluated on one fold (Phase 5); fails accuracy and parameter-sensitivity checks |
 | POD, EnKF (stochastic, ensemble/observation space) | implemented, tested against exact Kalman update |
-| Sequential twin with leakage guard | implemented, tested, evaluated (8 folds) |
-| Parameter estimation and local identifiability | implemented, run |
+| Sequential twin with leakage guard | implemented, tested, evaluated (8 folds); per-analysis consistency diagnostics and a nested search of its settings (Phase 3) |
+| Parameter estimation and local identifiability | implemented, run; profile likelihoods, window dependence and synthetic recovery (Phase 3) |
 | Ensemble UQ and interval coverage | implemented, evaluated (under-dispersed) |
 | Information-based scheduling, equal budgets | implemented, tested, evaluated |
 | Direct vs autoregressive operator rollouts | evaluated (one fold) |
-| Model-discrepancy correction | implemented, evaluated (geometry-conditioned version improves all 8 folds) |
+| Model-discrepancy correction | implemented, evaluated (geometry-conditioned version improves all 8 folds; stable over 5 residual samples, feature subsets and two forecasters; does not extrapolate in horizon — Phase 4) |
 | Conformal calibration | experiment-level (protocol v2), evaluated (Track A); 90 % experiment-level level unsupported with 8 experiments |
 | Extended PDEs (haptotaxis, ECM, flow, multi-population) | not implemented; not supported by MDCK data |
 | Track B, MV3 spheroids | implemented, tested, evaluated: constant-speed model rejected; decelerating model and dispersal-robust observable added |
@@ -574,18 +591,21 @@ use. One seed and one fold, so this is indicative only.
 | Track B, tumour–stroma | cross-sectional; excluded from forecasting |
 | Track C, PREDICT-GBM | heterogeneous Fisher–KPP model evaluated on all 243 archive patients (234 scorable) |
 | Streamlit replay interface | implemented (`app/streamlit_app.py`), headless test; Track A only |
-| Multiple seeds | filter seeds 0–2 for Track A LOO; operator training single seed |
+| Multiple seeds | filter seeds 0–2 for Track A LOO; residual-sampling seeds 0–4 for the correction; operator training seeds 0–2 |
 | Data-only DeepONet ablation (no PDE loss) | evaluated (one fold, 4.14) |
 | Front-position error and latency | evaluated (4.13) |
 | Literature context | short review (1A) |
 | SSIM, official PredictGBM pipeline, patient-specific GBM diffusivity ratios | not done |
+| Continuous integration | GitHub Actions: ruff and pytest on Python 3.12 and 3.13, without datasets (dataset tests skip) |
 
 A section-by-section account against the specification is in
 `docs/SPEC_COMPLIANCE.md`.
 
 ## 6. Limitations
 
-- One operator training seed and one operator fold; filter results checked over three seeds.
+- One operator fold (experiments 2 and 7 withheld); three operator training seeds per main
+  variant (Phase 5). Filter results checked over three seeds; the improved twin's seed SD
+  (8.8) is comparable to its gap to the offline model (9.5).
 - POD rank 20 and filter settings were fixed beforehand; ranks 10/20/40 were
   compared on experiment 3 during development without a consistent winner,
   and experiment 3 is also part of the reported folds.
@@ -627,3 +647,7 @@ python scripts/summarize_results.py
 streamlit run app/streamlit_app.py                                                  # optional
 pytest -q
 ```
+
+Protocol-v2 and Phases 2–5: the commands, configurations and run times are in each
+phase report's reproduction section, and are collected per experiment in
+`docs/REPRODUCIBILITY.md`.

@@ -20,7 +20,7 @@ are never shared across tracks.
 
 | Track | Data | Observation model | Physics | Headline result |
 |---|---|---|---|---|
-| A | MDCK barrier assays, 8 experiments × 77 frames (cells mm⁻²) | density field reduced to POD coefficients | Fisher–KPP, padded domain, no condition at the image edge | Best forecaster: Fisher–KPP + geometry-conditioned discrepancy correction, selected by nested validation (RMSE 310.1 vs 325.7 uncorrected, 8/8 folds improved; persistence 513–768). Assimilation does not beat it. Experiment-level calibration covers 91–95 % of held-out pixels at a supported level of 0.875. |
+| A | MDCK barrier assays, 8 experiments × 77 frames (cells mm⁻²) | density field reduced to POD coefficients | Fisher–KPP, padded domain, no condition at the image edge | Best forecaster: Fisher–KPP + geometry-conditioned discrepancy correction, selected by nested validation (RMSE 310.1 vs 325.7 uncorrected, 8/8 folds improved, stable over 5 residual samples; persistence 513–768). Assimilation does not beat it: a nested search of twin settings turns parameter updates off in all 8 folds (335.2 ± 8.8). Experiment-level calibration covers 91–95 % of held-out pixels at a supported level of 0.875. |
 | B | MV3 spheroids in 2.4 mg/mL collagen, 26 hourly frames | effective / extent radius of the textured region (px) | front models: constant speed, decelerating, diffusive (r → 0 Fisher–KPP) | Constant speed rejected; diffusive spreading explains most of the deceleration; MMP inhibition halves fitted motility. |
 | B | Interstitial-flow lung spheroids, CAGA12-GFP reporter | background-corrected reporter intensity | first-order reporter kinetics (flow is a simulated covariate) | Initial signalling rate 0.042 → 0.191 h⁻¹ from 0 to 30 mbar. |
 | C | PREDICT-GBM, 234 scorable patients | MRI labels; recurrence used only for scoring | 3-D heterogeneous Fisher–KPP, infiltration length fitted per patient | Ties the standard margin plan (coverage 0.792 vs 0.786, p = 0.36); U-Net and GliODIL plans are better. |
@@ -33,9 +33,19 @@ All nine Track A baselines are compared under one pre-specified protocol by
 ([reports/PHASE2_EVALUATION.md](reports/PHASE2_EVALUATION.md),
 tables in `reports/experiments/phase2/tables.md`).
 
-Negative results are reported as such: the PI-DeepONet is worse than persistence,
-information-based schedules give no gain over uniform ones, and sequential
-parameter updates do not improve MDCK forecasts. Details, tables and figures are in
+Robustness analyses of the twin, the discrepancy correction and the operator are in
+[reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
+[reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
+[reports/PHASE5_OPERATOR_VALIDATION.md](reports/PHASE5_OPERATOR_VALIDATION.md).
+
+Negative results are reported as such:
+
+- **Operator.** The PI-DeepONet is worse than persistence. Its residual (exact-IC) form
+  beats persistence overall, but is about twice the solver's error and learns the wrong
+  sign of the proliferation sensitivity.
+- **Scheduling.** Information-based schedules give no gain over uniform ones.
+- **Parameter updates.** Sequential parameter updates do not improve MDCK forecasts.
+  D cannot be learned from 20-min frames, and r and K drift with the model misfit. Details, tables and figures are in
 [reports/RESEARCH_REPORT.md](reports/RESEARCH_REPORT.md). A section-by-section
 account against the original project specification is in
 [docs/SPEC_COMPLIANCE.md](docs/SPEC_COMPLIANCE.md).
@@ -51,19 +61,24 @@ src/digital_twin/
   models/          deeponet.py, training.py  (function-to-function PI-DeepONet)
   pod.py           proper orthogonal decomposition
   assimilation.py  stochastic EnKF (ensemble- and observation-space), information gain
-  twin.py          replay stream with future-access guard, propagators, DigitalTwin
-  estimation.py    least-squares parameter fits, Gauss–Newton identifiability
+  twin.py          replay stream with future-access guard, propagators, DigitalTwin, filter diagnostics
+  estimation.py    least-squares parameter fits, Gauss–Newton identifiability, profile likelihood
   experiments.py   replay runs, observation schedules, scoring
   discrepancy.py   ridge model-discrepancy correction
+  nested.py        protocol-v2 nested evaluation: cross-fitted residuals, correction selection, twin builder
+  calibration.py   experiment-level conformal calibration
+  config.py        configuration loading and shared experiment setup
   spheroid_twin.py front models and sequential spheroid forecasting
   metrics.py       RMSE, relative L2, front distance, interval coverage, noise estimate
 scripts/           command-line entry points (download, train, evaluate, summarise)
-configs/mdck.yaml  Track A settings shared by training and evaluation
+configs/           mdck.yaml (Track A settings), track_a_protocol.yaml (evaluation protocol v2),
+                   phase3–5 *.yaml (pre-specified robustness analyses)
 app/               Streamlit replay monitor
-tests/             unit and integration tests (57)
+tests/             unit, integration and reproducibility tests (86)
 reports/           audit, experiment results (JSON/CSV), figures, research report
 data/manifests/    dataset catalogue, checksums, download log, provenance
-docs/              dataset status and specification compliance
+docs/              dataset status, specification compliance, reproducibility record
+.github/workflows/ continuous integration (ruff, pytest; no datasets)
 ```
 
 Raw data, processed arrays and checkpoints are not tracked; the manifests record
@@ -71,7 +86,8 @@ sources, licences and checksums.
 
 ## Setup
 
-Python ≥ 3.10 (developed on 3.13). Everything runs on a laptop CPU; no GPU is assumed.
+Python 3.12 or 3.13 (tested in CI; JAX 0.12 needs ≥ 3.12; developed on 3.13). Everything
+runs on a laptop CPU; no GPU is assumed.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -80,6 +96,9 @@ python scripts/download_datasets.py mdck a549_mv3 interstitial_flow
 pytest -q
 ruff check .
 ```
+
+Without the datasets, the 11 tests that need them skip, and the rest run (this is what CI
+does: `.github/workflows/ci.yml`).
 
 ## Reproducing the results
 
@@ -91,7 +110,9 @@ python scripts/run_digital_twin.py
 python scripts/summarize_results.py
 ```
 
-The full sequence, with run times, is in section 7 of the research report. The
+The full sequence, with run times, is in section 7 of the research report. Each
+protocol-v2 experiment's commit, configuration, seed, command, run time and hardware are
+listed in [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). The
 PREDICT-GBM benchmark streams the archive one patient at a time and keeps nothing
 on disk (`python scripts/run_gbm_benchmark.py --max-patients 400`, about 1.7 h).
 
