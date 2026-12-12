@@ -50,3 +50,30 @@ def test_pod_roundtrip_and_rank_selection():
     assert pod.rank == 3
     np.testing.assert_allclose(pod.reconstruct(pod.project(snaps)), snaps, atol=1e-10)
     assert np.allclose(pod.modes.T @ pod.modes, np.eye(3))
+
+
+def test_residual_operator_is_exact_at_horizon_zero_and_logs_diagnostics():
+    from digital_twin.data import mdck
+    from digital_twin.models import deeponet as don
+    from digital_twin.models import training as tr
+    from digital_twin.pod import fit_pod
+    from digital_twin.twin import operator_propagator
+
+    g = mdck.cell_centres_um(8, 8 * 87.6)
+    rng = np.random.default_rng(0)
+    exps = {k: mdck.MDCKExperiment(k, "circular", 1000 + 40 * np.arange(12)[:, None, None]
+                                   + rng.normal(0, 5, (12, 8, 8)), g, g.copy(),
+                                   np.arange(12) / 3.0) for k in (1, 2, 3)}
+    train = {1: exps[1], 2: exps[2]}
+    fits = {1: np.log([1000.0, 0.3, 2500.0]), 2: np.log([1200.0, 0.25, 2400.0])}
+    pod = fit_pod(np.concatenate([e.density for e in train.values()]) / 1600.0, rank=4)
+    b = tr.train_operator(train, fits, pod, don.OperatorConfig(4, width=8, depth=1, latent=4),
+                          tr.TrainConfig(horizon_frames=3, steps=4, batch_inputs=2,
+                                         batch_points=8, residual=True, diag_every=2),
+                          val={3: exps[3]})
+    phi = np.log([1100.0, 0.3, 2450.0])
+    np.testing.assert_allclose(b.forecast(exps[3].density[2], phi, [0])[0],
+                               exps[3].density[2], rtol=1e-6)
+    assert operator_propagator(b)(exps[3].density[2][None], phi[None], 5).shape == (1, 5, 8, 8)
+    assert len(b.history["grad_norms"]) == len(b.history["grad_step"]) > 0
+    assert b.history["best_val_step"] in b.history["val_step"]
