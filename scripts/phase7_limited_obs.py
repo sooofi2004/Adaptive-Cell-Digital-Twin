@@ -19,6 +19,7 @@ order); its full frames are used only to score forecasts and reconstructions.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import subprocess
 import time
@@ -138,6 +139,16 @@ class StaticOfflineForecaster:
         return {o: np.asarray(self.sim(m, phi, n - o)) for o, (m, _) in rec.items()}
 
 
+def write_json(path: Path, rec: dict) -> None:
+    """Results are stored gzip-compressed (lossless)."""
+    with gzip.open(path, "wt") as f:
+        json.dump(rec, f)
+
+
+def done(path: Path) -> bool:
+    return path.exists() or path.with_suffix(".json.gz").exists()
+
+
 def kf_config(method, fold, gate_open):
     open_ = {"kf_disc_gated": tuple(gate_open), "kf_disc_allparams": (True, True, True)}.get(
         method, (False, False, False))
@@ -187,7 +198,7 @@ def run_main(args, p7, cfg, proto, exps, sim, fits):
                                   p7["gate"]["ratio"])
             for seed in seeds:
                 path = out_dir / f"{sname}_s{seed}_fold_{k}.json"
-                if path.exists() and not args.overwrite:
+                if done(path) and not args.overwrite:
                     continue
                 rec = {"commit": commit(), "experiment": k, "geometry": exps[k].geometry,
                        "setting": sname, "seed": seed, "train": fold.train,
@@ -249,7 +260,7 @@ def run_main(args, p7, cfg, proto, exps, sim, fits):
                         "phi_final": dg[-1]["phi"], "phi_sd_final": dg[-1]["phi_sd"],
                         "c_final": dg[-1]["c"]}
                     rec["runtime_s"][name] = time.time() - t1
-                path.write_text(json.dumps(rec))
+                write_json(path.with_suffix(".json.gz"), rec)
                 prim = {m: np.mean([np.mean(v["rmse"]) for v in r.values()])
                         for m, r in rec["methods"].items()}
                 print(f"fold {k} {sname} s{seed}: " + ", ".join(
@@ -268,7 +279,7 @@ def run_corrected(args, p7, cfg, proto, exps, sim, fits):
             fc = StaticOfflineForecaster(exps, sim, cfg, fits, p7, setting, seed)
             for k in args.folds or sorted(exps):
                 path = out_dir / f"{sname}_s{seed}_fold_{k}.json"
-                if path.exists() and not args.overwrite:
+                if done(path) and not args.overwrite:
                     continue
                 t0 = time.time()
                 r = nested_fold(fc, exps, k, {k}, proto["origins"],
@@ -283,7 +294,7 @@ def run_corrected(args, p7, cfg, proto, exps, sim, fits):
                        "inner_mean": r["inner_mean"], "seconds": time.time() - t0,
                        "scores": {m: {int(o): s for o, s in v.items()}
                                   for m, v in r["scores"].items()}}
-                path.write_text(json.dumps(rec))
+                write_json(path.with_suffix(".json.gz"), rec)
                 p = {m: np.mean([np.mean(s["rmse"]) for s in v.values()])
                      for m, v in rec["scores"].items()}
                 print(f"corrected {sname} s{seed} fold {k} ({rec['seconds']:.0f}s): selected "
@@ -323,6 +334,9 @@ def main() -> None:
     p.add_argument("--overwrite", action="store_true")
     args = p.parse_args()
     if args.part == "summary":
+        import sys  # noqa: PLC0415
+
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from phase7_summary import summarize  # noqa: PLC0415
         summarize(args)
         return
