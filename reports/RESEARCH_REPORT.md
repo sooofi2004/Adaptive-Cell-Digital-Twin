@@ -1,6 +1,6 @@
 # Adaptive physics-informed digital twins for cell invasion and tumour growth — research report
 
-Status date: 2026-12-12. Scope: Track A (MDCK barrier assays, 8 experiments),
+Status date: 2026-12-13. Scope: Track A (MDCK barrier assays, 8 experiments),
 Track B as far as the released data allow (MV3 spheroid invasion; interstitial-flow
 reporter kinetics; tumour–stroma data catalogued but cross-sectional), and
 Track C (PREDICT-GBM recurrence benchmark, 234 scorable patients). See
@@ -42,6 +42,20 @@ here is a clinical model or has been clinically validated.
 >   traced to its input encoding: about 500 error at horizon 0, of which the POD floor is
 >   268. A residual form removes that error (588 ± 11 vs 784 ± 39). It is still about 2×
 >   the solver's error, and its learned r sensitivity has the wrong sign.
+>
+> **Phase 7 (limited observations; under review).** In `reports/PHASE7_ADAPTIVE_TWIN.md`,
+> sparse and noisy observations are simulated from the MDCK frames (7 settings, 3 seeds,
+> 8 folds, pre-registered in `configs/phase7_limited_obs.yaml`).
+>
+> - **What works.** A reduced-rank Kalman twin with Fisher–KPP dynamics and
+>   training-estimated process noise reconstructs the current field 18–31 % more accurately
+>   than a memoryless reconstruction from random pixels. It forecasts better up to about
+>   12 h ahead.
+> - **Primary candidate not promoted.** The candidate adds an AR(1) discrepancy state and
+>   identifiability-gated parameters. It is not promoted in any setting: offline + nested
+>   correction remains best (e.g. 399.4 vs 440.1 at 10 % random pixels).
+> - **Other results.** The gate kept every parameter fixed. The dynamic discrepancy state
+>   worsens long horizons, and updating all parameters worsens forecasts.
 >
 > **Protocol v2.** `reports/PHASE1_PROTOCOL_V2.md` corrects the MDCK grid
 > spacing, the operator-twin fold exclusions, the discrepancy model selection
@@ -597,6 +611,7 @@ use. One seed and one fold, so this is indicative only.
 | Literature context | short review (1A) |
 | SSIM, official PredictGBM pipeline, patient-specific GBM diffusivity ratios | not done |
 | Continuous integration | GitHub Actions: ruff and pytest on Python 3.12 and 3.13, without datasets (dataset tests skip) |
+| Limited-observation benchmark and adaptive twin | implemented, tested, evaluated (Phase 7; 8 folds × 7 settings × 3 seeds); candidate not promoted |
 
 A section-by-section account against the specification is in
 `docs/SPEC_COMPLIANCE.md`.

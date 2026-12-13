@@ -33,6 +33,14 @@ All nine Track A baselines are compared under one pre-specified protocol by
 ([reports/PHASE2_EVALUATION.md](reports/PHASE2_EVALUATION.md),
 tables in `reports/experiments/phase2/tables.md`).
 
+**Phase 7 (limited observations, under review).** With simulated sparse observations
+(random 2–30 % of pixels, fixed rows, extra noise, hourly cadence), a reduced-rank Kalman
+twin reconstructs the current field 18–31 % more accurately than a memoryless
+reconstruction, and forecasts better up to about 12 h ahead. The pre-registered candidate
+(adding a dynamic discrepancy state and gated parameters) is not promoted in any setting:
+offline Fisher–KPP + nested correction stays the best forecaster on the primary metric.
+See [reports/PHASE7_ADAPTIVE_TWIN.md](reports/PHASE7_ADAPTIVE_TWIN.md).
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
@@ -66,15 +74,16 @@ src/digital_twin/
   experiments.py   replay runs, observation schedules, scoring
   discrepancy.py   ridge model-discrepancy correction
   nested.py        protocol-v2 nested evaluation: cross-fitted residuals, correction selection, twin builder
+  limited_obs.py   simulated sparse observations, static reconstruction, reduced-rank Kalman twin (Phase 7)
   calibration.py   experiment-level conformal calibration
   config.py        configuration loading and shared experiment setup
   spheroid_twin.py front models and sequential spheroid forecasting
   metrics.py       RMSE, relative L2, front distance, interval coverage, noise estimate
 scripts/           command-line entry points (download, train, evaluate, summarise)
 configs/           mdck.yaml (Track A settings), track_a_protocol.yaml (evaluation protocol v2),
-                   phase3–5 *.yaml (pre-specified robustness analyses)
+                   phase3–7 *.yaml (pre-specified analyses)
 app/               Streamlit replay monitor
-tests/             unit, integration and reproducibility tests (86)
+tests/             unit, integration and reproducibility tests (102)
 reports/           audit, experiment results (JSON/CSV), figures, research report
 data/manifests/    dataset catalogue, checksums, download log, provenance
 docs/              dataset status, specification compliance, reproducibility record
@@ -145,8 +154,10 @@ streamlit run app/streamlit_app.py
 | PREDICT-GBM | huggingface.co/datasets/LZimmer/PREDICT-GBM | MIT |
 
 The original PI-DeepONet repository (parsa-rahbari-82/PI-DeepONet) has no licence
-file. It was used only as a read-only scientific reference; no code was copied, and
-all methods here were implemented independently. Its audit is in
+file. Its owner has since granted permission to reuse its code in this project. Phase 7
+reviewed it and reused nothing: every method here was implemented independently, and
+no file contains code copied from it. Details, by phase, are in
+[CODE_PROVENANCE.md](CODE_PROVENANCE.md); the audit is in
 [reports/audit/AUDIT.md](reports/audit/AUDIT.md).
 
 ## References
