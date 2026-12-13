@@ -1,0 +1,61 @@
+# Phase 7 — limited-observation benchmark and reduced-rank Kalman twin (Track A, MDCK).
+# Pre-registered: committed before any Phase 7 run on held-out experiments. Nothing here
+# is tuned on outer test results. Changes after the definitive run must be recorded in
+# reports/PHASE7_ADAPTIVE_TWIN.md as deviations.
+
+model_config: configs/mdck.yaml          # physics, data, fits (unchanged)
+protocol_config: configs/track_a_protocol.yaml   # origins, primary metric, LOO, correction grid
+
+# Measurement process y_k = d_k[idx_k] + eps_k. d_k (the 50 x 50 MDCK frame) is the hidden
+# truth used only by the evaluator. Random masks are re-drawn at every observation time;
+# "rows" is a fixed set of sensor lines (every 10th row, offset 5: rows 5, 15, ..., 45).
+# Budget = observed pixels per hour (frames are 20 min apart).
+settings:
+  - {name: full,          pattern: all}                                  # reference, 7500 px/h
+  - {name: rand10,        pattern: random, fraction: 0.10}               # 750 px/h
+  - {name: rand02,        pattern: random, fraction: 0.02}               # 150 px/h
+  - {name: rows10,        pattern: rows, row_step: 10}                   # 750 px/h, structured
+  - {name: rand10_noisy,  pattern: random, fraction: 0.10, sigma_add: 300.0}   # 750 px/h
+  - {name: rand10_hourly, pattern: random, fraction: 0.10, every: 3}     # 250 px/h
+  - {name: rand30_hourly, pattern: random, fraction: 0.30, every: 3}     # 750 px/h (= rand10)
+
+# Mask and noise seeds (np.random.default_rng([seed, experiment, frame, tag])). The full
+# setting has no randomness and is run with seed 0 only.
+seeds: [0, 1, 2]
+
+# Prior and error model, all from training experiments of each fold.
+climatology_rank: 20        # = configs/mdck.yaml twin.pod_rank (not re-chosen)
+discrepancy_modes: 3        # leading uncentred one-step residual directions
+# Parameter gate (digital_twin.limited_obs.parameter_gate), from the Phase 3 per-experiment
+# identifiability record restricted to each fold's training experiments.
+gate:
+  identifiability: reports/experiments/phase3/identifiability.json
+  short_window: 24
+  long_window: 76
+  ratio: 0.5
+fd_step: 0.01               # log-parameter step for dF/dphi
+
+# Methods (all see exactly the same observations in a setting; equal budget).
+#   persistence        static reconstruction at the origin, held constant
+#   offline_static     Fisher-KPP from the static reconstruction, training-prior parameters
+#   offline_static_corrected  + nested geometry/pooled ridge correction (protocol grid),
+#                      residual blocks from the same sparse pipeline on training experiments
+#   offline_rawframe   Fisher-KPP from the full observed frame (full setting only; = Phase 2
+#                      offline baseline)
+#   kf_identity        Kalman twin with identity dynamics (temporal pooling, no physics)
+#   kf_noQ             Fisher-KPP Kalman twin without process noise (analogue of the
+#                      existing state-only EnKF)
+#   kf_state           Fisher-KPP Kalman twin, training process noise, fixed parameters
+#   kf_disc            kf_state + AR(1) discrepancy state            (dynamic-discrepancy candidate)
+#   kf_disc_gated      kf_disc + gate-selected parameter updates     (PRIMARY CANDIDATE)
+#   kf_disc_allparams  kf_disc + all parameters updated (ungated; analogue of state+parameter EnKF)
+primary_candidate: kf_disc_gated
+strongest_baseline: offline_static_corrected
+
+# Promotion rule (Gate C), per setting, fixed in advance: the primary candidate is promoted
+# for a setting only if, with seed-mean primary RMSE per experiment,
+#   (a) its mean over the 8 experiments is lower than the strongest baseline's,
+#   (b) it is lower in at least 6 of 8 experiments, and
+#   (c) (a) holds for each seed separately.
+promotion:
+  min_experiments_better: 6
