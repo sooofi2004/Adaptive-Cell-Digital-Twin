@@ -347,3 +347,37 @@ locally and on `origin`.
 | `pytest -q` (data present) | 86 passed |
 | `pytest -q -rs` with `data/raw/mdck` and `checkpoints` hidden (as in CI) | 75 passed, 11 skipped |
 | `ruff check .` | clean |
+
+## Phase 7 — adaptive twin under limited observations (`research/phase-7-adaptive-twin`)
+
+Based on `research/phase-6-reproducibility` at `3671360` (verified on `origin`; PRs #10–#15
+open and unmerged). Report: `reports/PHASE7_ADAPTIVE_TWIN.md`.
+
+- **Stage A.** Baseline re-run from scratch at `3671360`: offline 325.7 and offline +
+  correction 310.1, identical per experiment.
+- **Stage B.** A simulated measurement process: seeded random masks, fixed rows, extra
+  noise, cadence. A chronological `ObservationStream`, and static Bayesian reconstruction.
+  Pre-registration `configs/phase7_limited_obs.yaml`, committed at `3faec82` before the runs.
+- **Stage C.** A reduced-rank Kalman twin (Fisher–KPP dynamics, training-estimated process
+  noise, optional AR(1) discrepancy state, identifiability gate for parameters), with five
+  ablations.
+  - The gate stayed closed everywhere.
+  - The primary candidate was not promoted in any of 7 settings.
+  - The state-only twin reconstructs the origin field 18–31 % better than the static
+    reconstruction from random pixels, but forecasts worse than offline + correction on the
+    primary metric (e.g. 410.1 vs 399.4 at 10 % random pixels).
+- **Stage D.** The original PI-DeepONet repository was reviewed (still `d89460f5`, no
+  licence file). Nothing was reused; operator unchanged. `CODE_PROVENANCE.md` added.
+- **Stage E.** Documentation updated; Streamlit app unchanged (no validated new
+  capability).
+
+| Command | Result |
+|---|---|
+| `python scripts/evaluate_discrepancy.py` (baseline reproduction, at `3671360`) | exit 0, 237 s |
+| `python scripts/phase7_limited_obs.py --part gate` | exit 0, 13 s |
+| `… --part main` (pilot: `--folds 1 --settings rand10 --seeds 0`) | exit 0, 5 s |
+| `… --part main` | exit 0, 489 s |
+| `… --part corrected --cache-dir ~/.cache/adt_phase7` | exit 0, 3 552 s |
+| `… --part summary` | first attempt failed (module path inside the sandboxed interpreter); fixed, exit 0 |
+| `pytest -q` | 102 passed (data present); 91 passed, 11 skipped without data |
+| `ruff check .` | clean |

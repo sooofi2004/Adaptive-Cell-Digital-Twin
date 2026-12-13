@@ -42,12 +42,20 @@ Run times are wall-clock on that machine, often with another job sharing the two
 | 4 | residual structure, conditioning | `a9972a1` | same | sampling 0 | `… --part structure --cache-dir $C` | 214 s | `phase4/residual_structure.csv`, `design_conditioning.json` |
 | 5 | 10 operator trainings | `ec4ff9d` (= `0d21020`, then `fc2e3cd` after rebases) | `configs/phase5_operator.yaml` | 0–2 per variant | listed in `reports/PHASE5_OPERATOR_VALIDATION.md` §7 | 1 015–1 187 s each | training records `reports/experiments/operator_training_fold_2_7_*.json` |
 | 5 | operator validation | `fc2e3cd` (byte-identical to the run at `ec4ff9d`) | same | noise rng = training seed | `python scripts/operator_validation.py` | 37–52 s | `phase5/operator_validation.json` |
+| 7 | baseline reproduction (offline, offline + correction) | `3671360` | protocol v2 | sampling 0 | `python scripts/evaluate_discrepancy.py --out …` | 237 s | `reports/experiments/phase7/baseline_reproduction.json` |
+| 7 | parameter gate | `3faec82` | `configs/phase7_limited_obs.yaml` | — | `python scripts/phase7_limited_obs.py --part gate` | 13 s | `phase7/gate.json` |
+| 7 | limited-observation benchmark, all twin variants | `3faec82` | same | masks/noise 0–2 | `python scripts/phase7_limited_obs.py --part main` | 489 s | `phase7/main/`, `phase7/fits.json` |
+| 7 | offline + nested correction from sparse observations | `3faec82` | same + protocol v2 | masks/noise 0–2; sampling 0 | `python scripts/phase7_limited_obs.py --part corrected --cache-dir ~/.cache/adt_phase7` | 3 552 s | `phase7/corrected/` |
+| 7 | tables, figure | later commits (no computation changed) | — | — | `… --part summary`; `python scripts/phase7_figures.py` | < 10 s | `phase7/tables.md`, `reports/figures/phase7_limited_obs.png` |
 
 `$C` is the cache directory. Checkpoints (`checkpoints/*.pkl`) are not committed; the
 training records hold the configuration, seed, losses, gradient norms and validation curve
 needed to retrain them.
 
 ## Checks of reproducibility that were run
+
+- **Phase 7 vs Phase 2.** The offline and offline + correction baselines were recomputed
+  from scratch at the Phase 6 tip: 325.7 and 310.1, identical per experiment.
 
 - **Phase 2 vs Phase 1.** Re-running the Phase 1 discrepancy evaluation gave a maximum
   difference of 0 (`reports/PHASE2_EVALUATION.md` §7).
@@ -64,5 +72,5 @@ needed to retrain them.
 - **Seeded twin.** The same seed gives identical twin runs
   (`tests/test_reproducibility.py`).
 - **Continuous integration.** `.github/workflows/ci.yml` runs `ruff check .` and
-  `pytest -q -rs` on Python 3.12 and 3.13 without downloading data: 75 tests run and 11
-  dataset tests skip. Locally, with the data present, 86 pass.
+  `pytest -q -rs` on Python 3.12 and 3.13 without downloading data: 91 tests run and 11
+  dataset tests skip. Locally, with the data present, 102 pass.

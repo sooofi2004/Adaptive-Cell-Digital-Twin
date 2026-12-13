@@ -1,6 +1,6 @@
 # Specification compliance
 
-Status on 2026-12-12 against the project specification ("Adaptive Multi-Domain
+Status on 2026-12-13 against the project specification ("Adaptive Multi-Domain
 Physics-Informed Digital Twin for Cell Invasion and Tumor Growth"). Status values:
 
 - **Done**: implemented and run, with results in `reports/`.
@@ -18,7 +18,7 @@ A negative result still counts as done when the experiment was run and reported.
 | Definition of success (§22, 10 criteria) | 8 met, 1 partially met, 1 not met |
 | Baselines (§15, 8 items) | 7 run, 1 partial (original PI-DeepONet audited and rerun, not evaluated as a forecaster across folds) |
 | Audit items (§6, 12 items) | 12 of 12 addressed |
-| Quality gates (§16A) | ruff clean, 86 tests pass (75 pass and 11 dataset tests skip without data, as in CI), end-to-end runs recorded |
+| Quality gates (§16A) | ruff clean, 102 tests pass (91 pass and 11 dataset tests skip without data, as in CI), end-to-end runs recorded |
 
 The primary research question (§1) is answered, negatively for MDCK: sequential
 assimilation did not improve long-horizon forecasts over a well-specified
@@ -33,7 +33,7 @@ forecast error at equal budgets.
 | No copied code (original has no licence) | Done | independent implementation; `reports/audit/AUDIT.md` |
 | Bootstrap commit, then feature branches | Done | `f5f4038`, branches `research/phase-1` … `phase-9`, `final-shape` (data pipeline was folded into phase 1, so there is no phase-2 branch) |
 | No force-push, no history rewrite, no settings changes | Done | |
-| Pull request per phase | Done | PRs #1–#9 (merged at the owner's request); continuation PRs #10–#15, stacked and open for review |
+| Pull request per phase | Done | PRs #1–#9 (merged at the owner's request); continuation PRs #10–#15 and Phase 7, stacked and open for review |
 | Do not merge automatically | Deviation, owner-authorised | the owner explicitly asked for the PRs to be merged; merges were made from the collaborator account |
 | Commit identity reflects who made the commit | Done | commits authored by the agent identity that made them; merges by the collaborator account |
 | No AI branding in files or commit messages | Done | none in files or messages |
@@ -117,7 +117,7 @@ separately.
 | Replay stream; no future access | Done | `ReplayStream`, leakage test |
 | POD-EnKF with state and parameter update, configurable | Done | plus full-field and frame-insertion variants (report §3); NIS and covariance diagnostics, update masks, optional bounds (Phase 3) |
 | POD rank by variance and predictive validation | Done (Phase 3) | ranks 10/20/40 among the nested-search candidates on inner folds; rank 20 kept in every fold |
-| Compare with non-assimilated forecasting | Done | report §4.2, §4.8, §4.13; Phase 3 §5: no twin variant beats offline + correction |
+| Compare with non-assimilated forecasting | Done | report §4.2, §4.8, §4.13; Phase 3 §5: no twin variant beats offline + correction; Phase 7: same under simulated sparse observations, although the twin reconstructs the state better |
 | Ensemble UQ, coverage and width by horizon | Done | under-dispersed raw intervals |
 | Conformal calibration without cross-experiment leakage | Done (protocol v2) | experiments as units; supported level 0.875, 90 % unsupported with 8 experiments (`reports/PHASE1_PROTOCOL_V2.md` §4.4) |
 | Equal-budget uniform / random / uncertainty / identifiability schedules | Done | no gain (report §4.4) |
@@ -156,7 +156,7 @@ reimplementation of the coverage metric; the official pipeline was not run.
 
 ## §16A Code quality
 
-Done: ruff clean; 86 tests pass; no placeholders, dead code or AI branding; seeds
+Done: ruff clean; 102 tests pass; no placeholders, dead code or AI branding; seeds
 explicit; CPU-sized defaults; raw data, checkpoints and caches ignored. Continuous
 integration (`.github/workflows/ci.yml`) runs ruff and pytest on Python 3.12 and 3.13
 without downloading datasets; dataset-dependent tests skip. Per-experiment commits,
