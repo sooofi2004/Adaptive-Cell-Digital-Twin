@@ -267,6 +267,10 @@ class KFConfig:
     param_prior_sd: np.ndarray | None = None      # (3,) log-parameter prior SD
     param_bounds: tuple[np.ndarray, np.ndarray] | None = None
     fd_step: float = 0.01
+    # Optional orthonormal basis of allowed parameter-update directions (3, rank).
+    # In this mode the full three-dimensional prior covariance is retained, while
+    # parameter-mean updates and posterior information are restricted to this span.
+    parameter_basis: np.ndarray | None = None
 
 
 @dataclass
@@ -281,8 +285,23 @@ class KalmanTwin:
     diagnostics: list = field(default_factory=list)
 
     def __post_init__(self):
-        self.open = np.flatnonzero(self.cfg.open_params)
-        r, m, p = self.clim.basis.shape[1], self.pm.m, len(self.open)
+        self.subspace_mode = self.cfg.parameter_basis is not None
+        if self.subspace_mode:
+            basis = np.asarray(self.cfg.parameter_basis, dtype=float)
+            if basis.ndim != 2 or basis.shape[0] != 3 or basis.shape[1] > 3:
+                raise ValueError("parameter_basis must have shape (3, rank), rank <= 3")
+            if basis.shape[1] and not np.allclose(
+                    basis.T @ basis, np.eye(basis.shape[1]), atol=1e-8):
+                raise ValueError("parameter_basis columns must be orthonormal")
+            self.parameter_basis = basis
+            # The covariance state still carries all three parameter coordinates.
+            self.open = np.arange(3)
+            p = 3
+        else:
+            self.open = np.flatnonzero(self.cfg.open_params)
+            self.parameter_basis = np.eye(3)[:, self.open]
+            p = len(self.open)
+        r, m = self.clim.basis.shape[1], self.pm.m
         self.r, self.m, self.p = r, m, p
         self.G = (self.clim.basis.T @ self.pm.disc_basis) if m else np.zeros((r, 0))
         self.s_cap = self.clim.s_out.copy()
@@ -298,7 +317,10 @@ class KalmanTwin:
         if m:
             Om[r:r + m, r:r + m] = np.diag(self.pm.var_c)
         if p:
-            Om[r + m:, r + m:] = np.diag(self.cfg.param_prior_sd[self.open] ** 2)
+            if self.subspace_mode:
+                Om[r + m:, r + m:] = np.diag(np.asarray(self.cfg.param_prior_sd, float) ** 2)
+            else:
+                Om[r + m:, r + m:] = np.diag(self.cfg.param_prior_sd[self.open] ** 2)
         self.Om = Om
         self.d = self.clim.s_out.copy()
         self.k = t
@@ -318,11 +340,14 @@ class KalmanTwin:
         shape = self.shape
         base = np.asarray(self.sim(u.reshape(shape), phi, 1))[0].ravel()
         cols = []
-        for i in self.open:
+        params = range(3) if self.subspace_mode else self.open
+        for i in params:
             ph = phi.copy()
             ph[i] += self.cfg.fd_step
             cols.append((np.asarray(self.sim(u.reshape(shape), ph, 1))[0].ravel() - base)
                         / self.cfg.fd_step)
+        if not cols:
+            return np.zeros((self.r, 0))
         return self.clim.basis.T @ np.stack(cols, 1)
 
     def _propagate_cov(self, Om, d, u, phi):
@@ -362,14 +387,42 @@ class KalmanTwin:
         if m:
             self.c = self.c + z[r:r + m]
         if p:
-            raw = self.phi[self.open] + z[r + m:]
-            if self.cfg.param_bounds is not None:
-                lo, hi = self.cfg.param_bounds
-                raw = np.clip(raw, lo[self.open], hi[self.open])
-            self.phi = self.phi.copy()
-            self.phi[self.open] = raw
+            if self.subspace_mode:
+                projector = self.parameter_basis @ self.parameter_basis.T
+                delta = projector @ z[r + m:]
+                if self.cfg.param_bounds is not None:
+                    lo, hi = self.cfg.param_bounds
+                    alpha = 1.0
+                    for i, step in enumerate(delta):
+                        if step > 0:
+                            alpha = min(alpha, max(0.0, (hi[i] - self.phi[i]) / step))
+                        elif step < 0:
+                            alpha = min(alpha, max(0.0, (lo[i] - self.phi[i]) / step))
+                    delta = delta * alpha
+                self.phi = self.phi + delta
+            else:
+                raw = self.phi[self.open] + z[r + m:]
+                if self.cfg.param_bounds is not None:
+                    lo, hi = self.cfg.param_bounds
+                    raw = np.clip(raw, lo[self.open], hi[self.open])
+                self.phi = self.phi.copy()
+                self.phi[self.open] = raw
         MinvOm = np.linalg.solve(M, self.Om)
         Om_a = self.Om - self.Om @ (W - W @ MinvOm @ W) @ self.Om
+        if self.subspace_mode:
+            # Keep uncertainty in the frozen complement at its training prior level.
+            # Cross-covariance with the analysed state is projected into the allowed span.
+            n_state = r + m
+            sl = slice(n_state, n_state + 3)
+            projector = self.parameter_basis @ self.parameter_basis.T
+            complement = np.eye(3) - projector
+            prior_cov = np.diag(np.asarray(self.cfg.param_prior_sd, float) ** 2)
+            cross = Om_a[:n_state, sl] @ projector
+            param_cov = (projector @ Om_a[sl, sl] @ projector
+                         + complement @ prior_cov @ complement)
+            Om_a[:n_state, sl] = cross
+            Om_a[sl, :n_state] = cross.T
+            Om_a[sl, sl] = param_cov
         self.Om = 0.5 * (Om_a + Om_a.T)
         diag_sinv = 1.0 / D - np.einsum("ij,jk,ik->i", Ud, MinvOm, Ud)
         self.d[idx] = np.maximum(self.d[idx] - self.d[idx] ** 2 * diag_sinv, 1e-9)
