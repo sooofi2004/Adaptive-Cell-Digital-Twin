@@ -33,3 +33,42 @@ def test_iso_volume_plan_has_exact_volume_inside_brain():
     brain[2:8, 2:8, 2:8] = True
     plan = glioma.iso_volume_plan(c, 50, brain)
     assert plan.sum() == 50 and not (plan & ~brain).any()
+
+
+
+def test_zero_diffusivity_face_blocks_flux_across_brain_boundary():
+    d = np.zeros((7, 7, 7), np.float32)
+    d[2:5, 2:5, 2:5] = 1.0
+    concentration = np.zeros_like(d)
+    concentration[2:5, 2:5, 2:5] = 1.0
+    div = np.asarray(glioma._div_flux(jnp.asarray(concentration), jnp.asarray(d), 1.0))
+    np.testing.assert_allclose(div, 0.0, atol=1e-7)
+
+
+def test_glioma_rejects_impossible_growth_and_plan_volumes():
+    import pytest
+
+    d = np.ones((5, 5, 5), np.float32)
+    grow = glioma.make_grower(d, dx=1.0, lam=1.0)
+    with pytest.raises(ValueError):
+        grow(np.zeros_like(d), 0)
+    with pytest.raises(ValueError):
+        grow(np.zeros_like(d), d.size + 1)
+    with pytest.raises(ValueError):
+        glioma.iso_volume_plan(d, 0, np.ones_like(d, dtype=bool))
+    with pytest.raises(ValueError):
+        glioma.iso_volume_plan(d, d.size + 1, np.ones_like(d, dtype=bool))
+
+
+def test_tissue_diffusivity_validates_geometry_and_values():
+    import pytest
+
+    wm = np.ones((4, 4, 4), dtype=float)
+    gm = np.zeros_like(wm)
+    brain = np.ones_like(wm, dtype=bool)
+    d = glioma.diffusivity(wm, gm, brain)
+    assert np.allclose(d, 1.0)
+    with pytest.raises(ValueError):
+        glioma.diffusivity(wm, gm[:, :, :-1], brain)
+    with pytest.raises(ValueError):
+        glioma.diffusivity(-wm, gm, brain)
