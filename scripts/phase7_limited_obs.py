@@ -338,6 +338,9 @@ def main() -> None:
     p.add_argument("--part", required=True, choices=["gate", "main", "corrected", "summary"])
     p.add_argument("--config", type=Path, default=ROOT / "configs/phase7_limited_obs.yaml")
     p.add_argument("--out-dir", type=Path, default=OUT)
+    p.add_argument("--baseline-dir", type=Path, default=None,
+                   help="optional directory containing immutable baseline/correction artifacts "
+                        "for summary-only comparisons")
     p.add_argument("--cache-dir", type=Path, default=None)
     p.add_argument("--folds", type=int, nargs="*")
     p.add_argument("--settings", nargs="*")
