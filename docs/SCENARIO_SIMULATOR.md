@@ -89,12 +89,13 @@ The app contains separate Scenario simulator and Historical MDCK replay tabs.
 
 ## Full evaluation
 
-The repository includes a manual GitHub Actions workflow named
-"Phase 8 MDCK Evaluation". Select branch research/hybrid-identifiability-twin and
-run the workflow with scope full. It downloads and checksum-verifies the eight
-MDCK files, executes the leave-one-experiment-out scenario benchmark and
-publishes the new results as a workflow artifact. The smoke scope checks only a
-small subset and must not be used to claim promotion.
+To run the full evaluation from the research branch without merging to main, commit
+a request marker with the exact string `[run-phase8]` in the commit message. The
+existing CI workflow starts the opt-in Phase 8 job only after the Python 3.12/3.13
+test matrix passes. It downloads and checksum-verifies all eight MDCK files, runs a
+Streamlit app smoke test, executes all leave-one-experiment-out folds and uploads
+the results as a workflow artifact. This run uses the saved Phase 7 corrected-baseline
+artifacts and does not change Phase 7 results.
 
 ## Limitations
 

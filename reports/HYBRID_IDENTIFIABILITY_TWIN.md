@@ -109,7 +109,10 @@ failure to meet this rule is a valid negative result.
 
 ## Commands
 
-Download the MDCK dataset as described in the README, then run:
+The full evaluation is launched on GitHub Actions by a commit containing
+`[run-phase8]` in its message. It downloads and verifies the MDCK data, runs the
+application smoke test, then executes the full protocol. Locally, after downloading
+the MDCK data as described in the README, run:
 
 \`\`\`bash
 PYTHONPATH=src python scripts/phase7_limited_obs.py \\
