@@ -35,3 +35,24 @@ def test_error_metrics():
     assert np.isclose(metrics.rmse(a, b), np.sqrt(4 / 3))
     assert np.isclose(metrics.mae(a, b), 2 / 3)
     assert np.isclose(metrics.rel_l2(a, b), 2 / np.sqrt(30))
+
+
+
+def test_relative_l2_is_defined_for_zero_truth():
+    assert metrics.rel_l2(np.zeros(4), np.zeros(4)) == 0.0
+    assert np.isinf(metrics.rel_l2(np.ones(4), np.zeros(4)))
+
+
+def test_metrics_reject_invalid_shapes_and_nonfinite_values():
+    import pytest
+
+    with pytest.raises(ValueError):
+        metrics.rmse(np.ones(2), np.ones(3))
+    with pytest.raises(ValueError):
+        metrics.interval_coverage(np.ones((5, 3)), np.ones(4))
+    with pytest.raises(ValueError):
+        metrics.interval_coverage(np.ones((5, 3)), np.ones(3), level=1.0)
+    with pytest.raises(ValueError):
+        metrics.interval_coverage(np.ones((5, 3)), np.ones(3), obs_sd=-1.0)
+    with pytest.raises(ValueError):
+        metrics.noise_sd_estimate(np.zeros((2, 4, 4)))

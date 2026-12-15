@@ -191,3 +191,50 @@ def test_update_mask_freezes_selected_parameters():
         twin.assimilate(snaps[0] * 1.3**k)
     np.testing.assert_array_equal(twin.phis()[:, 0], d0)  # D never changes
     assert not np.allclose(twin.phis()[:, 1], twin.phis()[:, 1].mean())  # r ensemble alive
+
+
+
+def test_twin_initial_parameter_ensemble_respects_bounds_by_truncated_sampling():
+    rng = np.random.default_rng(10)
+    snapshots = rng.normal(size=(20, 6, 6))
+    pod = fit_pod(snapshots, rank=3)
+
+    def propagate(fields, phis, n):
+        return np.broadcast_to(fields[:, None], (fields.shape[0], n, *fields.shape[1:]))
+
+    lo, hi = np.full(3, -0.5), np.full(3, 0.5)
+    twin = DigitalTwin(
+        propagate, pod, np.zeros(3), np.ones(3),
+        TwinConfig(n_members=200, obs_sd=1.0, param_bounds=(lo, hi), seed=12),
+        update_params=False,
+    )
+    twin.initialize(snapshots[0], 0)
+    assert np.all(twin.phis() >= lo) and np.all(twin.phis() <= hi)
+    assert np.all(twin.phis() < hi) and np.all(twin.phis() > lo)
+
+
+def test_twin_forecast_fields_zero_horizon_has_stable_empty_shape():
+    snapshots = np.random.default_rng(2).normal(size=(10, 5, 5))
+    pod = fit_pod(snapshots, rank=3)
+
+    def propagate(fields, phis, n):
+        return np.broadcast_to(fields[:, None], (fields.shape[0], n, *fields.shape[1:]))
+
+    twin = DigitalTwin(propagate, pod, np.zeros(3), np.ones(3),
+                       TwinConfig(n_members=5, obs_sd=1.0))
+    twin.initialize(snapshots[0], 0)
+    assert twin.forecast_fields(0).shape == (5, 0, 5, 5)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"n_members": 1},
+    {"obs_sd": 0.0},
+    {"inflation": 0.5},
+    {"param_jitter": -0.1},
+    {"state_noise": -0.1},
+    {"state_update": "unknown"},
+    {"update_mask": (True, False)},
+])
+def test_twin_config_rejects_invalid_values(kwargs):
+    with pytest.raises((TypeError, ValueError)):
+        TwinConfig(**kwargs)
