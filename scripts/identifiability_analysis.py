@@ -32,7 +32,7 @@ import jax
 import numpy as np
 
 from digital_twin.config import fit_experiment, load_config, setup
-from digital_twin.estimation import fit_log_parameters, profile_parameter
+from digital_twin.estimation import fit_log_parameters, identifiability, profile_parameter
 from digital_twin.metrics import noise_sd_estimate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,15 +44,22 @@ CHI2_1_95 = 3.841
 
 
 def local(fit, sigma: float) -> dict:
-    j = fit.jacobian
+    """One local identifiability calculation shared with the online filter."""
+    j = np.asarray(fit.jacobian, dtype=float)
     sv = np.linalg.svd(j, compute_uv=False)
-    fim = j.T @ j / sigma**2
-    cov = np.linalg.pinv(fim)
-    sd = np.sqrt(np.diag(cov))
-    _, vt = np.linalg.svd(j, full_matrices=False)[1:]
-    return {"singular_values": sv.tolist(), "condition_number": float(sv[0] / sv[-1]),
-            "crlb_sd_log": sd.tolist(), "corr": (cov / np.outer(sd, sd)).tolist(),
-            "weakest_direction": vt[-1].tolist(), "rmse": fit.rmse}
+    _, _, vt = np.linalg.svd(j, full_matrices=False)
+    stats = identifiability(fit, noise_sd=sigma)
+    threshold = max(float(sv[0]), 1.0) * np.finfo(float).eps * max(j.shape) * 10
+    condition = float(sv[0] / sv[-1]) if sv[-1] > threshold else float("inf")
+    return {
+        "singular_values": sv.tolist(),
+        "condition_number": condition,
+        "fim_rank": stats["fim_rank"],
+        "crlb_sd_log": stats["se_log"].tolist(),
+        "corr": stats["corr"].tolist(),
+        "weakest_direction": vt[-1].tolist(),
+        "rmse": fit.rmse,
+    }
 
 
 def main() -> None:
