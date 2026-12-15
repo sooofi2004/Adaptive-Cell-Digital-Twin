@@ -175,6 +175,12 @@ def train_operator(train: dict[int, MDCKExperiment], theta_fits: dict[int, np.nd
         density = np.asarray(e.density, dtype=float)
         if density.shape != shape or not np.all(np.isfinite(density)):
             raise ValueError("all training and validation experiments must have the same finite grid shape")
+        if np.asarray(e.x_um).shape != (shape[2],) or np.asarray(e.y_um).shape != (shape[1],) \
+                or np.asarray(e.t_h).shape != (shape[0],):
+            raise ValueError("experiment coordinates and timestamps must match its density dimensions")
+        if not np.all(np.isfinite(e.x_um)) or not np.all(np.isfinite(e.y_um)) \
+                or not np.all(np.isfinite(e.t_h)):
+            raise ValueError("experiment coordinates and timestamps must be finite")
         if density.min() < 0:
             raise ValueError("cell-density fields must be non-negative")
         if not np.allclose(e.x_um, e0.x_um, rtol=0, atol=1e-8) or not np.allclose(
@@ -183,6 +189,11 @@ def train_operator(train: dict[int, MDCKExperiment], theta_fits: dict[int, np.nd
             raise ValueError("all experiments must share the same spatial coordinate grid")
         if not np.allclose(np.diff(e.t_h), np.diff(e0.t_h), rtol=1e-8, atol=1e-10):
             raise ValueError("all experiments must share the same frame cadence")
+    dt_steps = np.diff(np.asarray(e0.t_h, dtype=float))
+    if dt_steps.size < 1 or np.any(dt_steps <= 0) or not np.allclose(
+        dt_steps, dt_steps[0], rtol=1e-8, atol=1e-10
+    ):
+        raise ValueError("training timestamps must have a uniform positive frame cadence")
     if val and set(train).intersection(val):
         raise ValueError("training and validation experiment IDs must be disjoint")
     if val and any(e.density.shape[0] <= cfg.horizon_frames for e in val.values()):
