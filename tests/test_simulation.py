@@ -9,6 +9,7 @@ from digital_twin.physics import fisher_kpp as fk
 from digital_twin.simulation import (
     Intervention,
     make_initial_condition,
+    make_initial_condition_like,
     score_scenario_forecast,
     simulate_scenario,
     summarise_trajectory,
@@ -129,3 +130,19 @@ def test_scatter_observations_maps_flat_indices_to_correct_two_dimensional_pixel
     assert image[1, 1] == 20.0
     assert image[2, 3] == 30.0
     assert np.isnan(image).sum() == 9
+
+
+def test_initial_condition_like_preserves_reference_grid_and_physical_extent():
+    reference = np.zeros((77, 150, 150), dtype=np.float32)
+    dx_um = 29.2
+    field = make_initial_condition_like(reference, dx_um=dx_um, geometry="circular")
+    assert field.shape == reference.shape[-2:]
+    assert field.shape[0] * dx_um == pytest.approx(4380.0)
+    assert field.shape[1] * dx_um == pytest.approx(4380.0)
+    assert np.isfinite(field).all()
+    assert field.min() >= 0
+
+
+def test_initial_condition_like_rejects_non_image_references():
+    with pytest.raises(ValueError, match="reference"):
+        make_initial_condition_like(np.zeros((10,)), dx_um=29.2)

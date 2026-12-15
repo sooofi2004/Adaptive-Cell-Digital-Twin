@@ -104,6 +104,38 @@ def make_initial_condition(
     return out
 
 
+def make_initial_condition_like(
+    reference: np.ndarray,
+    *,
+    dx_um: float,
+    geometry: str = "circular",
+    peak_density: float = 2200.0,
+    radius_um: float = 700.0,
+    center_fraction: tuple[float, float] = (0.5, 0.5),
+    edge_width_um: float | None = None,
+) -> np.ndarray:
+    """Create a synthetic field on a reference field's exact spatial grid.
+
+    The reference may be one 2-D frame or a 3-D time series. Only its final
+    two spatial dimensions are used. Matching this grid is required when the
+    synthetic field is assimilated by a Twin trained on that dataset.
+    """
+    shape = np.asarray(reference).shape
+    if len(shape) not in (2, 3) or min(shape[-2:]) < 4:
+        raise ValueError("reference must be a 2-D field or a 3-D time series")
+    if edge_width_um is None:
+        edge_width_um = 2.0 * dx_um
+    return make_initial_condition(
+        (int(shape[-2]), int(shape[-1])),
+        dx_um=dx_um,
+        geometry=geometry,
+        peak_density=peak_density,
+        radius_um=radius_um,
+        center_fraction=center_fraction,
+        edge_width_um=edge_width_um,
+    )
+
+
 def _parameter_schedule(
     phi: np.ndarray,
     n_future_frames: int,

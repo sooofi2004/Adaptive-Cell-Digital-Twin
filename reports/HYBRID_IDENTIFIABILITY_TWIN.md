@@ -1,144 +1,112 @@
 # Identifiability-aware parameter-subspace Twin (Phase 8 extension)
 
-Status: implementation in progress; no forecast-improvement claim is made yet.
+Status: full evaluation completed; the parameter-subspace update was **not activated**
+in any outer fold or observation setting.
 
-This branch adds an experimental parameter update to the Phase 7 reduced-rank
-Kalman Twin. It deliberately retains the Phase 7 state-only process-error model;
-the dynamic AR discrepancy state was not selected because Phase 7 found that it
-worsened long-horizon forecasts. It addresses one narrow weakness of the earlier coordinate-wise
-gate: the physical parameters \(D,r,K\) are correlated, so information can be
-available along a combination of parameters even when an axis-by-axis gate
-rejects each parameter separately.
+## Research question
 
-## Motivation
+Can a training-fold estimate of identifiable correlated directions in
+(log D, log r, log K) allow the Track A Kalman Twin to update parameters
+without the drift seen in earlier coordinate-wise parameter updates?
 
-Track A uses the Fisher–KPP model
+Track A uses MDCK epithelial barrier assays. These are in-vitro epithelial
+measurements, not cancer or patient data.
+
+## Method
+
+The physical model is Fisher–KPP,
 
 \[
 u_t = D\nabla^2u + r u(1-u/K),
 \]
 
-with the log-parameter vector
+with positive parameters represented in log coordinates. In each outer
+leave-one-experiment-out fold, a parameter-information subspace was estimated
+from the other seven experiments using window drift and scaled local CRLB
+uncertainty. Only selected combinations were permitted to update; the
+orthogonal complement remained frozen. The state-only process-error model was
+retained because the Phase 7 dynamic AR discrepancy state worsened long-horizon
+forecasts.
 
-\[
-\phi = (\log D,\log r,\log K)^T.
-\]
+## Full evaluation
 
-Phase 7 showed that updating all three parameters could worsen forecasts and
-that its axis-wise gate was closed in all held-out folds. This extension does
-not force parameters open. It estimates admissible combinations from the
-training experiments of each outer fold.
+- GitHub Actions run: https://github.com/sooofi2004/Adaptive-Cell-Digital-Twin/actions/runs/49518301075
+- Evaluated code snapshot: aa05d1ae809453e488d0475ce567b63d538af3f4
+- Eight MDCK experiments; seven registered observation settings; three
+  mask/noise seeds for sparse settings and one deterministic full-frame seed.
+- 152 fold × setting × seed result records.
+- MDCK files downloaded and checksum-verified; Streamlit app smoke test passed.
+- Full leave-one-experiment-out computation, summary generation and artifact
+  upload all completed successfully.
+- Artifact: phase8-mdck-49518301075 (GitHub artifact ID 16868541655).
 
-## Training-fold subspace construction
+## Main result: the parameter subspace was empty
 
-For training experiments \(j\), let \(\phi_j^{(s)}\) and
-\(\phi_j^{(\ell)}\) be the short- and long-window fitted log-parameters. Define
-the training spread
+The estimated subspace rank was zero in **all 152 result records**. No stable
+parameter direction met both the parameter-window drift and uncertainty
+criteria. Consequently, kf_state_subspace produced exactly the same forecasts
+as kf_state; this Phase 8 experiment did not demonstrate online adaptation
+of D, r or K.
 
-\[
-S_\phi=\operatorname{diag}(s_D,s_r,s_K).
-\]
+This is a useful negative result. It indicates that the current MDCK sampling
+and Fisher–KPP model do not support stable online parameter adaptation under
+the present identifiability thresholds. It is not evidence that the filter
+successfully estimates changing biological parameters.
 
-The short-window covariance information is reconstructed from each experiment's
-local standard errors and correlation matrix, then standardised:
+## Correct comparison against the strongest baselines
 
-\[
-C_{j,z}=S_\phi^{-1}C_{j,\phi}S_\phi^{-1}.
-\]
+For full observations, the strongest reference is the raw-frame PDE plus the
+nested discrepancy correction (RMSE 310.1), not the weaker static-reconstruction
+correction (RMSE 348.0). For sparse observations, the matched reference is
+offline_static_corrected.
 
-The observation-budget/noise multiplier is applied to \(C_{j,z}\). The
-directional information matrix is
+| Observation setting | State Twin / rank-zero subspace RMSE | Matched strongest baseline RMSE | Difference | Folds better |
+|---|---:|---:|---:|---:|
+| Full | 330.6 | 310.1 | +20.5 | 0/8 |
+| Random 10% | 410.1 | 399.4 | +10.7 | 2/8 |
+| Random 2% | 505.6 | 434.9 | +70.7 | 0/8 |
+| Fixed rows 10% | 582.8 | 419.5 | +163.4 | 0/8 |
+| Random 10%, noisy | 513.8 | 420.6 | +93.3 | 0/8 |
+| Random 10%, hourly | 451.3 | 399.4 | +51.9 | 0/8 |
+| Random 30%, hourly | 393.7 | 379.2 | +14.5 | 1/8 |
 
-\[
-\mathcal I_z = \frac{1}{N_{\rm train}}\sum_j C_{j,z}^{\dagger}.
-\]
+The apparent full-frame promotion in the first generated Phase 8 summary was
+incorrect: it compared 330.6 with 348.0 while omitting the stronger 310.1
+raw-frame corrected baseline, and it did not require a non-zero parameter
+subspace. The summary logic has been corrected to use the matched strongest
+baseline and to reject rank-zero parameter-adaptation claims.
 
-Its eigenvectors \(v_i\) are ranked by information. A direction is retained
-only when both of the following hold:
+## What the Twin does contribute
 
-\[
-\operatorname{median}_j
-\left|v_i^T S_\phi^{-1}
-(\phi_j^{(s)}-\phi_j^{(\ell)})\right| < \tau,
-\]
+Although it does not win on the full forecast horizon, the state-only Twin
+improves reconstruction of the current field under randomly sparse observations
+by carrying information forward from previous observations. It also improves
+short-horizon forecasts. For the 10% random setting, mean RMSE is:
 
-\[
-\operatorname{median}_j
-\sqrt{v_i^T C_{j,z}v_i}<\tau,
-\]
+| Forecast horizon | State Twin | Static PDE + correction |
+|---|---:|---:|
+| 0–1 h | 247.9 | 311.5 |
+| 1–2 h | 267.3 | 314.4 |
+| 2–4 h | 291.3 | 326.1 |
+| 4–8 h | 336.2 | 358.1 |
+| 8–12 h | 398.3 | 403.8 |
+| 12–16 h | 494.8 | 453.1 |
+| 16–24 h | 704.0 | 538.5 |
 
-where \(\tau=0.5\) is fixed in the Phase 8 specification. The result is an
-orthonormal basis \(V\) in standardised parameter coordinates. The held-out
-experiment is not used to estimate this basis.
+This exposes a complementary error profile: the Twin helps at short horizons,
+while the nested discrepancy correction is stronger at long horizons.
 
-## Kalman update
+## Decision and next research step
 
-The filter uses standardised coordinates
+Phase 8 does **not** promote an adaptive-parameter Twin. The correct next
+hypothesis is a **nested Twin + horizon-aware discrepancy correction**:
+assimilate sparse observations with the state-only Kalman Twin, learn a
+correction from cross-fitted residuals of that same Twin on training
+experiments, choose the correction only in an inner validation loop, and score
+the outer held-out experiment once. The estimator must continue to receive
+only chronologically revealed observations. This design combines the Twin's
+short-horizon state-reconstruction advantage with the correction's long-horizon
+bias control, without tuning on the outer test experiment.
 
-\[
-\eta = V_{\rm full}^T S_\phi^{-1}(\phi-\phi_0),
-\]
-
-where \(V_{\rm full}\) completes the selected basis to an orthogonal matrix.
-Only the first \(q\) coordinates are allowed to update; the complement remains
-at its prior mean and retains its prior uncertainty. The sensitivity passed to
-the state covariance is transformed consistently:
-
-\[
-\frac{\partial F}{\partial \eta}
-=
-\frac{\partial F}{\partial \phi}S_\phi V_{\rm full}.
-\]
-
-This avoids treating a correlated linear combination as if it were one
-coordinate parameter. The original Phase 7 variants and their default
-behaviour remain available unchanged.
-
-## Evaluation protocol
-
-The extension uses the same eight outer leave-one-experiment-out folds, seven
-observation settings, forecast origins, seeds, and observation streams as
-Phase 7. The method is kf_state_subspace; the strongest comparison remains
-offline_static_corrected from the saved Phase 7 results. A separate output
-directory is used so the Phase 7 result files are not overwritten.
-
-Promotion is deliberately strict: lower mean RMSE, better in at least six of
-eight held-out experiments, and lower mean RMSE for each shared seed. Results
-will be reported by setting, held-out experiment, and forecast horizon. A
-failure to meet this rule is a valid negative result.
-
-## Commands
-
-The full evaluation is launched on GitHub Actions by a commit containing
-`[run-phase8]` in its message. It downloads and verifies the MDCK data, runs the
-application smoke test, then executes the full protocol. Locally, after downloading
-the MDCK data as described in the README, run:
-
-\`\`\`bash
-PYTHONPATH=src python scripts/phase7_limited_obs.py \\
-  --part main \\
-  --extension-config configs/hybrid_identifiability.yaml \\
-  --out-dir reports/experiments/hybrid_identifiability
-
-PYTHONPATH=src python scripts/phase7_limited_obs.py \\
-  --part summary \\
-  --out-dir reports/experiments/hybrid_identifiability \\
-  --baseline-dir reports/experiments/phase7
-\`\`\`
-
-The second command combines the new run outputs with immutable Phase 7
-correction and raw-frame baseline artifacts. It does not modify them.
-
-## Limitations
-
-- The CRLB-derived covariance is a local approximation. Residuals are spatially
-  and temporally correlated, and the original local standard errors are
-  optimistic; the resulting subspace is a screening device, not a calibrated
-  posterior.
-- The model may be misspecified. A stable parameter combination does not prove
-  the Fisher–KPP equation is correct.
-- The method currently uses a one-step finite-difference sensitivity model in
-  the Kalman covariance propagation. Its adequacy must be checked by the
-  synthetic tests and held-out forecast scores.
-- No live microscope integration, clinical interpretation, or cross-track
-  parameter sharing is introduced.
+No microscope connection, prospective biological validation, clinical use or
+patient-specific inference is claimed.

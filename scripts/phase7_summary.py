@@ -118,9 +118,16 @@ def summarize(args) -> None:
                    "SD over experiments": x["rmse"].std()}
             per_seed = es.loc[(s, m)].groupby("seed")["rmse"].mean()
             row["SD over seeds"] = per_seed.std() if len(per_seed) > 1 else np.nan
-            if (s, base_name) in e.index.droplevel(2).unique() and m != base_name:
-                b = e.loc[(s, base_name)]["rmse"]
+            main_baseline = (
+                "offline_rawframe_corrected"
+                if s == "full" and (s, "offline_rawframe_corrected")
+                in e.index.droplevel(2).unique()
+                else base_name
+            )
+            if (s, main_baseline) in e.index.droplevel(2).unique() and m != main_baseline:
+                b = e.loc[(s, main_baseline)]["rmse"]
                 diff = (x["rmse"] - b.reindex(x.index)).dropna()
+                row["baseline_method"] = main_baseline
                 row["Δ vs baseline"] = diff.mean()
                 row["better/worse"] = f"{int((diff < 0).sum())}/{int((diff > 0).sum())}"
             row.update({"MAE": x["mae"].mean(), "rel. L2": x["rel_l2"].mean(),
@@ -162,33 +169,61 @@ def summarize(args) -> None:
     subspace_candidate = "kf_state_subspace"
     subspace_prom = []
     minimum = p7["promotion"]["min_experiments_better"]
+    have = e.index.droplevel(2).unique()
+    rank_by_setting = {}
+    for result_file in sorted((out_dir / "main").glob("*.json*")):
+        rec = load_json(result_file)
+        sub = rec.get("parameter_subspace")
+        if sub is not None:
+            rank_by_setting.setdefault(rec["setting"], {})[int(rec["experiment"])] = int(
+                sub.get("rank", 0)
+            )
     for sname in settings:
-        have = e.index.droplevel(2).unique()
-        if (sname, subspace_candidate) not in have or (sname, base_name) not in have:
+        # Full observations have a stronger raw-frame correction reference.
+        subspace_baseline = (
+            "offline_rawframe_corrected"
+            if sname == "full" and (sname, "offline_rawframe_corrected") in have
+            else base_name
+        )
+        if (sname, subspace_candidate) not in have or (sname, subspace_baseline) not in have:
             continue
         c = e.loc[(sname, subspace_candidate)]["rmse"]
-        b = e.loc[(sname, base_name)]["rmse"]
+        b = e.loc[(sname, subspace_baseline)]["rmse"]
         diff = (c - b.reindex(c.index)).dropna()
         cs = es.loc[(sname, subspace_candidate)]["rmse"].groupby("seed").mean()
-        bs = es.loc[(sname, base_name)]["rmse"].groupby("seed").mean()
+        bs = es.loc[(sname, subspace_baseline)]["rmse"].groupby("seed").mean()
         shared_seeds = set(cs.index) & set(bs.index)
         seeds_ok = bool(shared_seeds) and all(cs[k] < bs[k] for k in shared_seeds)
         lower_mean = bool(c.mean() < b.mean())
         better = int((diff < 0).sum())
+        active_folds = sum(
+            rank_by_setting.get(sname, {}).get(int(k), 0) > 0 for k in c.index
+        )
+        active_directions = sum(
+            rank_by_setting.get(sname, {}).get(int(k), 0) for k in c.index
+        )
         subspace_prom.append({
             "setting": sname, "candidate": c.mean(), "baseline": b.mean(),
+            "baseline_method": subspace_baseline,
             "lower_mean": lower_mean, f"better_in_≥{minimum}_of_8": better >= minimum,
             "experiments_better": better, "every_shared_seed": seeds_ok,
-            "promoted": bool(lower_mean and better >= minimum and seeds_ok),
+            "active_parameter_folds": active_folds,
+            "active_parameter_directions_sum": active_directions,
+            "promoted": bool(
+                active_folds >= minimum and lower_mean and better >= minimum and seeds_ok
+            ),
         })
     if subspace_prom:
         subspace_prom_df = pd.DataFrame(subspace_prom).set_index("setting")
         text += [
             "## Phase 8 exploratory promotion: identifiable-subspace Twin",
             "",
-            f"`{subspace_candidate}` is compared with `{base_name}` using the same "
-            f"promotion threshold (better in at least {minimum}/8 experiments, lower mean, "
-            "and lower mean for each shared seed). This does not revise Phase 7's decision.",
+            f"`{subspace_candidate}` is compared with the matched strongest baseline: "
+            "`offline_rawframe_corrected` for full-frame observations and "
+            f"`{base_name}` for sparse observations. Promotion additionally requires "
+            f"non-zero parameter directions in at least {minimum}/8 outer folds; a "
+            "rank-zero run is the state-only Twin, not a parameter-adaptive Twin. "
+            "This does not revise Phase 7's pre-registered decision.",
             "", md(subspace_prom_df), "",
         ]
 

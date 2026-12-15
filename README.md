@@ -41,14 +41,14 @@ reconstruction, and forecasts better up to about 12 h ahead. The pre-registered 
 offline Fisher–KPP + nested correction stays the best forecaster on the primary metric.
 See [reports/PHASE7_ADAPTIVE_TWIN.md](reports/PHASE7_ADAPTIVE_TWIN.md).
 
-**Phase 8 extension (experimental, separate branch).** The branch
-`research/hybrid-identifiability-twin` adds a training-fold, Fisher-information
-parameter subspace for the Track A Kalman Twin. It allows only stable, identifiable
-combinations of log(D), log(r), and log(K) to update; the complement remains frozen.
-The original Phase 7 methods and result files are preserved. No forecast improvement
-is claimed until the full leave-one-experiment-out evaluation passes the pre-specified
-promotion rule. See [reports/HYBRID_IDENTIFIABILITY_TWIN.md](reports/HYBRID_IDENTIFIABILITY_TWIN.md)
-and [configs/hybrid_identifiability.yaml](configs/hybrid_identifiability.yaml).
+**Phase 8 result.** The full 152-record evaluation is complete. The training-fold
+identifiability screen selected rank zero in every fold/setting/seed, so the proposed
+parameter-subspace Twin reduced exactly to the state-only Twin and did not update
+D/r/K online. With the strongest matched baseline, it did not beat the full-horizon
+forecast benchmark in any setting. The state Twin does reconstruct sparse current
+fields better and forecasts better at short horizons, suggesting a nested
+Twin-plus-horizon-aware-correction model as the next hypothesis. See
+[reports/HYBRID_IDENTIFIABILITY_TWIN.md](reports/HYBRID_IDENTIFIABILITY_TWIN.md).
 
 **Scenario simulator.** The Streamlit app now includes a controlled Track A scenario
 laboratory: synthetic or recorded initial fields, time-localised D/r/K interventions,

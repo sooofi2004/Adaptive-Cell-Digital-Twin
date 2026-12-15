@@ -25,7 +25,7 @@ from digital_twin.limited_obs import (
 from digital_twin.parameter_subspace import estimate_parameter_subspace
 from digital_twin.simulation import (
     Intervention,
-    make_initial_condition,
+    make_initial_condition_like,
     scatter_observations,
     score_scenario_forecast,
     simulate_scenario,
@@ -80,6 +80,12 @@ def _run_scenario_twin(
     update_subspace: bool,
 ):
     fold = _fold_for_experiment(holdout, cfg, exps, sim)
+    reference_shape = tuple(exps[holdout].density.shape[1:])
+    if tuple(latent_frames.shape[1:]) != reference_shape:
+        raise ValueError(
+            f"scenario grid {latent_frames.shape[1:]} does not match Track A grid "
+            f"{reference_shape}; build synthetic inputs with make_initial_condition_like"
+        )
     ident_path = ROOT / "reports/experiments/phase3/identifiability.json"
     ident = json.loads(ident_path.read_text())
     subspace = estimate_parameter_subspace(
@@ -277,11 +283,14 @@ def render_scenario_lab(cfg, exps, sim) -> None:
         initial = np.asarray(exps[holdout].density[0], dtype=np.float64)
         dx_um = exps[holdout].dx_um
     else:
-        initial = make_initial_condition(
-            (50, 50), dx_um=87.6, geometry=geometry,
-            peak_density=float(peak), radius_um=float(radius),
+        dx_um = float(exps[holdout].dx_um)
+        initial = make_initial_condition_like(
+            exps[holdout].density,
+            dx_um=dx_um,
+            geometry=geometry,
+            peak_density=float(peak),
+            radius_um=float(radius),
         )
-        dx_um = 87.6
 
     n_future = int(round(total_hours / DT_H))
     setting_every = 3 if cadence_label == "Hourly" else 1
