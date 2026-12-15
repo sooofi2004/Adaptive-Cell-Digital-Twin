@@ -460,7 +460,7 @@ class KalmanTwin:
                 raise ValueError("discrepancy model must be finite")
             if np.any(np.abs(self.pm.rho) >= 1.0) or np.any(self.pm.var_c < 0):
                 raise ValueError("discrepancy AR coefficients must be stable and variances non-negative")
-        self.clim_arrays = (clim_means, clim_basis, clim_lam, clim_s_out)
+        self.clim = Climatology(clim_means, clim_basis, clim_lam, clim_s_out)
         self.subspace_mode = self.cfg.parameter_basis is not None
         needs_parameter_prior = self.subspace_mode or any(self.cfg.open_params)
         if needs_parameter_prior and self.cfg.param_prior_sd is None:
@@ -471,7 +471,8 @@ class KalmanTwin:
                 raise ValueError("phi0 must lie inside the configured parameter bounds")
         if self.subspace_mode:
             basis = np.asarray(self.cfg.parameter_basis, dtype=float)
-            if basis.ndim != 2 or basis.shape[0] != 3 or basis.shape[1] > 3:
+            if basis.ndim != 2 or basis.shape[0] != 3 or basis.shape[1] > 3 \
+                    or not np.all(np.isfinite(basis)):
                 raise ValueError("parameter_basis must have shape (3, rank), rank <= 3")
             if basis.shape[1] and not np.allclose(
                     basis.T @ basis, np.eye(basis.shape[1]), atol=1e-8):
@@ -745,25 +746,37 @@ def gaussian_interval_scores(mean, var, truth, obs_var):
 
 def parameter_gate(ident: dict, train_ids, setting: ObsSetting, shape, noise_sd: float,
                    short_window: int = 24, long_window: int = 76, ratio: float = 0.5) -> dict:
-    """Decide, from training experiments only, which log-parameters the twin may update.
-
-    ``ident`` is the per-experiment identifiability record of
-    ``scripts/identifiability_analysis.py`` (each entry uses only its own experiment).
-    A parameter opens only if both hold, with s the between-experiment SD of the
-    training full-window estimates (the prior SD the twin would start from):
-
-    * stability: median over training experiments of |φ(short) − φ(long)| < ratio · s
-      (an estimate that moves with the window is not a constant to learn online);
-    * information: median Cramér–Rao SD at the short window, scaled to the setting's
-      observation count and noise, < ratio · s.
-    """
+    """Decide, from training experiments only, which log-parameters the twin may update."""
+    if not 0.0 < ratio <= 1.0:
+        raise ValueError("ratio must be in (0, 1]")
+    if not np.isfinite(noise_sd) or noise_sd <= 0:
+        raise ValueError("noise_sd must be finite and positive")
+    tr = [int(j) for j in train_ids]
+    if len(set(tr)) != len(tr) or len(tr) < 2:
+        raise ValueError("at least two distinct training experiments are required")
     ex = {int(k): v for k, v in ident["experiments"].items()}
-    tr = [j for j in train_ids]
-    long_phi = np.array([ex[j]["windows"][str(long_window)]["phi"] for j in tr])
-    short_phi = np.array([ex[j]["windows"][str(short_window)]["phi"] for j in tr])
+    missing = [j for j in tr if j not in ex]
+    if missing:
+        raise KeyError(f"identifiability records missing training experiments: {missing}")
+    for j in tr:
+        for window in (short_window, long_window):
+            if str(window) not in ex[j].get("windows", {}):
+                raise KeyError(f"experiment {j} has no identifiability window {window}")
+    long_phi = np.asarray([ex[j]["windows"][str(long_window)]["phi"] for j in tr], dtype=float)
+    short_phi = np.asarray([ex[j]["windows"][str(short_window)]["phi"] for j in tr], dtype=float)
+    crlb_rows = [ex[j]["windows"][str(short_window)]["crlb_sd_log"] for j in tr]
+    crlb_rows = np.asarray(crlb_rows, dtype=float)
+    if long_phi.shape != (len(tr), 3) or short_phi.shape != long_phi.shape:
+        raise ValueError("identifiability windows must contain three log-parameters per experiment")
+    if crlb_rows.shape != (len(tr), 3) or not np.all(np.isfinite(crlb_rows)) \
+            or np.any(crlb_rows < 0):
+        raise ValueError("CRLB standard errors must be finite non-negative three-vectors")
+    if not np.all(np.isfinite(long_phi)) or not np.all(np.isfinite(short_phi)):
+        raise ValueError("parameter estimates must be finite")
     prior_sd = long_phi.std(0, ddof=1)
     drift = np.median(np.abs(long_phi - short_phi), 0)
-    crlb = np.median([ex[j]["windows"][str(short_window)]["crlb_sd_log"] for j in tr], 0)
+    crlb = np.median(crlb_rows, 0)
+
     n_full = int(np.prod(shape))
     scale = np.sqrt(n_full * setting.every / setting.n_obs(shape)
                     * (noise_sd**2 + setting.sigma_add**2) / noise_sd**2)
