@@ -115,8 +115,8 @@ src/digital_twin/
 scripts/           command-line entry points (download, train, evaluate, summarise)
 configs/           mdck.yaml (Track A settings), track_a_protocol.yaml (evaluation protocol v2),
                    phase3–7 *.yaml (pre-specified analyses), hybrid_identifiability.yaml (Phase 8 extension)
-app/               Streamlit scenario simulator and historical replay monitor
-tests/             unit, integration and reproducibility tests (105+)
+app/               Streamlit Track A simulator, Track B MV3/reporter Twin views, Track C GBM benchmark
+tests/             unit, integration and reproducibility tests (114+; plus data-backed AppTests)
 reports/           audit, experiment results (JSON/CSV), figures, research report
 data/manifests/    dataset catalogue, checksums, download log, provenance
 docs/              dataset status, specification compliance, reproducibility record
@@ -167,10 +167,15 @@ Research application (separate biological tracks):
     streamlit run app/streamlit_app.py
 
 Track A runs the Fisher–KPP scenario laboratory and historical MDCK replay.
-Track B uses its separate pixel-radius observation model and front-kinetics EnKF;
-its MV3 image data are optional. Track C displays the checked-in PREDICT-GBM
-retrospective benchmark summary; this dataset design does not support sequential
-assimilation.
+Track B has two independent observables: MV3 image-derived front radii in pixels
+with a front-kinetics EnKF, and CAGA12-GFP normalized reporter intensity with
+first-order signaling kinetics. The MV3 image archive is optional; the reporter
+view uses the checked-in fit table. To regenerate reporter fits from raw images
+and analysis tables, download the partial flow dataset with
+`python scripts/download_datasets.py interstitial_flow` and run
+`python scripts/run_reporter_analysis.py`. Track C displays the checked-in
+PREDICT-GBM retrospective benchmark summary; this dataset design does not support
+sequential assimilation.
 
 ## Evaluation principles
 

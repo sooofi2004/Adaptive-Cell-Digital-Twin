@@ -139,7 +139,8 @@ def main() -> None:
     st.title("Adaptive Cell Digital Twin — Multi-track research workspace")
     st.caption(
         "Three independent research tracks with separate observations, units and physics: "
-        "MDCK epithelial density, MV3 spheroid-front radii and retrospective GBM MRI."
+        "MDCK epithelial density; MV3 front radii and CAGA12-GFP reporter intensity; "
+        "retrospective GBM MRI."
     )
     cfg, exps, sim = load()
     scenario_tab, track_b_tab, reporter_tab, track_c_tab, replay_tab, scope_tab = st.tabs([
@@ -167,10 +168,12 @@ def main() -> None:
             "- Two-dimensional Fisher–KPP density field with parameters D, r and K.\n"
             "- Scenario interventions, sparse/noisy observation assimilation, "
             "multi-horizon forecasting and uncertainty.\n\n"
-            "**Track B — MV3 spheroids in collagen**\n"
-            "- Bright-field image-derived effective/extent radii in pixels.\n"
-            "- Independent constant, decelerating and diffusive front models with "
-            "same-condition EnKF parameter assimilation.\n\n"
+            "**Track B — two independent spheroid observables**\n"
+            "- MV3: bright-field image-derived effective/extent radii in pixels, with "
+            "independent constant, decelerating and diffusive front models and same-condition "
+            "EnKF parameter assimilation.\n"
+            "- CAGA12-GFP: normalized ROI reporter intensity with first-order signaling "
+            "kinetics; COMSOL flow is a simulated covariate.\n\n"
             "**Track C — PREDICT-GBM**\n"
             "- Three-dimensional heterogeneous Fisher–KPP recurrence-pattern benchmark.\n"
             "- Retrospective only: one pre-operative MRI and recurrence labels after "
