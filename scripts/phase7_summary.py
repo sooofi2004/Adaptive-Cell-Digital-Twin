@@ -153,7 +153,7 @@ def summarize(args) -> None:
     text += [f"## Promotion rule for `{cand}` against `{base_name}`", "", md(prom), ""]
 
     # per experiment, key methods
-    key = [m for m in ["offline_static", base_name, "kf_state", "kf_disc", cand] if m in methods]
+    key = [m for m in ["offline_static", base_name, "kf_state", "kf_disc", cand, "kf_disc_subspace"] if m in methods]
     pe = e["rmse"].unstack("method")[key]
     text += ["## Primary RMSE per held-out experiment (seed mean)", "", md(pe), ""]
 
