@@ -15,6 +15,20 @@ from __future__ import annotations
 import numpy as np
 
 
+def _directional_sd(fisher: np.ndarray, direction: np.ndarray) -> float:
+    """CRLB SD for a fixed contrast; infinite if it has a null-space component."""
+    values, vectors = np.linalg.eigh(fisher)
+    largest = max(float(values[-1]), 0.0)
+    tolerance = largest * np.finfo(float).eps * max(fisher.shape) * 10.0
+    active = values > tolerance
+    basis = vectors[:, active]
+    null_projection = 1.0 - float(np.sum((basis.T @ direction) ** 2))
+    if null_projection > 1e-8 or not np.any(active):
+        return float("inf")
+    variance = float(np.sum((basis.T @ direction) ** 2 / values[active]))
+    return float(np.sqrt(max(variance, 0.0)))
+
+
 def estimate_parameter_subspace(
     ident: dict,
     train_ids,
