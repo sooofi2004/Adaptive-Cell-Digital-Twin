@@ -156,6 +156,42 @@ def summarize(args) -> None:
     prom = pd.DataFrame(prom).set_index("setting")
     text += [f"## Promotion rule for `{cand}` against `{base_name}`", "", md(prom), ""]
 
+    # Phase 8 extension: evaluate the identifiable-subspace method separately from
+    # Phase 7's original pre-registered candidate. Baseline artifacts may be loaded
+    # from an immutable prior results directory (see --baseline-dir).
+    subspace_candidate = "kf_disc_subspace"
+    subspace_prom = []
+    minimum = p7["promotion"]["min_experiments_better"]
+    for sname in settings:
+        have = e.index.droplevel(2).unique()
+        if (sname, subspace_candidate) not in have or (sname, base_name) not in have:
+            continue
+        c = e.loc[(sname, subspace_candidate)]["rmse"]
+        b = e.loc[(sname, base_name)]["rmse"]
+        diff = (c - b.reindex(c.index)).dropna()
+        cs = es.loc[(sname, subspace_candidate)]["rmse"].groupby("seed").mean()
+        bs = es.loc[(sname, base_name)]["rmse"].groupby("seed").mean()
+        shared_seeds = set(cs.index) & set(bs.index)
+        seeds_ok = bool(shared_seeds) and all(cs[k] < bs[k] for k in shared_seeds)
+        lower_mean = bool(c.mean() < b.mean())
+        better = int((diff < 0).sum())
+        subspace_prom.append({
+            "setting": sname, "candidate": c.mean(), "baseline": b.mean(),
+            "lower_mean": lower_mean, f"better_in_≥{minimum}_of_8": better >= minimum,
+            "experiments_better": better, "every_shared_seed": seeds_ok,
+            "promoted": bool(lower_mean and better >= minimum and seeds_ok),
+        })
+    if subspace_prom:
+        subspace_prom_df = pd.DataFrame(subspace_prom).set_index("setting")
+        text += [
+            "## Phase 8 exploratory promotion: identifiable-subspace Twin",
+            "",
+            f"`{subspace_candidate}` is compared with `{base_name}` using the same "
+            f"promotion threshold (better in at least {minimum}/8 experiments, lower mean, "
+            "and lower mean for each shared seed). This does not revise Phase 7's decision.",
+            "", md(subspace_prom_df), "",
+        ]
+
     # per experiment, key methods
     key = [
         m for m in ["offline_static", base_name, "kf_state", "kf_disc", cand,
