@@ -98,6 +98,55 @@ def test_stream_refuses_future_and_unobserved_frames_give_none():
         st.reveal(2)
 
 
+@pytest.mark.parametrize("index", [-1, -12, 12])
+def test_observation_stream_rejects_invalid_frame_indices(index):
+    st = ObservationStream(frames(), ObsSetting("all", "all"), 0, 1)
+    st.reveal(0)
+    with pytest.raises(IndexError):
+        st.observe(index)
+    with pytest.raises(IndexError):
+        st.reveal(index)
+
+
+@pytest.mark.parametrize("index", [1.5, "2", True])
+def test_observation_stream_requires_integer_frame_indices(index):
+    st = ObservationStream(frames(), ObsSetting("all", "all"), 0, 1)
+    with pytest.raises(TypeError):
+        st.reveal(index)
+    st.reveal(0)
+    with pytest.raises(TypeError):
+        st.observe(index)
+
+
+def test_observation_stream_owns_snapshot_and_returns_independent_values():
+    source = frames()
+    original = source[4].copy()
+    st = ObservationStream(source, ObsSetting("all", "all"), 0, 1)
+    source[4] = -999.0
+    st.reveal(4)
+    idx, values = st.observe(4)
+    values[:] = 0.0
+    _, again = st.observe(4)
+    np.testing.assert_array_equal(again, original.ravel())
+    np.testing.assert_array_equal(idx, np.arange(N))
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"pattern": "invalid"},
+    {"pattern": "random", "fraction": 0.0},
+    {"pattern": "random", "fraction": 1.1},
+    {"every": 0},
+    {"every": 1.5},
+    {"row_step": 0},
+    {"sigma_add": -1.0},
+])
+def test_observation_settings_reject_invalid_configuration(kwargs):
+    args = {"name": "test", "pattern": "all"}
+    args.update(kwargs)
+    with pytest.raises((TypeError, ValueError)):
+        ObsSetting(**args)
+
+
 # ------------------------------------------------------------------ reconstruction
 
 def dense_posterior(clim, t, idx, y, r_var):
