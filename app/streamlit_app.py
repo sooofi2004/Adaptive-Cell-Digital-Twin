@@ -20,9 +20,10 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "app"))
 
+from scenario_lab import render_scenario_lab  # noqa: E402
+
 from digital_twin.config import fold_setup, load_config, setup  # noqa: E402
 from digital_twin.twin import DigitalTwin, ReplayStream, TwinConfig, fd_propagator  # noqa: E402
-from scenario_lab import render_scenario_lab  # noqa: E402
 
 FRAME_H = 1.0 / 3.0
 
