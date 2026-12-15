@@ -64,3 +64,15 @@ def test_mv3_front_twin_runs_headless_on_real_images():
     assert not at.exception, at.exception
     assert any("Front-radius forecast" in item.value for item in at.subheader)
     assert any(metric.label == "Twin 90% interval coverage" for metric in at.metric)
+
+
+@needs_data
+def test_reporter_kinetics_tab_runs_headless():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ROOT / "app/streamlit_app.py"), default_timeout=300)
+    at.run()
+    assert not at.exception, at.exception
+    headers = [item.value for item in at.header]
+    assert any("CAGA12-GFP" in value for value in headers)
+    assert any("Condition-level kinetic summaries" in value for value in at.subheader)
