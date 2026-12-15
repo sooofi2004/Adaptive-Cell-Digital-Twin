@@ -41,6 +41,15 @@ reconstruction, and forecasts better up to about 12 h ahead. The pre-registered 
 offline Fisher–KPP + nested correction stays the best forecaster on the primary metric.
 See [reports/PHASE7_ADAPTIVE_TWIN.md](reports/PHASE7_ADAPTIVE_TWIN.md).
 
+**Phase 8 extension (experimental, separate branch).** The branch
+`research/hybrid-identifiability-twin` adds a training-fold, Fisher-information
+parameter subspace for the Track A Kalman Twin. It allows only stable, identifiable
+combinations of log(D), log(r), and log(K) to update; the complement remains frozen.
+The original Phase 7 methods and result files are preserved. No forecast improvement
+is claimed until the full leave-one-experiment-out evaluation passes the pre-specified
+promotion rule. See [reports/HYBRID_IDENTIFIABILITY_TWIN.md](reports/HYBRID_IDENTIFIABILITY_TWIN.md)
+and [configs/hybrid_identifiability.yaml](configs/hybrid_identifiability.yaml).
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
@@ -74,16 +83,17 @@ src/digital_twin/
   experiments.py   replay runs, observation schedules, scoring
   discrepancy.py   ridge model-discrepancy correction
   nested.py        protocol-v2 nested evaluation: cross-fitted residuals, correction selection, twin builder
-  limited_obs.py   simulated sparse observations, static reconstruction, reduced-rank Kalman twin (Phase 7)
+  limited_obs.py   simulated sparse observations, static reconstruction, reduced-rank Kalman twin (Phases 7–8)
+  parameter_subspace.py  training-only identifiable subspace estimation for log(D), log(r), log(K)
   calibration.py   experiment-level conformal calibration
   config.py        configuration loading and shared experiment setup
   spheroid_twin.py front models and sequential spheroid forecasting
   metrics.py       RMSE, relative L2, front distance, interval coverage, noise estimate
 scripts/           command-line entry points (download, train, evaluate, summarise)
 configs/           mdck.yaml (Track A settings), track_a_protocol.yaml (evaluation protocol v2),
-                   phase3–7 *.yaml (pre-specified analyses)
+                   phase3–7 *.yaml (pre-specified analyses), hybrid_identifiability.yaml (Phase 8 extension)
 app/               Streamlit replay monitor
-tests/             unit, integration and reproducibility tests (102)
+tests/             unit, integration and reproducibility tests (105+)
 reports/           audit, experiment results (JSON/CSV), figures, research report
 data/manifests/    dataset catalogue, checksums, download log, provenance
 docs/              dataset status, specification compliance, reproducibility record
