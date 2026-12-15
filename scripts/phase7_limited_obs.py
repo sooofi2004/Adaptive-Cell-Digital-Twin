@@ -151,7 +151,7 @@ def done(path: Path) -> bool:
 
 
 def kf_config(method, fold, gate_open, parameter_basis=None):
-    if method == "kf_disc_subspace":
+    if method == "kf_state_subspace":
         return KFConfig(open_params=(False, False, False), use_process_noise=True,
                         param_prior_sd=fold.phi_sd, param_bounds=fold.bounds,
                         parameter_basis=parameter_basis)
@@ -247,13 +247,13 @@ def run_main(args, p7, cfg, proto, exps, sim, fits):
                             np.abs(d[o] - m) <= 1.6448536 * np.sqrt(v + obs_var)))
                         rec["methods"][name][int(o)] = s
                     rec["runtime_s"][name] = t_static + time.time() - t1
-                methods = KF_METHODS + (("kf_disc_subspace",) if subspace is not None else ())
+                methods = KF_METHODS + (("kf_state_subspace",) if subspace is not None else ())
                 for name in methods:
                     t1 = time.time()
                     tw = KalmanTwin(sim, fold.clim, kf_process(name, fold), fold.phi,
                                     obs_var + setting.sigma_add**2, d.shape[1:],
                                     kf_config(name, fold, gate["open"],
-                                              subspace["basis"] if name == "kf_disc_subspace"
+                                              subspace["basis"] if name == "kf_state_subspace"
                                               else None))
                     st = ObservationStream(d, setting, seed, k)
                     res = tw.run(st, origins)

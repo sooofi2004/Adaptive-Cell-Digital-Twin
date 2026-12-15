@@ -3,7 +3,9 @@
 Status: implementation in progress; no forecast-improvement claim is made yet.
 
 This branch adds an experimental parameter update to the Phase 7 reduced-rank
-Kalman Twin. It addresses one narrow weakness of the earlier coordinate-wise
+Kalman Twin. It deliberately retains the Phase 7 state-only process-error model;
+the dynamic AR discrepancy state was not selected because Phase 7 found that it
+worsened long-horizon forecasts. It addresses one narrow weakness of the earlier coordinate-wise
 gate: the physical parameters \(D,r,K\) are correlated, so information can be
 available along a combination of parameters even when an axis-by-axis gate
 rejects each parameter separately.
@@ -96,7 +98,7 @@ behaviour remain available unchanged.
 
 The extension uses the same eight outer leave-one-experiment-out folds, seven
 observation settings, forecast origins, seeds, and observation streams as
-Phase 7. The method is kf_disc_subspace; the strongest comparison remains
+Phase 7. The method is kf_state_subspace; the strongest comparison remains
 offline_static_corrected from the saved Phase 7 results. A separate output
 directory is used so the Phase 7 result files are not overwritten.
 

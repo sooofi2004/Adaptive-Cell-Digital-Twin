@@ -17,7 +17,7 @@ import yaml
 ORDER = [
     "persistence", "offline_rawframe", "offline_rawframe_corrected", "offline_static",
     "offline_static_corrected", "kf_identity", "kf_noQ", "kf_state", "kf_disc",
-    "kf_disc_gated", "kf_disc_allparams", "kf_disc_subspace",
+    "kf_disc_gated", "kf_disc_allparams", "kf_state_subspace",
 ]
 METRICS = ["rmse", "mae", "rel_l2", "front_um", "coverage90", "width90", "spread_error_corr"]
 
@@ -159,7 +159,7 @@ def summarize(args) -> None:
     # Phase 8 extension: evaluate the identifiable-subspace method separately from
     # Phase 7's original pre-registered candidate. Baseline artifacts may be loaded
     # from an immutable prior results directory (see --baseline-dir).
-    subspace_candidate = "kf_disc_subspace"
+    subspace_candidate = "kf_state_subspace"
     subspace_prom = []
     minimum = p7["promotion"]["min_experiments_better"]
     for sname in settings:
@@ -195,7 +195,7 @@ def summarize(args) -> None:
     # per experiment, key methods
     key = [
         m for m in ["offline_static", base_name, "kf_state", "kf_disc", cand,
-                    "kf_disc_subspace"] if m in methods
+                    "kf_state_subspace"] if m in methods
     ]
     pe = e["rmse"].unstack("method")[key]
     text += ["## Primary RMSE per held-out experiment (seed mean)", "", md(pe), ""]

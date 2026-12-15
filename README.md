@@ -50,6 +50,19 @@ is claimed until the full leave-one-experiment-out evaluation passes the pre-spe
 promotion rule. See [reports/HYBRID_IDENTIFIABILITY_TWIN.md](reports/HYBRID_IDENTIFIABILITY_TWIN.md)
 and [configs/hybrid_identifiability.yaml](configs/hybrid_identifiability.yaml).
 
+**Scenario simulator.** The Streamlit app now includes a controlled Track A scenario
+laboratory: synthetic or recorded initial fields, time-localised D/r/K interventions,
+masked/noisy observation streams, a state-assimilation Twin, a memoryless PDE baseline,
+forecast uncertainty, invasion indicators and JSON export. The latent simulated future is
+used for scoring only; this is not a live microscope connection. See
+[docs/SCENARIO_SIMULATOR.md](docs/SCENARIO_SIMULATOR.md).
+
+**Reproducible Phase 8 evaluation.** Run the manual GitHub Actions workflow
+"Phase 8 MDCK Evaluation" from branch research/hybrid-identifiability-twin to download
+and verify the MDCK data, execute all leave-one-experiment-out folds and publish the
+comparison as an artifact. A smoke run is available, but only the full run can assess
+the 6-of-8 promotion criterion.
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
@@ -84,6 +97,7 @@ src/digital_twin/
   discrepancy.py   ridge model-discrepancy correction
   nested.py        protocol-v2 nested evaluation: cross-fitted residuals, correction selection, twin builder
   limited_obs.py   simulated sparse observations, static reconstruction, reduced-rank Kalman twin (Phases 7–8)
+  simulation.py    intervention-aware Fisher–KPP scenario simulator and trajectory metrics
   parameter_subspace.py  training-only identifiable subspace estimation for log(D), log(r), log(K)
   calibration.py   experiment-level conformal calibration
   config.py        configuration loading and shared experiment setup
@@ -92,7 +106,7 @@ src/digital_twin/
 scripts/           command-line entry points (download, train, evaluate, summarise)
 configs/           mdck.yaml (Track A settings), track_a_protocol.yaml (evaluation protocol v2),
                    phase3–7 *.yaml (pre-specified analyses), hybrid_identifiability.yaml (Phase 8 extension)
-app/               Streamlit replay monitor
+app/               Streamlit scenario simulator and historical replay monitor
 tests/             unit, integration and reproducibility tests (105+)
 reports/           audit, experiment results (JSON/CSV), figures, research report
 data/manifests/    dataset catalogue, checksums, download log, provenance
