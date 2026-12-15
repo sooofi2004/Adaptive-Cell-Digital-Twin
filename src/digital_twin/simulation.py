@@ -206,6 +206,37 @@ def simulate_scenario(
     )
 
 
+def scatter_observations(
+    shape: tuple[int, int],
+    indices: np.ndarray,
+    values: np.ndarray,
+    *,
+    fill_value: float = np.nan,
+) -> np.ndarray:
+    """Map flat pixel observations back onto a 2-D field for visualisation.
+
+    Unobserved cells are filled with fill_value. This function is for
+    presentation only; the estimator continues to receive sparse index/value
+    pairs and never receives the imputed display image.
+    """
+    if len(shape) != 2 or min(shape) < 1:
+        raise ValueError("shape must contain two positive dimensions")
+    idx = np.asarray(indices, dtype=int)
+    obs = np.asarray(values, dtype=float)
+    n = int(np.prod(shape))
+    if idx.ndim != 1 or obs.ndim != 1 or idx.shape != obs.shape:
+        raise ValueError("indices and values must be one-dimensional and have equal length")
+    if idx.size and (idx.min() < 0 or idx.max() >= n):
+        raise ValueError("observation index is outside the field")
+    if np.unique(idx).size != idx.size:
+        raise ValueError("observation indices must be unique")
+    if not np.isfinite(obs).all():
+        raise ValueError("observed values must be finite")
+    flat = np.full(n, fill_value, dtype=float)
+    flat[idx] = obs
+    return flat.reshape(shape)
+
+
 def summarise_trajectory(
     frames: np.ndarray,
     *,
