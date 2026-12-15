@@ -135,10 +135,10 @@ def render_historical_replay(cfg, exps):
 
 def main() -> None:
     st.set_page_config(page_title="Adaptive Cell Digital Twin", layout="wide")
-    st.title("Adaptive Cell Digital Twin — Simulation & Replay")
+    st.title("Adaptive Cell Digital Twin — Multi-track research workspace")
     st.caption(
-        "Physics-based scenario simulation, observation assimilation and historical "
-        "MDCK replay. Track A is an in-vitro epithelial assay, not clinical cancer data."
+        "Three independent research tracks with separate observations, units and physics: "
+        "MDCK epithelial density, MV3 spheroid-front radii and retrospective GBM MRI."
     )
     cfg, exps, sim = load()
     scenario_tab, track_b_tab, track_c_tab, replay_tab, scope_tab = st.tabs([
@@ -159,17 +159,22 @@ def main() -> None:
     with scope_tab:
         st.subheader("What this application represents")
         st.markdown(
-            "- A two-dimensional Fisher–KPP reaction–diffusion model with positive "
-            "parameters D, r and K.\n"
-            "- A scenario generator with explicit, time-localised parameter interventions.\n"
-            "- A reduced-rank Kalman Twin that assimilates masked and noisy observations "
-            "without access to unrevealed frames.\n"
-            "- A static reconstruction + PDE forecast baseline using the same origin "
-            "observation mask.\n"
-            "- Forecast errors and uncertainty scores against the latent simulated future.\n\n"
-            "The application is a research simulator and retrospective replay tool. It "
-            "does not connect to a microscope, infer a clinical treatment response, or "
-            "constitute a validated patient-specific digital twin."
+            "**Track A — MDCK epithelial barrier assays**\n"
+            "- Two-dimensional Fisher–KPP density field with parameters D, r and K.\n"
+            "- Scenario interventions, sparse/noisy observation assimilation, "
+            "multi-horizon forecasting and uncertainty.\n\n"
+            "**Track B — MV3 spheroids in collagen**\n"
+            "- Bright-field image-derived effective/extent radii in pixels.\n"
+            "- Independent constant, decelerating and diffusive front models with "
+            "same-condition EnKF parameter assimilation.\n\n"
+            "**Track C — PREDICT-GBM**\n"
+            "- Three-dimensional heterogeneous Fisher–KPP recurrence-pattern benchmark.\n"
+            "- Retrospective only: one pre-operative MRI and recurrence labels after "
+            "surgery/therapy; no sequential MRI assimilation.\n\n"
+            "No physical parameters are shared between tracks. The application is a "
+            "research simulator and retrospective replay/benchmark tool. It does not "
+            "connect to a microscope, infer a clinical treatment response, or constitute "
+            "a validated patient-specific digital twin."
         )
 
 
