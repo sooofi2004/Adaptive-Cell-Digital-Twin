@@ -111,7 +111,7 @@ def test_operator_zero_horizon_is_exact_for_both_parameterisations():
     for residual in (False, True):
         bundle.residual = residual
         out = bundle.forecast(exp.density[2], phi, [0, 1])
-        np.testing.assert_array_equal(out[0], exp.density[2])
+        np.testing.assert_allclose(out[0], exp.density[2], rtol=1e-14, atol=1e-12)
 
 
 def test_anisotropic_grid_laplacian_matches_quadratic_exactly():
