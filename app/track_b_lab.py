@@ -223,6 +223,14 @@ def render_track_b_lab() -> None:
         chart[method.capitalize()] = np.concatenate([
             np.full(n_history, np.nan), np.asarray(prediction, dtype=float),
         ])
+    chart["Twin lower 90%"] = np.concatenate([
+        np.full(n_history, np.nan),
+        np.asarray(origin_result["twin_lower90_px"], dtype=float),
+    ])
+    chart["Twin upper 90%"] = np.concatenate([
+        np.full(n_history, np.nan),
+        np.asarray(origin_result["twin_upper90_px"], dtype=float),
+    ])
     index = np.concatenate([saved["hours"][:n_history], future_hours])
     forecast_df = pd.DataFrame(chart, index=pd.Index(index, name="time_h"))
 
@@ -246,23 +254,44 @@ def render_track_b_lab() -> None:
         item for item in result["params"] if int(item["frame"]) <= int(origin)
     ]
     phi_mean = np.asarray([item["mean"] for item in parameter_records], dtype=float)
+    phi_sd = np.asarray([item["sd"] for item in parameter_records], dtype=float)
     frame_index = np.asarray([item["frame"] for item in parameter_records], dtype=int)
     if model == "constant":
-        parameter_df = pd.DataFrame({
+        values = {
             "Front speed c (px/h)": np.exp(phi_mean[:, 0]),
             "Onset time (h)": phi_mean[:, 1],
-        }, index=pd.Index(hours[frame_index], name="time_h"))
+            "Front speed lower 90%": np.exp(phi_mean[:, 0] - 1.6448536 * phi_sd[:, 0]),
+            "Front speed upper 90%": np.exp(phi_mean[:, 0] + 1.6448536 * phi_sd[:, 0]),
+            "Onset time lower 90%": phi_mean[:, 1] - 1.6448536 * phi_sd[:, 1],
+            "Onset time upper 90%": phi_mean[:, 1] + 1.6448536 * phi_sd[:, 1],
+        }
     elif model == "decelerating":
-        parameter_df = pd.DataFrame({
+        values = {
             "Initial speed c (px/h)": np.exp(phi_mean[:, 0]),
             "Decay time τ (h)": np.exp(phi_mean[:, 1]),
-        }, index=pd.Index(hours[frame_index], name="time_h"))
+            "Speed lower 90%": np.exp(phi_mean[:, 0] - 1.6448536 * phi_sd[:, 0]),
+            "Speed upper 90%": np.exp(phi_mean[:, 0] + 1.6448536 * phi_sd[:, 0]),
+            "Decay time lower 90%": np.exp(phi_mean[:, 1] - 1.6448536 * phi_sd[:, 1]),
+            "Decay time upper 90%": np.exp(phi_mean[:, 1] + 1.6448536 * phi_sd[:, 1]),
+        }
     else:
-        parameter_df = pd.DataFrame({
+        values = {
             "Effective motility D (px²/h)": np.exp(phi_mean[:, 0]),
             "Initial spread scale a (px)": np.exp(phi_mean[:, 1]),
-        }, index=pd.Index(hours[frame_index], name="time_h"))
+            "D lower 90%": np.exp(phi_mean[:, 0] - 1.6448536 * phi_sd[:, 0]),
+            "D upper 90%": np.exp(phi_mean[:, 0] + 1.6448536 * phi_sd[:, 0]),
+            "Scale lower 90%": np.exp(phi_mean[:, 1] - 1.6448536 * phi_sd[:, 1]),
+            "Scale upper 90%": np.exp(phi_mean[:, 1] + 1.6448536 * phi_sd[:, 1]),
+        }
+    parameter_df = pd.DataFrame(
+        values, index=pd.Index(hours[frame_index], name="time_h")
+    )
     st.line_chart(parameter_df)
+    st.caption(
+        "The parameter bounds are approximate 90% ensemble intervals in the model's "
+        "transformed parameter coordinates; the interval is not a calibrated "
+        "experiment-level coverage guarantee."
+    )
 
     st.caption(
         f"Observation-noise SD estimated from training spheroids: {obs_sd:.2f} px. "
