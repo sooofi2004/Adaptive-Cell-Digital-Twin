@@ -14,9 +14,11 @@ import numpy as np
 import pandas as pd
 import yaml
 
-ORDER = ["persistence", "offline_rawframe", "offline_rawframe_corrected", "offline_static",
-         "offline_static_corrected",
-         "kf_identity", "kf_noQ", "kf_state", "kf_disc", "kf_disc_gated", "kf_disc_allparams", "kf_disc_subspace"]
+ORDER = [
+    "persistence", "offline_rawframe", "offline_rawframe_corrected", "offline_static",
+    "offline_static_corrected", "kf_identity", "kf_noQ", "kf_state", "kf_disc",
+    "kf_disc_gated", "kf_disc_allparams", "kf_disc_subspace",
+]
 METRICS = ["rmse", "mae", "rel_l2", "front_um", "coverage90", "width90", "spread_error_corr"]
 
 
@@ -153,7 +155,10 @@ def summarize(args) -> None:
     text += [f"## Promotion rule for `{cand}` against `{base_name}`", "", md(prom), ""]
 
     # per experiment, key methods
-    key = [m for m in ["offline_static", base_name, "kf_state", "kf_disc", cand, "kf_disc_subspace"] if m in methods]
+    key = [
+        m for m in ["offline_static", base_name, "kf_state", "kf_disc", cand,
+                    "kf_disc_subspace"] if m in methods
+    ]
     pe = e["rmse"].unstack("method")[key]
     text += ["## Primary RMSE per held-out experiment (seed mean)", "", md(pe), ""]
 
