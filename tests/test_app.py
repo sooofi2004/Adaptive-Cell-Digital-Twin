@@ -36,4 +36,4 @@ def test_scenario_lab_runs_on_the_training_grid():
 
     assert not at.exception, at.exception
     assert any("Scenario digital twin" in title.value for title in at.header)
-    assert any("Kalman Twin RMSE" in frame.value for frame in at.dataframe) or at.metric
+    assert any(metric.label == "Observed pixels at origin" for metric in at.metric)
