@@ -62,7 +62,10 @@ def local(fit, sigma: float) -> dict:
         "identifiable_basis": stats["identifiable_basis"].tolist(),
         "coordinate_estimable": stats["coordinate_estimable"].tolist(),
         "nullspace_projection": stats["nullspace_projection"].tolist(),
-        "crlb_sd_log": stats["se_log"].tolist(),
+        # JSON null marks a coordinate with a Fisher null-space component (unbounded CRLB).
+        "crlb_sd_log": [
+            float(value) if np.isfinite(value) else None for value in stats["se_log"]
+        ],
         "crlb_sd_log_estimable_subspace": stats["se_log_estimable_subspace"].tolist(),
         "corr": stats["corr"].tolist(),
         "weakest_direction": vt[-1].tolist(),
