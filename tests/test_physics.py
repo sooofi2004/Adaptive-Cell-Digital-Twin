@@ -97,6 +97,27 @@ def test_simulator_converges_with_resolution():
     assert abs(radii[0] - radii[1]) < 0.05 * radii[1]
 
 
+def test_stable_substeps_handles_zero_physics_and_rejects_invalid_bounds():
+    assert fk.stable_substeps(1.0, 10.0, 0.0, 0.0) == 1
+    assert fk.stable_substeps(1.0, 10.0, 0.0, 0.5) >= 1
+    assert fk.stable_substeps(1.0, 10.0, 5.0, 0.0) >= 1
+    for args in ((0.0, 10.0, 1.0, 1.0), (1.0, 0.0, 1.0, 1.0),
+                 (1.0, 10.0, -1.0, 1.0), (1.0, 10.0, 1.0, -1.0)):
+        with pytest.raises(ValueError):
+            fk.stable_substeps(*args)
+
+
+def test_solver_rejects_invalid_discretisation_and_scales():
+    with pytest.raises(ValueError):
+        fk.make_simulator(1.0, 1.0, 0, 0)
+    with pytest.raises(ValueError):
+        fk.make_simulator(1.0, 1.0, 2, -1)
+    with pytest.raises(ValueError):
+        fk.make_simulator(0.0, 1.0, 2, 0)
+    with pytest.raises(ValueError):
+        fk.Scales(length=0.0, time=1.0, density=1.0)
+
+
 @pytest.mark.parametrize("true", [(1200.0, 0.25, 2600.0), (2500.0, 0.15, 3000.0)])
 def test_parameter_recovery_from_synthetic_data(true):
     dx, dt = 88.0, 1.0 / 3.0
