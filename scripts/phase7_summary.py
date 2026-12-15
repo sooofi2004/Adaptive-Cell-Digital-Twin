@@ -16,7 +16,7 @@ import yaml
 
 ORDER = ["persistence", "offline_rawframe", "offline_rawframe_corrected", "offline_static",
          "offline_static_corrected",
-         "kf_identity", "kf_noQ", "kf_state", "kf_disc", "kf_disc_gated", "kf_disc_allparams"]
+         "kf_identity", "kf_noQ", "kf_state", "kf_disc", "kf_disc_gated", "kf_disc_allparams", "kf_disc_subspace"]
 METRICS = ["rmse", "mae", "rel_l2", "front_um", "coverage90", "width90", "spread_error_corr"]
 
 
