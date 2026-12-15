@@ -14,9 +14,10 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from digital_twin.limited_obs import KFConfig, KalmanTwin, ObservationStream
-from digital_twin.nested import nested_fold
 from phase7_limited_obs import Fold, load, write_json
+
+from digital_twin.limited_obs import KalmanTwin, KFConfig, ObservationStream
+from digital_twin.nested import nested_fold
 
 ROOT = Path(__file__).resolve().parents[1]
 METHOD = "twin_state_nested_corrected"
