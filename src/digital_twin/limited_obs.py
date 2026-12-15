@@ -459,7 +459,9 @@ class KalmanTwin:
                        (self.pm.disc_basis, self.pm.mu_c, self.pm.rho, self.pm.var_c)):
                 raise ValueError("discrepancy model must be finite")
             if np.any(np.abs(self.pm.rho) >= 1.0) or np.any(self.pm.var_c < 0):
-                raise ValueError("discrepancy AR coefficients must be stable and variances non-negative")
+                raise ValueError(
+                    "discrepancy AR coefficients must be stable and variances non-negative"
+                )
         self.clim = Climatology(clim_means, clim_basis, clim_lam, clim_s_out)
         self.subspace_mode = self.cfg.parameter_basis is not None
         needs_parameter_prior = self.subspace_mode or any(self.cfg.open_params)
