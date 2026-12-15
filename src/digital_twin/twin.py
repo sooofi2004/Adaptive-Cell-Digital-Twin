@@ -150,14 +150,62 @@ class TwinConfig:
     # parameters are updated; the others stay at their prior draws.
     update_mask: tuple = (True, True, True)
 
+    def __post_init__(self):
+        if isinstance(self.n_members, (bool, np.bool_)) or not isinstance(
+            self.n_members, (int, np.integer)
+        ) or self.n_members < 2:
+            raise ValueError("n_members must be an integer of at least two")
+        if not np.isfinite(self.obs_sd) or self.obs_sd <= 0:
+            raise ValueError("obs_sd must be finite and positive")
+        if not np.isfinite(self.inflation) or self.inflation < 1.0:
+            raise ValueError("inflation must be finite and at least one")
+        for name, value in (("param_jitter", self.param_jitter), ("state_noise", self.state_noise)):
+            if not np.isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and non-negative")
+        if self.state_update not in {"hybrid", "insert"}:
+            raise ValueError("state_update must be 'hybrid' or 'insert'")
+        if not isinstance(self.static_unresolved, (bool, np.bool_)) or not isinstance(
+            self.record, (bool, np.bool_)
+        ):
+            raise TypeError("static_unresolved and record must be booleans")
+        if len(self.update_mask) != 3 or any(
+            not isinstance(value, (bool, np.bool_)) for value in self.update_mask
+        ):
+            raise ValueError("update_mask must contain exactly three booleans")
+        if isinstance(self.seed, (bool, np.bool_)) or not isinstance(
+            self.seed, (int, np.integer)
+        ):
+            raise TypeError("seed must be an integer")
+        if self.param_bounds is not None:
+            if len(self.param_bounds) != 2:
+                raise ValueError("param_bounds must be a (lower, upper) pair")
+            lo, hi = (np.asarray(v, dtype=float) for v in self.param_bounds)
+            if lo.shape != (3,) or hi.shape != (3,) or not np.all(np.isfinite(lo)) \
+                    or not np.all(np.isfinite(hi)) or np.any(lo >= hi):
+                raise ValueError("param_bounds must be finite ordered three-vectors")
+
 
 class DigitalTwin:
     def __init__(self, propagate: Propagator, pod: POD, prior_mean: np.ndarray,
                  prior_sd: np.ndarray, cfg: TwinConfig, update_params: bool = True,
                  reduced_only: bool = False):
         self.propagate, self.pod, self.cfg = propagate, pod, cfg
-        self.prior_mean, self.prior_sd = np.asarray(prior_mean), np.asarray(prior_sd)
-        self.update_params, self.reduced_only = update_params, reduced_only
+        self.prior_mean = np.asarray(prior_mean, dtype=float)
+        self.prior_sd = np.asarray(prior_sd, dtype=float)
+        if self.prior_mean.shape != (3,) or self.prior_sd.shape != (3,):
+            raise ValueError("prior_mean and prior_sd must contain three log-parameters")
+        if not np.all(np.isfinite(self.prior_mean)) or not np.all(np.isfinite(self.prior_sd)) \
+                or np.any(self.prior_sd < 0):
+            raise ValueError("parameter prior means must be finite and SDs finite non-negative")
+        if cfg.param_bounds is not None:
+            lo, hi = (np.asarray(v, dtype=float) for v in cfg.param_bounds)
+            if np.any(self.prior_mean < lo) or np.any(self.prior_mean > hi):
+                raise ValueError("prior_mean must lie inside configured parameter bounds")
+        if not isinstance(update_params, (bool, np.bool_)) or not isinstance(
+            reduced_only, (bool, np.bool_)
+        ):
+            raise TypeError("update_params and reduced_only must be booleans")
+        self.update_params, self.reduced_only = bool(update_params), bool(reduced_only)
         self.rng = np.random.default_rng(cfg.seed)
         self.q = pod.rank
         self.z: np.ndarray | None = None
@@ -188,21 +236,63 @@ class DigitalTwin:
         return z[:, : self.q] if self.reduced_only else self.pod.project(u)
 
     def initialize(self, frame: np.ndarray, k: int) -> None:
+        if isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer)) or k < 0:
+            raise ValueError("initial frame index must be a non-negative integer")
+        frame = np.asarray(frame, dtype=float)
+        if frame.shape != self.pod.shape or not np.all(np.isfinite(frame)):
+            raise ValueError("initial frame must be finite and match the POD field shape")
         n = self.cfg.n_members
         a0 = self.pod.project(frame)
         a = a0 + self.rng.normal(0.0, self.cfg.state_noise, (n, self.q))
-        phi = self.prior_mean + self.prior_sd * self.rng.standard_normal((n, 3))
+        phi = self._sample_prior(n)
         self.z = np.concatenate([np.broadcast_to(a, (n, self.q)), phi], axis=1)
         self.u = frame[None] + self.pod.reconstruct(a - a0) - self.pod.mean.reshape(frame.shape)
         self.time = k
 
+    def _sample_prior(self, n: int) -> np.ndarray:
+        """Draw from the parameter prior, truncated to configured physical log-bounds."""
+        draws = self.prior_mean + self.prior_sd * self.rng.standard_normal((n, 3))
+        if self.cfg.param_bounds is None:
+            return draws
+        lo, hi = (np.asarray(v, dtype=float) for v in self.cfg.param_bounds)
+        # Rejection sampling preserves the specified truncated Gaussian prior; clipping
+        # would create point masses at the bounds and distort parameter uncertainty.
+        for j in range(3):
+            outside = (draws[:, j] < lo[j]) | (draws[:, j] > hi[j])
+            attempts = 0
+            while np.any(outside) and attempts < 1000:
+                count = int(outside.sum())
+                draws[outside, j] = self.prior_mean[j] + self.prior_sd[j] * \
+                    self.rng.standard_normal(count)
+                outside = (draws[:, j] < lo[j]) | (draws[:, j] > hi[j])
+                attempts += 1
+            if np.any(outside):
+                raise RuntimeError(
+                    f"could not sample parameter {j} from the configured truncated prior"
+                )
+        return draws
+
     def forecast_fields(self, n_frames: int) -> np.ndarray:
         """Ensemble forecast of the next n_frames frames from the current state, (N, n, ny, nx)."""
-        return self.propagate(self.fields(), self.phis(), n_frames)
+        if isinstance(n_frames, (bool, np.bool_)) or not isinstance(
+            n_frames, (int, np.integer)
+        ):
+            raise TypeError("n_frames must be a non-negative integer")
+        if n_frames < 0:
+            raise ValueError("n_frames must be non-negative")
+        if n_frames == 0:
+            return np.empty((self.cfg.n_members, 0, *self.pod.shape), dtype=float)
+        out = np.asarray(self.propagate(self.fields(), self.phis(), int(n_frames)))
+        expected = (self.cfg.n_members, int(n_frames), *self.pod.shape)
+        if out.shape != expected or not np.all(np.isfinite(out)):
+            raise FloatingPointError(f"propagator returned invalid output; expected {expected}")
+        return out
 
     def advance_to(self, k: int) -> np.ndarray:
         """Forecast step to frame k; returns the forecast ensemble fields at k."""
-        n = k - self.time
+        if isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer)):
+            raise TypeError("frame index k must be an integer")
+        n = int(k) - self.time
         if n <= 0:
             raise ValueError(f"cannot advance from {self.time} to {k}")
         frames = self.forecast_fields(n)
@@ -223,6 +313,9 @@ class DigitalTwin:
         return np.clip(phi, lo, hi)
 
     def assimilate(self, frame: np.ndarray) -> None:
+        frame = np.asarray(frame, dtype=float)
+        if frame.shape != self.pod.shape or not np.all(np.isfinite(frame)):
+            raise ValueError("assimilation frame must be finite and match the POD field shape")
         y = self.pod.project(frame)
         y_pred = self._observe(self.z, self.u)
         z_new = analysis(self.z, y_pred, y, self.cfg.obs_sd, self.rng, self.cfg.inflation)
