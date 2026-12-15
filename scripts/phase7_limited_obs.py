@@ -44,6 +44,7 @@ from digital_twin.limited_obs import (
     static_reconstruction,
 )
 from digital_twin.nested import nested_fold
+from digital_twin.parameter_subspace import estimate_parameter_subspace
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "reports/experiments/phase7"
@@ -149,7 +150,11 @@ def done(path: Path) -> bool:
     return path.exists() or path.with_suffix(".json.gz").exists()
 
 
-def kf_config(method, fold, gate_open):
+def kf_config(method, fold, gate_open, parameter_basis=None):
+    if method == "kf_state_subspace":
+        return KFConfig(open_params=(False, False, False), use_process_noise=True,
+                        param_prior_sd=fold.phi_sd, param_bounds=fold.bounds,
+                        parameter_basis=parameter_basis)
     open_ = {"kf_disc_gated": tuple(gate_open), "kf_disc_allparams": (True, True, True)}.get(
         method, (False, False, False))
     return KFConfig(open_params=open_, use_process_noise=method != "kf_noQ",
@@ -178,7 +183,10 @@ def score(pred, truth, dx, thr, var=None, obs_var=0.0):
 
 def run_main(args, p7, cfg, proto, exps, sim, fits):
     settings = {s.name: s for s in settings_from_config(p7["settings"])}
-    ident = json.loads((ROOT / p7["gate"]["identifiability"]).read_text())
+    sub_cfg = p7.get("parameter_subspace")
+    ident_path = (sub_cfg or {}).get(
+        "identifiability_source", p7["gate"]["identifiability"])
+    ident = json.loads((ROOT / ident_path).read_text())
     origins = proto["origins"]
     thr = cfg["evaluation"]["front_threshold"]
     out_dir = args.out_dir / "main"
@@ -196,6 +204,11 @@ def run_main(args, p7, cfg, proto, exps, sim, fits):
             gate = parameter_gate(ident, fold.train, setting, d.shape[1:], fold.obs_sd,
                                   p7["gate"]["short_window"], p7["gate"]["long_window"],
                                   p7["gate"]["ratio"])
+            subspace = None
+            if sub_cfg is not None:
+                subspace = estimate_parameter_subspace(
+                    ident, fold.train, setting, d.shape[1:], fold.obs_sd,
+                    sub_cfg["short_window"], sub_cfg["long_window"], sub_cfg["ratio"])
             for seed in seeds:
                 path = out_dir / f"{sname}_s{seed}_fold_{k}.json"
                 if done(path) and not args.overwrite:
@@ -207,6 +220,11 @@ def run_main(args, p7, cfg, proto, exps, sim, fits):
                        "phi_prior_sd": fold.phi_sd.tolist(), "gate": gate,
                        "rho": fold.pm["disc"].rho.tolist(), "mu_c": fold.pm["disc"].mu_c.tolist(),
                        "fold_setup_seconds": t_fold, "methods": {}, "runtime_s": {}}
+                if subspace is not None:
+                    rec["parameter_subspace"] = {
+                        "rank": subspace["rank"], "basis": subspace["basis"].tolist(),
+                        "directions": subspace["directions"],
+                        "training_ids": subspace["training_ids"]}
                 obs_var = fold.obs_sd**2
                 t1 = time.time()
                 stat = static_forecasts(fold, exps, sim, setting, seed, k, origins)
@@ -229,11 +247,14 @@ def run_main(args, p7, cfg, proto, exps, sim, fits):
                             np.abs(d[o] - m) <= 1.6448536 * np.sqrt(v + obs_var)))
                         rec["methods"][name][int(o)] = s
                     rec["runtime_s"][name] = t_static + time.time() - t1
-                for name in KF_METHODS:
+                methods = KF_METHODS + (("kf_state_subspace",) if subspace is not None else ())
+                for name in methods:
                     t1 = time.time()
                     tw = KalmanTwin(sim, fold.clim, kf_process(name, fold), fold.phi,
                                     obs_var + setting.sigma_add**2, d.shape[1:],
-                                    kf_config(name, fold, gate["open"]))
+                                    kf_config(name, fold, gate["open"],
+                                              subspace["basis"] if name == "kf_state_subspace"
+                                              else None))
                     st = ObservationStream(d, setting, seed, k)
                     res = tw.run(st, origins)
                     if max(st.requests) > max(origins):
@@ -327,6 +348,11 @@ def main() -> None:
     p.add_argument("--part", required=True, choices=["gate", "main", "corrected", "summary"])
     p.add_argument("--config", type=Path, default=ROOT / "configs/phase7_limited_obs.yaml")
     p.add_argument("--out-dir", type=Path, default=OUT)
+    p.add_argument("--baseline-dir", type=Path, default=None,
+                   help="optional directory containing immutable baseline/correction artifacts "
+                        "for summary-only comparisons")
+    p.add_argument("--extension-config", type=Path, default=None,
+                   help="optional Phase 8 identifiability-subspace specification")
     p.add_argument("--cache-dir", type=Path, default=None)
     p.add_argument("--folds", type=int, nargs="*")
     p.add_argument("--settings", nargs="*")
@@ -341,6 +367,8 @@ def main() -> None:
         summarize(args)
         return
     p7, cfg, proto, exps, sim, fits = load(args)
+    if args.extension_config is not None:
+        p7["parameter_subspace"] = yaml.safe_load(args.extension_config.read_text())
     {"gate": run_gate, "main": run_main, "corrected": run_corrected}[args.part](
         args, p7, cfg, proto, exps, sim, fits)
 

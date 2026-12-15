@@ -1,0 +1,29 @@
+# Phase 9: nested correction trained on state-Twin forecast residuals.
+base_observation_protocol: configs/phase7_limited_obs.yaml
+base_forecast_protocol: configs/track_a_protocol.yaml
+forecaster: kf_state
+physical_parameter_updates: false
+state_assimilation: chronological_observation_stream
+correction:
+  type: cross_fitted_ridge_on_twin_forecast_residuals
+  features: [u, u2, laplacian, horizon, horizon_times_u, horizon_times_u2, horizon_times_laplacian]
+  strategies: [pooled, geometry]
+  lambda_grid: [0.0001, 0.001, 0.01, 0.1, 1, 10, 100, 1000]
+  selection: inner_leave_one_experiment_out
+  outer_evaluation: leave_one_experiment_out
+  residual_training: exclude_outer_validation_and_residual_experiment
+  origins_for_training_residuals: [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66]
+evaluation:
+  settings: [full, rand10, rand02, rows10, rand10_noisy, rand10_hourly, rand30_hourly]
+  folds: 8
+  sparse_observation_seeds: [0, 1, 2]
+  full_observation_seed: [0]
+  primary_metric: equal_experiment_mean_over_origin_mean_horizon_rmse
+  baseline:
+    full: offline_rawframe_corrected
+    sparse: offline_static_corrected
+promotion:
+  mean_rmse_must_be_lower: true
+  experiments_better_at_least: 6
+  every_shared_seed_mean_must_be_lower: true
+  correction_selected_in_folds_at_least: 6

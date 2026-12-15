@@ -1,0 +1,78 @@
+name: Phase 8 MDCK Evaluation
+
+on:
+  push:
+    branches: [research/hybrid-identifiability-twin]
+    paths:
+      - reports/PHASE8_RUN_REQUEST.md
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Smoke-test two folds, or run the full eight-experiment evaluation"
+        required: true
+        default: full
+        type: choice
+        options:
+          - smoke
+          - full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase8-mdck-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,app]"
+      - name: Download and verify MDCK data
+        run: python scripts/download_datasets.py mdck
+      - name: Run scenario app smoke test
+        run: pytest -q tests/test_app.py
+      - name: Run smoke evaluation
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'smoke'
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          PYTHONPATH=src python scripts/phase7_limited_obs.py \
+            --part main \
+            --extension-config configs/hybrid_identifiability.yaml \
+            --out-dir reports/experiments/hybrid_identifiability \
+            --folds 1 2 --settings full rand10 --seeds 0
+      - name: Run full leave-one-experiment-out evaluation
+        if: github.event_name == 'push' || inputs.scope == 'full'
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          PYTHONPATH=src python scripts/phase7_limited_obs.py \
+            --part main \
+            --extension-config configs/hybrid_identifiability.yaml \
+            --out-dir reports/experiments/hybrid_identifiability
+      - name: Build comparison tables against saved Phase 7 baselines
+        if: github.event_name == 'push' || inputs.scope == 'full'
+        run: |
+          PYTHONPATH=src python scripts/phase7_limited_obs.py \
+            --part summary \
+            --out-dir reports/experiments/hybrid_identifiability \
+            --baseline-dir reports/experiments/phase7
+      - name: Upload evaluation outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase8-mdck-${{ github.run_id }}
+          path: reports/experiments/hybrid_identifiability/
+          if-no-files-found: error
+          retention-days: 30

@@ -267,6 +267,10 @@ class KFConfig:
     param_prior_sd: np.ndarray | None = None      # (3,) log-parameter prior SD
     param_bounds: tuple[np.ndarray, np.ndarray] | None = None
     fd_step: float = 0.01
+    # Optional orthonormal basis of allowed parameter-update directions (3, rank).
+    # In this mode the full three-dimensional prior covariance is retained, while
+    # parameter-mean updates and posterior information are restricted to this span.
+    parameter_basis: np.ndarray | None = None
 
 
 @dataclass
@@ -281,8 +285,29 @@ class KalmanTwin:
     diagnostics: list = field(default_factory=list)
 
     def __post_init__(self):
-        self.open = np.flatnonzero(self.cfg.open_params)
-        r, m, p = self.clim.basis.shape[1], self.pm.m, len(self.open)
+        self.subspace_mode = self.cfg.parameter_basis is not None
+        if self.subspace_mode:
+            basis = np.asarray(self.cfg.parameter_basis, dtype=float)
+            if basis.ndim != 2 or basis.shape[0] != 3 or basis.shape[1] > 3:
+                raise ValueError("parameter_basis must have shape (3, rank), rank <= 3")
+            if basis.shape[1] and not np.allclose(
+                    basis.T @ basis, np.eye(basis.shape[1]), atol=1e-8):
+                raise ValueError("parameter_basis columns must be orthonormal")
+            # Complete the selected orthonormal directions to an orthogonal 3x3
+            # transform. Filter coordinates are eta = Q.T @ ((phi - phi0) / prior_sd).
+            # Only the first q coordinates are updated; the complement remains frozen.
+            self.parameter_transform, _ = np.linalg.qr(
+                np.column_stack([basis, np.eye(3)]), mode="complete")
+            self.active_rank = basis.shape[1]
+            self.open = np.arange(3)
+            p = 3
+        else:
+            self.open = np.flatnonzero(self.cfg.open_params)
+            self.parameter_basis = np.eye(3)[:, self.open]
+            self.parameter_transform = np.eye(3)
+            self.active_rank = len(self.open)
+            p = len(self.open)
+        r, m = self.clim.basis.shape[1], self.pm.m
         self.r, self.m, self.p = r, m, p
         self.G = (self.clim.basis.T @ self.pm.disc_basis) if m else np.zeros((r, 0))
         self.s_cap = self.clim.s_out.copy()
@@ -293,12 +318,18 @@ class KalmanTwin:
         self.u = self.clim.means[t].copy()
         self.c = self.pm.mu_c.copy() if m else np.zeros(0)
         self.phi = np.asarray(self.phi0, dtype=float).copy()
+        if self.subspace_mode:
+            self.param_coords = np.zeros(3, dtype=float)
         Om = np.zeros((r + m + p, r + m + p))
         Om[:r, :r] = np.diag(self.clim.lam)
         if m:
             Om[r:r + m, r:r + m] = np.diag(self.pm.var_c)
         if p:
-            Om[r + m:, r + m:] = np.diag(self.cfg.param_prior_sd[self.open] ** 2)
+            if self.subspace_mode:
+                # Unit prior covariance in the whitened orthogonal parameter coordinates.
+                Om[r + m:, r + m:] = np.eye(3)
+            else:
+                Om[r + m:, r + m:] = np.diag(self.cfg.param_prior_sd[self.open] ** 2)
         self.Om = Om
         self.d = self.clim.s_out.copy()
         self.k = t
@@ -318,12 +349,21 @@ class KalmanTwin:
         shape = self.shape
         base = np.asarray(self.sim(u.reshape(shape), phi, 1))[0].ravel()
         cols = []
-        for i in self.open:
+        params = range(3) if self.subspace_mode else self.open
+        for i in params:
             ph = phi.copy()
             ph[i] += self.cfg.fd_step
             cols.append((np.asarray(self.sim(u.reshape(shape), ph, 1))[0].ravel() - base)
                         / self.cfg.fd_step)
-        return self.clim.basis.T @ np.stack(cols, 1)
+        if not cols:
+            return np.zeros((self.r, 0))
+        jac_phi = self.clim.basis.T @ np.stack(cols, 1)
+        if self.subspace_mode:
+            sd = np.asarray(self.cfg.param_prior_sd, dtype=float)
+            jac_eta = jac_phi @ (sd[:, None] * self.parameter_transform)
+            jac_eta[:, self.active_rank:] = 0.0
+            return jac_eta
+        return jac_phi
 
     def _propagate_cov(self, Om, d, u, phi):
         r, m, p = self.r, self.m, self.p
@@ -362,12 +402,30 @@ class KalmanTwin:
         if m:
             self.c = self.c + z[r:r + m]
         if p:
-            raw = self.phi[self.open] + z[r + m:]
-            if self.cfg.param_bounds is not None:
-                lo, hi = self.cfg.param_bounds
-                raw = np.clip(raw, lo[self.open], hi[self.open])
-            self.phi = self.phi.copy()
-            self.phi[self.open] = raw
+            if self.subspace_mode:
+                delta_coords = np.zeros(3, dtype=float)
+                delta_coords[:self.active_rank] = z[r + m:r + m + self.active_rank]
+                sd = np.asarray(self.cfg.param_prior_sd, dtype=float)
+                delta_phi = sd * (self.parameter_transform @ delta_coords)
+                if self.cfg.param_bounds is not None:
+                    lo, hi = self.cfg.param_bounds
+                    alpha = 1.0
+                    for i, step in enumerate(delta_phi):
+                        if step > 0:
+                            alpha = min(alpha, max(0.0, (hi[i] - self.phi[i]) / step))
+                        elif step < 0:
+                            alpha = min(alpha, max(0.0, (lo[i] - self.phi[i]) / step))
+                    delta_coords *= alpha
+                    delta_phi *= alpha
+                self.param_coords += delta_coords
+                self.phi = self.phi0 + sd * (self.parameter_transform @ self.param_coords)
+            else:
+                raw = self.phi[self.open] + z[r + m:]
+                if self.cfg.param_bounds is not None:
+                    lo, hi = self.cfg.param_bounds
+                    raw = np.clip(raw, lo[self.open], hi[self.open])
+                self.phi = self.phi.copy()
+                self.phi[self.open] = raw
         MinvOm = np.linalg.solve(M, self.Om)
         Om_a = self.Om - self.Om @ (W - W @ MinvOm @ W) @ self.Om
         self.Om = 0.5 * (Om_a + Om_a.T)
@@ -381,7 +439,16 @@ class KalmanTwin:
             "pred_sd_rms": float(np.sqrt(np.mean(s_diag))),
             "omega_min_eig": float(ev.min()), "omega_max_eig": float(ev.max()),
             "phi": self.phi.tolist(),
-            "phi_sd": (np.sqrt(np.diag(self.Om)[r + m:]).tolist() if p else []),
+            "phi_sd": ((
+                np.sqrt(np.diag(
+                    np.diag(np.asarray(self.cfg.param_prior_sd, float))
+                    @ self.parameter_transform
+                    @ self.Om[r + m:, r + m:]
+                    @ self.parameter_transform.T
+                    @ np.diag(np.asarray(self.cfg.param_prior_sd, float))
+                )).tolist() if self.subspace_mode else
+                np.sqrt(np.diag(self.Om)[r + m:]).tolist()
+            ) if p else []),
             "c": self.c.tolist()})
 
     def field_var(self, Om=None, d=None) -> np.ndarray:

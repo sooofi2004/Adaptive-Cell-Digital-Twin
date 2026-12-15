@@ -93,3 +93,22 @@ def test_diffusive_model_limits_and_fit():
     np.testing.assert_allclose(g[-1], np.sqrt(60.0**2 + 4 * 300 * 25) - 60.0)
     est = fit_curve(80.0 + g + np.random.default_rng(5).normal(0, 0.2, t.size), t, "diffusive")
     assert np.allclose(est, truth, atol=0.1)
+
+
+def test_spheroid_replay_exposes_origin_safe_forecast_curves_for_dashboard():
+    t = np.arange(26.0)
+    truth_phi = np.array([np.log(4.0), 3.0])
+    radius = curve(80.0, truth_phi, t)[0]
+    prior = np.array([np.log(3.0), 4.0])
+    out = run_replay(
+        radius, t, [6, 12], prior_mean=prior,
+        prior_sd=np.array([0.4, 1.0]), obs_sd=0.5, n_members=100, seed=3,
+    )
+    item = out["origins"][6]
+    assert item["history_hours"][-1] == 6.0
+    assert item["future_hours"][0] == 7.0
+    assert len(item["truth_px"]) == 19
+    assert set(item["forecast_px"]) == {"persistence", "linear", "offline", "twin"}
+    assert len(item["forecast_px"]["twin"]) == len(item["truth_px"])
+    assert len(item["twin_lower90_px"]) == len(item["truth_px"])
+    assert len(item["twin_upper90_px"]) == len(item["truth_px"])

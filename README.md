@@ -22,7 +22,7 @@ are never shared across tracks.
 |---|---|---|---|---|
 | A | MDCK barrier assays, 8 experiments × 77 frames (cells mm⁻²) | density field reduced to POD coefficients | Fisher–KPP, padded domain, no condition at the image edge | Best forecaster: Fisher–KPP + geometry-conditioned discrepancy correction, selected by nested validation (RMSE 310.1 vs 325.7 uncorrected, 8/8 folds improved, stable over 5 residual samples; persistence 513–768). Assimilation does not beat it: a nested search of twin settings turns parameter updates off in all 8 folds (335.2 ± 8.8). Experiment-level calibration covers 91–95 % of held-out pixels at a supported level of 0.875. |
 | B | MV3 spheroids in 2.4 mg/mL collagen, 26 hourly frames | effective / extent radius of the textured region (px) | front models: constant speed, decelerating, diffusive (r → 0 Fisher–KPP) | Constant speed rejected; diffusive spreading explains most of the deceleration; MMP inhibition halves fitted motility. |
-| B | Interstitial-flow lung spheroids, CAGA12-GFP reporter | background-corrected reporter intensity | first-order reporter kinetics (flow is a simulated covariate) | Initial signalling rate 0.042 → 0.191 h⁻¹ from 0 to 30 mbar. |
+| B | Interstitial-flow lung spheroids, CAGA12-GFP reporter | background-corrected normalized reporter intensity | first-order reporter kinetics (flow is a simulated covariate) | Initial signalling rate 0.042 → 0.191 h⁻¹ from 0 to 30 mbar; several high-flow amplitudes reach the fit bound. |
 | C | PREDICT-GBM, 234 scorable patients | MRI labels; recurrence used only for scoring | 3-D heterogeneous Fisher–KPP, infiltration length fitted per patient | Ties the standard margin plan (coverage 0.792 vs 0.786, p = 0.36); U-Net and GliODIL plans are better. |
 
 Track A numbers follow protocol v2 ([reports/PHASE1_PROTOCOL_V2.md](reports/PHASE1_PROTOCOL_V2.md)),
@@ -40,6 +40,37 @@ reconstruction, and forecasts better up to about 12 h ahead. The pre-registered 
 (adding a dynamic discrepancy state and gated parameters) is not promoted in any setting:
 offline Fisher–KPP + nested correction stays the best forecaster on the primary metric.
 See [reports/PHASE7_ADAPTIVE_TWIN.md](reports/PHASE7_ADAPTIVE_TWIN.md).
+
+**Phase 8 result.** The full 152-record evaluation is complete. The training-fold
+identifiability screen selected rank zero in every fold/setting/seed, so the proposed
+parameter-subspace Twin reduced exactly to the state-only Twin and did not update
+D/r/K online. With the strongest matched baseline, it did not beat the full-horizon
+forecast benchmark in any setting. The state Twin does reconstruct sparse current
+fields better and forecasts better at short horizons, suggesting a nested
+Twin-plus-horizon-aware-correction model as the next hypothesis. See
+[reports/HYBRID_IDENTIFIABILITY_TWIN.md](reports/HYBRID_IDENTIFIABILITY_TWIN.md).
+
+**Scenario simulator.** The Streamlit app now includes a controlled Track A scenario
+laboratory: synthetic or recorded initial fields, time-localised D/r/K interventions,
+masked/noisy observation streams, a state-assimilation Twin, a memoryless PDE baseline,
+forecast uncertainty, invasion indicators and JSON export. The latent simulated future is
+used for scoring only; this is not a live microscope connection. See
+[docs/SCENARIO_SIMULATOR.md](docs/SCENARIO_SIMULATOR.md).
+
+**Reproducible Phase 8 evaluation.** Updating `reports/PHASE8_RUN_REQUEST.md` on
+`research/hybrid-identifiability-twin` triggers the dedicated Phase 8 workflow. It
+downloads and checksum-verifies all eight MDCK experiments, smoke-tests the Streamlit
+app, runs all leave-one-experiment-out folds and uploads comparison tables as an
+artifact. It does not merge or modify `main`. Only the full evaluation can assess
+the 6-of-8 promotion criterion.
+
+
+**Phase 9 hypothesis.** The next benchmark tests a nested state-Twin plus
+horizon-aware discrepancy correction. It learns correction residuals from
+cross-fitted Twin forecasts on training experiments, selects the correction in
+inner validation, and scores the outer held-out experiment once. See
+[configs/phase9_twin_corrected.yaml](configs/phase9_twin_corrected.yaml) and
+[reports/PHASE9_TWIN_CORRECTION.md](reports/PHASE9_TWIN_CORRECTION.md).
 
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
@@ -74,16 +105,18 @@ src/digital_twin/
   experiments.py   replay runs, observation schedules, scoring
   discrepancy.py   ridge model-discrepancy correction
   nested.py        protocol-v2 nested evaluation: cross-fitted residuals, correction selection, twin builder
-  limited_obs.py   simulated sparse observations, static reconstruction, reduced-rank Kalman twin (Phase 7)
+  limited_obs.py   simulated sparse observations, static reconstruction, reduced-rank Kalman twin (Phases 7–8)
+  simulation.py    intervention-aware Fisher–KPP scenario simulator and trajectory metrics
+  parameter_subspace.py  training-only identifiable subspace estimation for log(D), log(r), log(K)
   calibration.py   experiment-level conformal calibration
   config.py        configuration loading and shared experiment setup
   spheroid_twin.py front models and sequential spheroid forecasting
   metrics.py       RMSE, relative L2, front distance, interval coverage, noise estimate
 scripts/           command-line entry points (download, train, evaluate, summarise)
 configs/           mdck.yaml (Track A settings), track_a_protocol.yaml (evaluation protocol v2),
-                   phase3–7 *.yaml (pre-specified analyses)
-app/               Streamlit replay monitor
-tests/             unit, integration and reproducibility tests (102)
+                   phase3–7 *.yaml (pre-specified analyses), hybrid_identifiability.yaml (Phase 8 extension)
+app/               Streamlit Track A simulator, Track B MV3/reporter Twin views, Track C GBM benchmark
+tests/             unit, integration and reproducibility tests (114+; plus data-backed AppTests)
 reports/           audit, experiment results (JSON/CSV), figures, research report
 data/manifests/    dataset catalogue, checksums, download log, provenance
 docs/              dataset status, specification compliance, reproducibility record
@@ -125,12 +158,24 @@ listed in [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). The
 PREDICT-GBM benchmark streams the archive one patient at a time and keeps nothing
 on disk (`python scripts/run_gbm_benchmark.py --max-patients 400`, about 1.7 h).
 
-Replay monitor (historical replay only):
+Research application (separate biological tracks):
 
-```bash
-pip install -e ".[app]"
-streamlit run app/streamlit_app.py
-```
+    pip install -e ".[app,gbm]"
+    python scripts/download_datasets.py mdck
+    # Optional: download the ~0.85 GB MV3 image archive for Track B
+    python scripts/download_datasets.py a549_mv3
+    streamlit run app/streamlit_app.py
+
+Track A runs the Fisher–KPP scenario laboratory and historical MDCK replay.
+Track B has two independent observables: MV3 image-derived front radii in pixels
+with a front-kinetics EnKF, and CAGA12-GFP normalized reporter intensity with
+first-order signaling kinetics. The MV3 image archive is optional; the reporter
+view uses the checked-in fit table. To regenerate reporter fits from raw images
+and analysis tables, download the partial flow dataset with
+`python scripts/download_datasets.py interstitial_flow` and run
+`python scripts/run_reporter_analysis.py`. Track C displays the checked-in
+PREDICT-GBM retrospective benchmark summary; this dataset design does not support
+sequential assimilation.
 
 ## Evaluation principles
 
