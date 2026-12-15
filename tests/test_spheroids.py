@@ -93,3 +93,49 @@ def test_diffusive_model_limits_and_fit():
     np.testing.assert_allclose(g[-1], np.sqrt(60.0**2 + 4 * 300 * 25) - 60.0)
     est = fit_curve(80.0 + g + np.random.default_rng(5).normal(0, 0.2, t.size), t, "diffusive")
     assert np.allclose(est, truth, atol=0.1)
+
+
+
+def test_spheroid_replay_is_invariant_to_absolute_time_offset():
+    t = np.arange(20.0)
+    phi = np.array([np.log(3.0), 2.0])
+    r = curve(70.0, phi, t)[0]
+    prior = np.array([np.log(2.0), 1.0])
+    kwargs = dict(origins=[8, 12], prior_mean=prior, prior_sd=np.array([0.3, 0.8]),
+                  obs_sd=0.2, n_members=80, seed=7)
+    a = run_replay(r, t, **kwargs)
+    b = run_replay(r, t + 100.0, **kwargs)
+    np.testing.assert_allclose(a["origins"][8]["twin"], b["origins"][8]["twin"])
+    np.testing.assert_allclose(a["origins"][12]["offline"], b["origins"][12]["offline"])
+
+
+def test_front_replay_rejects_bad_data_and_origins():
+    import pytest
+
+    t = np.arange(8.0)
+    r = 30 + 2 * t
+    prior = np.array([np.log(2.0), 1.0])
+    sd = np.array([0.2, 0.5])
+    with pytest.raises(IndexError):
+        run_replay(r, t, [-1], prior, sd, 0.5)
+    with pytest.raises(TypeError):
+        run_replay(r, t, [2.5], prior, sd, 0.5)
+    with pytest.raises(ValueError):
+        run_replay(np.zeros_like(r), t, [2], prior, sd, 0.5)
+    with pytest.raises(ValueError):
+        run_replay(r, t, [2], prior, sd, 0.0)
+
+
+def test_spheroid_image_observables_validate_inputs():
+    import pytest
+
+    with pytest.raises(ValueError):
+        sp.textured(np.ones((8, 8), dtype=np.uint8))
+    with pytest.raises(ValueError):
+        sp.textured(_textured_disc(25), window=4)
+    with pytest.raises(ValueError):
+        sp.extent_radius(np.stack([_textured_disc(30)]), q=0.0)
+    with pytest.raises(ValueError):
+        sp.extent_radius(np.stack([_textured_disc(30)]), margin=200)
+    with pytest.raises(ValueError):
+        sp.quality_check(np.array([0.0, 1.0]))
