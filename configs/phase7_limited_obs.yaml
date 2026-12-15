@@ -35,16 +35,6 @@ gate:
   ratio: 0.5
 fd_step: 0.01               # log-parameter step for dF/dphi
 
-# Research extension on branch research/hybrid-identifiability-twin.
-# The subspace basis is estimated inside each outer training fold only, from the
-# Phase 3 per-experiment short/long-window diagnostics. It is an exploratory method:
-# historical Phase 7 baselines and its primary-candidate rule remain unchanged.
-parameter_subspace:
-  method: kf_disc_subspace
-  selection: prior-standardised Fisher-information eigendirections
-  stability_ratio: 0.5
-  windows: [24, 76]
-
 # Methods (all see exactly the same observations in a setting; equal budget).
 #   persistence        static reconstruction at the origin, held constant
 #   offline_static     Fisher-KPP from the static reconstruction, training-prior parameters
@@ -59,7 +49,6 @@ parameter_subspace:
 #   kf_disc            kf_state + AR(1) discrepancy state            (dynamic-discrepancy candidate)
 #   kf_disc_gated      kf_disc + gate-selected parameter updates     (PRIMARY CANDIDATE)
 #   kf_disc_allparams  kf_disc + all parameters updated (ungated; analogue of state+parameter EnKF)
-#   kf_disc_subspace   kf_disc + only identifiable, window-stable parameter combinations
 primary_candidate: kf_disc_gated
 strongest_baseline: offline_static_corrected
 
