@@ -183,7 +183,9 @@ def score(pred, truth, dx, thr, var=None, obs_var=0.0):
 
 def run_main(args, p7, cfg, proto, exps, sim, fits):
     settings = {s.name: s for s in settings_from_config(p7["settings"])}
-    ident = json.loads((ROOT / p7["gate"]["identifiability"]).read_text())
+    sub_cfg = p7.get("parameter_subspace", p7["gate"])
+    ident_path = sub_cfg.get("identifiability_source", p7["gate"]["identifiability"])
+    ident = json.loads((ROOT / ident_path).read_text())
     origins = proto["origins"]
     thr = cfg["evaluation"]["front_threshold"]
     out_dir = args.out_dir / "main"
