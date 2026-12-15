@@ -269,6 +269,41 @@ def test_process_model_recovers_ar1_coefficient():
     assert np.allclose(pm.Q_a, pm.Q_a.T) and np.linalg.eigvalsh(pm.Q_a).min() >= -1e-12
 
 
+def test_process_model_zero_variance_discrepancy_has_finite_ar_coefficient():
+    clim = toy_clim()
+    constant = np.ones((5, N), dtype=float) * np.linspace(1.0, 2.0, N)
+    pm = process_model([constant, constant.copy()], clim.basis, "fkpp", n_disc=1)
+    assert np.all(np.isfinite(pm.rho))
+    np.testing.assert_array_equal(pm.rho, np.zeros(1))
+    assert np.all(np.isfinite(pm.Q_a)) and np.all(np.isfinite(pm.q_u))
+
+
+def test_identity_dynamics_has_zero_parameter_sensitivity():
+    clim = toy_clim()
+    _, phi = toy_pm(clim)
+    pm = ProcessModel("identity", np.eye(clim.basis.shape[1]), np.ones(N))
+    cfg = KFConfig(open_params=(True, True, True),
+                   param_prior_sd=np.array([0.2, 0.2, 0.1]))
+    twin = KalmanTwin(logistic_sim, clim, pm, phi, 100.0, SHAPE, cfg)
+    twin.initialize(0)
+    np.testing.assert_array_equal(twin._sensitivity(twin.u, twin.phi),
+                                  np.zeros((clim.basis.shape[1], 3)))
+
+
+def test_kalman_twin_zero_horizon_and_origin_validation():
+    twin = make_twin()
+    twin.initialize(0)
+    mean, var = twin.forecast(0)
+    assert mean.shape == var.shape == (0, N)
+    stream = ObservationStream(frames(T=12), ObsSetting("all", "all"), 0, 1)
+    out = make_twin().run(stream, [11])
+    assert out[11][0].shape == out[11][1].shape == (0, N)
+    with pytest.raises(IndexError):
+        make_twin().run(ObservationStream(frames(), ObsSetting("all", "all"), 0, 1), [-1])
+    with pytest.raises(IndexError):
+        make_twin().run(ObservationStream(frames(), ObsSetting("all", "all"), 0, 1), [12])
+
+
 def test_parameters_without_gate_stay_fixed_and_open_ones_respect_bounds():
     tw = make_twin(open_=(False, False, False))
     tw.run(ObservationStream(frames(5), ObsSetting("a", "all"), 0, 1), [6])
