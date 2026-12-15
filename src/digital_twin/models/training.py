@@ -62,6 +62,29 @@ class TrainConfig:
     residual: bool = False
     diag_every: int = 500  # gradient-norm and validation interval (steps)
 
+    def __post_init__(self):
+        for name, value in (("horizon_frames", self.horizon_frames), ("steps", self.steps),
+                            ("batch_inputs", self.batch_inputs), ("batch_points", self.batch_points)):
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+                raise TypeError(f"{name} must be an integer")
+            if value < 1:
+                raise ValueError(f"{name} must be positive")
+        if isinstance(self.diag_every, (bool, np.bool_)) or not isinstance(
+            self.diag_every, (int, np.integer)
+        ) or self.diag_every < 0:
+            raise ValueError("diag_every must be a non-negative integer")
+        if isinstance(self.seed, (bool, np.bool_)) or not isinstance(
+            self.seed, (int, np.integer)
+        ) or self.seed < 0:
+            raise ValueError("seed must be a non-negative integer")
+        if not np.isfinite(self.lr) or self.lr <= 0:
+            raise ValueError("learning rate must be finite and positive")
+        weights = (self.w_data, self.w_ic, self.w_pde)
+        if any(not np.isfinite(w) or w < 0 for w in weights) or not any(w > 0 for w in weights):
+            raise ValueError("loss weights must be finite, non-negative and not all zero")
+        if not isinstance(self.residual, (bool, np.bool_)):
+            raise TypeError("residual must be boolean")
+
 
 @dataclass
 class OperatorBundle:
@@ -83,53 +106,121 @@ class OperatorBundle:
         return self.pod.project(fields / self.scales.density)
 
     def forecast(self, field_now, phi, horizons_frames):
-        """Direct forecast of the full grid at each horizon (frames); returns density units."""
-        h = np.atleast_1d(horizons_frames)
+        """Direct forecast at requested integer horizons, in the experiment's density units."""
+        field_now = np.asarray(field_now, dtype=float)
+        phi = np.asarray(phi, dtype=float)
+        h = np.atleast_1d(np.asarray(horizons_frames))
+        if field_now.shape != self.pod.shape or not np.all(np.isfinite(field_now)):
+            raise ValueError("field_now must be finite and match the trained spatial grid")
+        if phi.shape != (3,) or not np.all(np.isfinite(phi)):
+            raise ValueError("phi must contain three finite log-parameters")
+        if h.ndim != 1 or not np.issubdtype(h.dtype, np.integer) or h.dtype == np.bool_:
+            raise TypeError("forecast horizons must be a one-dimensional integer array")
         if np.any(h > self.horizon_frames) or np.any(h < 0):
             raise ValueError(f"horizon outside trained range 0..{self.horizon_frames}")
+        if self.horizon_frames < 1:
+            raise ValueError("trained operator horizon must be positive")
         yy, xx = np.meshgrid(self.y_nd, self.x_nd, indexing="ij")
         a = jnp.asarray(self.coeffs(field_now))[None]
-        th = jnp.asarray(self.theta_scaler(np.asarray(phi)))[None]
+        th = jnp.asarray(self.theta_scaler(phi))[None]
         out = []
         u0 = field_now.ravel() / self.scales.density
         for hk in h:
+            if hk == 0:
+                out.append(u0.copy())
+                continue
             tt = np.full(xx.size, hk / self.horizon_frames)
             xyt = jnp.asarray(np.stack([xx.ravel(), yy.ravel(), tt], axis=1))
             n = np.asarray(don.predict(self.params, a, th, xyt))[0]
-            out.append(u0 + tt * n if getattr(self, "residual", False) else n)
+            out.append(u0 + tt * n if self.residual else n)
         return np.stack(out).reshape(len(h), *field_now.shape) * self.scales.density
 
 
-def _laplacian_nd(f: np.ndarray, h: float) -> np.ndarray:
-    """Five-point Laplacian over the last two axes; edge values are not used."""
+def _laplacian_nd(f: np.ndarray, dy: float, dx: float | None = None) -> np.ndarray:
+    """Five-point Laplacian for a uniform (possibly anisotropic) x-y grid.
+
+    Boundary nodes are deliberately zero because the PDE loss is evaluated only
+    at interior points where the finite-difference stencil is defined.
+    """
+    dx = dy if dx is None else dx
+    if not np.isfinite(dx) or not np.isfinite(dy) or dx <= 0 or dy <= 0:
+        raise ValueError("grid spacings must be finite and positive")
+    if np.asarray(f).ndim < 2:
+        raise ValueError("fields must have at least two spatial dimensions")
+    f = np.asarray(f)
     lap = np.zeros_like(f)
-    lap[..., 1:-1, 1:-1] = (f[..., 2:, 1:-1] + f[..., :-2, 1:-1] + f[..., 1:-1, 2:]
-                            + f[..., 1:-1, :-2] - 4 * f[..., 1:-1, 1:-1]) / h**2
+    centre = f[..., 1:-1, 1:-1]
+    dxx = (f[..., 1:-1, 2:] - 2 * centre + f[..., 1:-1, :-2]) / dx**2
+    dyy = (f[..., 2:, 1:-1] - 2 * centre + f[..., :-2, 1:-1]) / dy**2
+    lap[..., 1:-1, 1:-1] = dxx + dyy
     return lap
 
 
 def train_operator(train: dict[int, MDCKExperiment], theta_fits: dict[int, np.ndarray],
                    pod: POD, op_cfg: don.OperatorConfig, cfg: TrainConfig,
                    val: dict[int, MDCKExperiment] | None = None) -> OperatorBundle:
+    if not train:
+        raise ValueError("at least one training experiment is required")
+    if not isinstance(op_cfg, don.OperatorConfig) or not isinstance(cfg, TrainConfig):
+        raise TypeError("op_cfg and cfg must be validated OperatorConfig and TrainConfig instances")
+    missing_fits = [k for k in train if k not in theta_fits]
+    if missing_fits:
+        raise KeyError(f"missing parameter fits for training experiments: {missing_fits}")
     exps = list(train.values())
     e0 = exps[0]
-    scales = Scales(length=DOMAIN_UM,  # physical field-of-view width, not derived from coordinates
-                    time=cfg.horizon_frames * e0.dt_h,
-                    density=float(max(e.density.max() for e in exps)))
-    phis = np.stack([theta_fits[k] for k in train])
+    shape = np.asarray(e0.density).shape
+    if len(shape) != 3 or shape[0] <= cfg.horizon_frames or min(shape[1:]) < 3:
+        raise ValueError("training experiments need (T, ny, nx), T > horizon and ny,nx >= 3")
+    for e in exps + list((val or {}).values()):
+        density = np.asarray(e.density, dtype=float)
+        if density.shape != shape or not np.all(np.isfinite(density)):
+            raise ValueError("all training and validation experiments must have the same finite grid shape")
+        if density.min() < 0:
+            raise ValueError("cell-density fields must be non-negative")
+        if not np.allclose(e.x_um, e0.x_um, rtol=0, atol=1e-8) or not np.allclose(
+            e.y_um, e0.y_um, rtol=0, atol=1e-8
+        ):
+            raise ValueError("all experiments must share the same spatial coordinate grid")
+        if not np.allclose(np.diff(e.t_h), np.diff(e0.t_h), rtol=1e-8, atol=1e-10):
+            raise ValueError("all experiments must share the same frame cadence")
+    if val and set(train).intersection(val):
+        raise ValueError("training and validation experiment IDs must be disjoint")
+    if val and any(e.density.shape[0] <= cfg.horizon_frames for e in val.values()):
+        raise ValueError("each validation experiment must contain a complete forecast horizon")
+    phis = np.stack([np.asarray(theta_fits[k], dtype=float) for k in train])
+    if phis.shape != (len(train), 3) or not np.all(np.isfinite(phis)):
+        raise ValueError("training parameter fits must be finite three-vectors")
     margin = np.log([2.0, 2.0, 1.5])
     box = np.stack([phis.min(0) - margin, phis.max(0) + margin])
     tscale = don.ThetaScaler(box.mean(0), (box[1] - box[0]) / 2)
     x_nd, y_nd = e0.x_um / scales.length, e0.y_um / scales.length
     ny, nx = e0.density.shape[1:]
-
+    dx_nd = float(np.diff(x_nd).mean())
+    dy_nd = float(np.diff(y_nd).mean())
+    if not np.allclose(np.diff(x_nd), dx_nd, rtol=1e-6, atol=1e-10) or not np.allclose(
+        np.diff(y_nd), dy_nd, rtol=1e-6, atol=1e-10
+    ):
+        raise ValueError("DeepONet currently requires a uniform spatial grid")
+    if pod.shape != (ny, nx) or pod.rank != op_cfg.n_coeffs:
+        raise ValueError("POD shape and rank must match the training grid and OperatorConfig")
+    if pod.modes.shape != (ny * nx, pod.rank) or not np.allclose(
+        pod.modes.T @ pod.modes, np.eye(pod.rank), atol=1e-6
+    ):
+        raise ValueError("POD modes must be finite orthonormal columns on the training grid")
     fields = np.stack([e.density / scales.density for e in exps])  # (E, T, ny, nx)
-    coeffs = np.stack([pod.project(e.density / scales.density) for e in exps])  # (E, T, q)
+    expected_mean = fields.reshape(-1, ny * nx).mean(0)
+    if pod.mean.shape != expected_mean.shape or not np.allclose(
+        pod.mean, expected_mean, rtol=1e-5, atol=1e-7
+    ):
+        raise ValueError(
+            "POD must be fitted on the training fields after the same density normalisation"
+        )
+    coeffs = np.stack([pod.project(e.density / scales.density) for e in exps])
     th_data = tscale(phis)
     n_e, n_t = fields.shape[:2]
     H = cfg.horizon_frames
     fields_j, coeffs_j, th_data_j = map(jnp.asarray, (fields, coeffs, th_data))
-    lap_j = jnp.asarray(_laplacian_nd(fields, float(x_nd[1] - x_nd[0])))
+    lap_j = jnp.asarray(_laplacian_nd(fields, dy_nd, dx_nd))
     xg, yg = jnp.asarray(x_nd), jnp.asarray(y_nd)
     box_j = jnp.asarray(box)
 
@@ -264,6 +355,8 @@ def _validation(val, theta_fits, train, pod, scales, tscale, x_nd, y_nd, H, resi
         u = e.density / scales.density
         for o in range(0, u.shape[0] - H, 6):
             cases.append((pod.project(u[o]), u[o].ravel(), u[o + 1:o + H + 1].reshape(H, -1)))
+    if not cases:
+        raise ValueError("validation set contains no complete operator forecast windows")
     a = jnp.asarray(np.stack([c[0] for c in cases]))
     u0 = jnp.asarray(np.stack([c[1] for c in cases]))
     target = jnp.asarray(np.stack([c[2] for c in cases]))
