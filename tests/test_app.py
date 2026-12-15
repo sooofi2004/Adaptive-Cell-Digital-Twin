@@ -15,7 +15,7 @@ def test_replay_app_runs_headless():
     at = AppTest.from_file(str(ROOT / "app/streamlit_app.py"), default_timeout=300)
     at.run()
     assert not at.exception, at.exception
-    assert any("replay" in t.value.lower() for t in at.title)
+    assert any("digital twin" in t.value.lower() for t in at.title)
     headers = [item.value for item in at.header]
     assert any("Track B" in value and "MV3" in value for value in headers)
     assert any("CAGA12-GFP" in value for value in headers)
@@ -75,4 +75,6 @@ def test_reporter_kinetics_tab_runs_headless():
     assert not at.exception, at.exception
     headers = [item.value for item in at.header]
     assert any("CAGA12-GFP" in value for value in headers)
-    assert any("Condition-level kinetic summaries" in value for value in at.subheader)
+    assert any(
+        "Condition-level kinetic summaries" in item.value for item in at.subheader
+    )
