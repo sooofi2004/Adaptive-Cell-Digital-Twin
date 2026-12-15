@@ -4,13 +4,12 @@
 base_protocol: configs/phase7_limited_obs.yaml
 method: kf_disc_subspace
 baseline: offline_static_corrected
-identifiability:
-  source: reports/experiments/phase3/identifiability.json
-  short_window: 24
-  long_window: 76
-  # Direction is kept only if both its scaled CRLB SD and median window drift
-  # are less than this fraction of the training-fold parameter spread.
-  ratio: 0.5
+identifiability_source: reports/experiments/phase3/identifiability.json
+short_window: 24
+long_window: 76
+# Direction is kept only if both its scaled CRLB SD and median window drift
+# are less than this fraction of the training-fold parameter spread.
+ratio: 0.5
 parameter_coordinates:
   physical_parameters: [log_D, log_r, log_K]
   standardisation: divide_by_training_fold_between_experiment_sd
