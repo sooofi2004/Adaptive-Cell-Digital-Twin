@@ -389,23 +389,36 @@ def render_scenario_lab(cfg, exps, sim) -> None:
 
     st.subheader("State reconstruction at forecast origin")
     vmax = max(float(frames.max()), 1.0)
-    st.columns(4)
-    _render_field(result["observed_image"], vmax, "Sparse noisy measurements")
-    _render_field(result["analysis_mean"], vmax, "Kalman Twin state estimate")
-    _render_field(result["static_mean"], vmax, "Memoryless static reconstruction")
-    _render_field(frames[origin], vmax, "Latent simulator state (scoring only)")
+    observation_columns = st.columns(4)
+    observation_panels = [
+        (result["observed_image"], "Sparse noisy measurements"),
+        (result["analysis_mean"], "Kalman Twin state estimate"),
+        (result["static_mean"], "Memoryless static reconstruction"),
+        (frames[origin], "Latent simulator state (scoring only)"),
+    ]
+    for column, (field, caption) in zip(
+        observation_columns, observation_panels, strict=True
+    ):
+        with column:
+            _render_field(field, vmax, caption)
 
     st.subheader("Forecast and counterfactual comparison")
     end = len(frames) - 1
-    st.columns(4)
-    _render_field(result["twin_mean"][-1], vmax,
-                  f"Twin mean at {end * DT_H:.1f} h")
-    _render_field(result["truth"][-1], vmax,
-                  f"Intervention truth at {end * DT_H:.1f} h")
-    _render_field(result["counterfactual_frames"][-1], vmax,
-                  "Model counterfactual: no intervention")
-    _render_field(np.abs(result["twin_mean"][-1] - result["truth"][-1]), vmax,
-                  "Absolute Twin forecast error")
+    forecast_columns = st.columns(4)
+    forecast_panels = [
+        (result["twin_mean"][-1], f"Twin mean at {end * DT_H:.1f} h"),
+        (result["truth"][-1], f"Intervention truth at {end * DT_H:.1f} h"),
+        (result["counterfactual_frames"][-1], "Model counterfactual: no intervention"),
+        (
+            np.abs(result["twin_mean"][-1] - result["truth"][-1]),
+            "Absolute Twin forecast error",
+        ),
+    ]
+    for column, (field, caption) in zip(
+        forecast_columns, forecast_panels, strict=True
+    ):
+        with column:
+            _render_field(field, vmax, caption)
     metric_frame = pd.DataFrame({
         "horizon_h": forecast_h,
         "Kalman Twin RMSE": result["twin_scores"]["rmse"],
