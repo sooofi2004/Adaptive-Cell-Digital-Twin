@@ -49,10 +49,10 @@ def _fit_prior(root: str, condition: str, target: str, observable: str, model: s
             accepted.append((name, radius, hours))
         elif not ok:
             rejected.append((name, reason))
-    if len(accepted) < 3:
+    if len(accepted) < 2:
         raise ValueError(
             f"Only {len(accepted)} other spheroids passed quality control; "
-            "at least three are required for a same-condition prior."
+            "at least two are required for a same-condition prior."
         )
     fits = np.stack([fit_curve(r, t, model=model) for _, r, t in accepted])
     residuals = np.concatenate([
