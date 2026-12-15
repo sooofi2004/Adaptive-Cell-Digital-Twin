@@ -368,9 +368,12 @@ def _synthetic_identifiability_records(include_heldout=True):
     for j, long_phi in enumerate(long_values, 1):
         short_phi = long_phi + np.array([0.002, -0.002, 0.30])
         ex[str(j)] = {"windows": {
-            "24": {"phi": short_phi.tolist(),
-                   "crlb_sd_log": [0.001, 0.0015, 0.002],
-                   "corr": np.eye(3).tolist()},
+            "24": {
+                "phi": short_phi.tolist(),
+                "crlb_sd_log": [0.001, 0.0015, 0.002],
+                "corr": np.eye(3).tolist(),
+                "fim": np.diag(1.0 / np.square([0.001, 0.0015, 0.002])).tolist(),
+            },
             "76": {"phi": long_phi.tolist()},
         }}
     if include_heldout:
@@ -446,6 +449,10 @@ def test_identifiable_subspace_can_select_a_correlated_parameter_combination():
                 "phi": short_phi.tolist(),
                 "crlb_sd_log": [0.001, 0.001, 0.08],
                 "corr": [[1.0, -0.9, 0.0], [-0.9, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                "fim": (
+                    1e6 * np.outer(stable, stable)
+                    + (1.0 / 0.08**2) * np.diag([0.0, 0.0, 1.0])
+                ).tolist(),
             },
             "76": {"phi": long_phi.tolist()},
         }}
@@ -459,3 +466,12 @@ def test_identifiable_subspace_can_select_a_correlated_parameter_combination():
     assert result["directions"][0]["selected"]
     assert not result["directions"][1]["selected"]
     assert not result["directions"][2]["selected"]
+
+
+
+def test_directional_crlb_is_infinite_for_a_fisher_null_direction():
+    from digital_twin.parameter_subspace import _directional_sd
+
+    fisher = np.diag([100.0, 0.0, 25.0])
+    assert np.isclose(_directional_sd(fisher, np.array([1.0, 0.0, 0.0])), 0.1)
+    assert np.isinf(_directional_sd(fisher, np.array([0.0, 1.0, 0.0])))
