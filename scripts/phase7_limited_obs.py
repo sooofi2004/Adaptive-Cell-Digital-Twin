@@ -201,10 +201,10 @@ def run_main(args, p7, cfg, proto, exps, sim, fits):
             gate = parameter_gate(ident, fold.train, setting, d.shape[1:], fold.obs_sd,
                                   p7["gate"]["short_window"], p7["gate"]["long_window"],
                                   p7["gate"]["ratio"])
+            sub_cfg = p7.get("parameter_subspace", p7["gate"])
             subspace = estimate_parameter_subspace(
                 ident, fold.train, setting, d.shape[1:], fold.obs_sd,
-                p7["gate"]["short_window"], p7["gate"]["long_window"],
-                p7["gate"]["ratio"])
+                sub_cfg["short_window"], sub_cfg["long_window"], sub_cfg["ratio"])
             for seed in seeds:
                 path = out_dir / f"{sname}_s{seed}_fold_{k}.json"
                 if done(path) and not args.overwrite:
@@ -341,6 +341,8 @@ def main() -> None:
     p.add_argument("--baseline-dir", type=Path, default=None,
                    help="optional directory containing immutable baseline/correction artifacts "
                         "for summary-only comparisons")
+    p.add_argument("--extension-config", type=Path, default=None,
+                   help="optional Phase 8 identifiability-subspace specification")
     p.add_argument("--cache-dir", type=Path, default=None)
     p.add_argument("--folds", type=int, nargs="*")
     p.add_argument("--settings", nargs="*")
@@ -355,6 +357,8 @@ def main() -> None:
         summarize(args)
         return
     p7, cfg, proto, exps, sim, fits = load(args)
+    if args.extension_config is not None:
+        p7["parameter_subspace"] = yaml.safe_load(args.extension_config.read_text())
     {"gate": run_gate, "main": run_main, "corrected": run_corrected}[args.part](
         args, p7, cfg, proto, exps, sim, fits)
 
