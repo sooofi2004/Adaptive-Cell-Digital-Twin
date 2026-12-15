@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from digital_twin.data import reporter as rp
 
