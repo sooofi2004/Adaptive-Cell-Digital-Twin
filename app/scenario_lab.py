@@ -130,6 +130,16 @@ def _run_scenario_twin(
     }
 
     observed_image = scatter_observations(latent_frames.shape[1:], idx, values)
+    if update_subspace and twin.diagnostics:
+        candidate_sd = np.asarray(twin.diagnostics[-1]["phi_sd"], dtype=float)
+        posterior_log_sd = (
+            candidate_sd if candidate_sd.shape == (3,) and np.isfinite(candidate_sd).all()
+            else fold.phi_sd.copy()
+        )
+        uncertainty_source = "filter covariance (Gaussian approximation; not calibrated)"
+    else:
+        posterior_log_sd = fold.phi_sd.copy()
+        uncertainty_source = "training-fold prior spread (parameters frozen)"
     return {
         "latent_frames": latent_frames,
         "measured_frames": measured_frames,
@@ -148,6 +158,8 @@ def _run_scenario_twin(
         "phi_prior_sd": fold.phi_sd.copy(),
         "phi_estimate": np.exp(twin.phi),
         "phi_estimate_log": twin.phi.copy(),
+        "phi_estimate_sd_log": posterior_log_sd,
+        "phi_uncertainty_source": uncertainty_source,
         "parameter_history": list(twin.diagnostics),
         "subspace_rank": subspace["rank"],
         "subspace_directions": subspace["directions"],
@@ -317,7 +329,16 @@ def render_scenario_lab(cfg, exps, sim) -> None:
                 cfg, exps, sim, holdout, trajectory.frames, setting,
                 origin_frame, int(seed), update_mode.startswith("Identifiability"),
             )
+            counterfactual = (
+                trajectory if not interventions else simulate_scenario(
+                    initial, np.log([diffusion, growth, capacity]), n_future,
+                    dx_um=dx_um, dt_h=DT_H,
+                    pad_cells=int(cfg["physics"]["pad_cells"]),
+                )
+            )
             result["scenario_frames"] = trajectory.frames
+            result["counterfactual_frames"] = counterfactual.frames
+            result["truth_phi_at_origin"] = trajectory.phi_by_step[origin_frame].copy()
             result["phi_by_step"] = trajectory.phi_by_step
             result["dx_um"] = float(dx_um)
             result["dt_h"] = DT_H
@@ -341,6 +362,9 @@ def render_scenario_lab(cfg, exps, sim) -> None:
     frames = result["scenario_frames"]
     summaries = summarise_trajectory(
         frames, dx_um=result["dx_um"], front_threshold=result["threshold"])
+    counterfactual_summaries = summarise_trajectory(
+        result["counterfactual_frames"], dx_um=result["dx_um"],
+        front_threshold=result["threshold"])
     origin = result["origin"]
     forecast_h = np.arange(1, len(result["truth"]) + 1) * DT_H
     c1, c2, c3, c4 = st.columns(4)
@@ -357,13 +381,15 @@ def render_scenario_lab(cfg, exps, sim) -> None:
     _render_field(result["static_mean"], vmax, "Memoryless static reconstruction")
     _render_field(frames[origin], vmax, "Latent simulator state (scoring only)")
 
-    st.subheader("Forecast comparison")
+    st.subheader("Forecast and counterfactual comparison")
     end = len(frames) - 1
-    st.columns(3)
+    st.columns(4)
     _render_field(result["twin_mean"][-1], vmax,
                   f"Twin mean at {end * DT_H:.1f} h")
     _render_field(result["truth"][-1], vmax,
-                  f"Latent truth at {end * DT_H:.1f} h")
+                  f"Intervention truth at {end * DT_H:.1f} h")
+    _render_field(result["counterfactual_frames"][-1], vmax,
+                  "Model counterfactual: no intervention")
     _render_field(np.abs(result["twin_mean"][-1] - result["truth"][-1]), vmax,
                   "Absolute Twin forecast error")
     metric_frame = pd.DataFrame({
@@ -396,13 +422,36 @@ def render_scenario_lab(cfg, exps, sim) -> None:
     p2.line_chart(truth_df[["r (1/h)"]].mul(1000).rename(
         columns={"r (1/h)": "r (1/h) × 1000"}))
     p3.line_chart(truth_df[["K (cells/mm²)"]])
+    truth_parameters = np.exp(result["truth_phi_at_origin"])
+    estimated_parameters = result["phi_estimate"]
+    estimate_sd = result["phi_estimate_sd_log"]
+    parameter_specs = [
+        ("D", "µm²/h", 1),
+        ("r", "1/h", 4),
+        ("K", "cells/mm²", 0),
+    ]
     p1, p2, p3 = st.columns(3)
-    p1.metric("D used by Twin", f"{result['phi_estimate'][0]:.1f} µm²/h",
-              delta=f"{result['phi_estimate'][0] - result['phi_prior'][0]:+.1f} vs prior")
-    p2.metric("r used by Twin", f"{result['phi_estimate'][1]:.4f} 1/h",
-              delta=f"{result['phi_estimate'][1] - result['phi_prior'][1]:+.4f} vs prior")
-    p3.metric("K used by Twin", f"{result['phi_estimate'][2]:.0f} cells/mm²",
-              delta=f"{result['phi_estimate'][2] - result['phi_prior'][2]:+.0f} vs prior")
+    for column, (name, unit, decimals), index in zip(
+            (p1, p2, p3), parameter_specs, range(3), strict=True):
+        estimate = float(estimated_parameters[index])
+        truth_value = float(truth_parameters[index])
+        relative_error = 100.0 * (estimate / truth_value - 1.0)
+        log_sd = float(estimate_sd[index])
+        low = float(np.exp(np.log(estimate) - 1.6448536269514722 * log_sd))
+        high = float(np.exp(np.log(estimate) + 1.6448536269514722 * log_sd))
+        column.metric(
+            f"{name} estimate",
+            f"{estimate:.{decimals}f} {unit}",
+            delta=f"{relative_error:+.1f}% vs simulated truth",
+        )
+        column.caption(
+            f"Truth: {truth_value:.{decimals}f} {unit}. "
+            f"Approx. 90% interval: [{low:.{decimals}f}, {high:.{decimals}f}]"
+        )
+    st.caption(
+        "The simulated truth is available only to this evaluator, not to the Twin. "
+        + result["phi_uncertainty_source"]
+    )
     if result["update_mode"].startswith("Identifiability"):
         st.write("Training-fold parameter directions:")
         st.json(result["subspace_directions"])
@@ -430,15 +479,36 @@ def render_scenario_lab(cfg, exps, sim) -> None:
     st.subheader("Invasion trajectory indicators")
     summary_frame = pd.DataFrame({
         "time_h": times,
-        "Equivalent front radius (µm)": summaries["equivalent_radius_um"],
-        "Occupied area (mm²)": summaries["occupied_area_mm2"],
+        "Equivalent front radius · intervention (µm)": summaries["equivalent_radius_um"],
+        "Equivalent front radius · no intervention (µm)": (
+            counterfactual_summaries["equivalent_radius_um"]),
+        "Occupied area · intervention (mm²)": summaries["occupied_area_mm2"],
+        "Occupied area · no intervention (mm²)": (
+            counterfactual_summaries["occupied_area_mm2"]),
         "Mean density (cells/mm²)": summaries["mean_density_cells_mm2"],
         "Total cell count (area-weighted)": summaries["integrated_density_cells"],
     }).set_index("time_h")
     st.line_chart(summary_frame[[
-        "Equivalent front radius (µm)", "Occupied area (mm²)",
-        "Mean density (cells/mm²)",
+        "Equivalent front radius · intervention (µm)",
+        "Equivalent front radius · no intervention (µm)",
     ]])
+    radius_change = (
+        summaries["equivalent_radius_um"][-1]
+        - counterfactual_summaries["equivalent_radius_um"][-1]
+    )
+    area_change = (
+        summaries["occupied_area_mm2"][-1]
+        - counterfactual_summaries["occupied_area_mm2"][-1]
+    )
+    delta1, delta2 = st.columns(2)
+    delta1.metric("Final front-radius change vs no intervention",
+                  f"{radius_change:+.1f} µm")
+    delta2.metric("Final occupied-area change vs no intervention",
+                  f"{area_change:+.3f} mm²")
+    st.caption(
+        "Counterfactual differences are model-based scenario comparisons, not measured "
+        "treatment effects."
+    )
     st.dataframe(summary_frame, use_container_width=True)
 
     export = {
@@ -455,7 +525,13 @@ def render_scenario_lab(cfg, exps, sim) -> None:
         "origin_hour": origin * DT_H,
         "prior_parameters_D_r_K": result["phi_prior"].tolist(),
         "twin_parameters_D_r_K": result["phi_estimate"].tolist(),
+        "simulated_truth_parameters_at_origin_D_r_K": truth_parameters.tolist(),
+        "estimated_log_parameter_sd": result["phi_estimate_sd_log"].tolist(),
+        "parameter_uncertainty_source": result["phi_uncertainty_source"],
         "parameter_subspace_rank": result["subspace_rank"],
+        "counterfactual_no_intervention_metrics": {
+            key: value.tolist() for key, value in counterfactual_summaries.items()
+        },
         "forecast_rmse": result["twin_scores"]["rmse"].tolist(),
         "static_baseline_rmse": result["static_scores"]["rmse"].tolist(),
         "forecast_interval_coverage90": result["twin_scores"]["coverage90"].tolist(),
