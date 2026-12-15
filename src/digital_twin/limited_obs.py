@@ -358,8 +358,11 @@ def process_model(residuals: list[np.ndarray], basis: np.ndarray, dynamics: str,
         c_all = np.concatenate(cs)
         mu = c_all.mean(0)
         var = c_all.var(0)
-        num = sum(((c[1:] - mu) * (c[:-1] - mu)).sum(0) for c in series)
-        den = sum(((c[:-1] - mu) ** 2).sum(0) for c in series)
+        # The AR(1) fit is in discrepancy-coefficient space (n_disc), not
+        # pixel space. Using the full residual series here broadcasts the
+        # coefficient mean against every pixel and estimates the wrong model.
+        num = sum(((c[1:] - mu) * (c[:-1] - mu)).sum(0) for c in cs)
+        den = sum(((c[:-1] - mu) ** 2).sum(0) for c in cs)
         rho = np.divide(num, den, out=np.zeros_like(num), where=den > 1e-14)
         rho = np.clip(rho, 0.0, 0.99)
         R = R - (c_all @ Pd.T)
