@@ -398,6 +398,17 @@ class KFConfig:
             raise TypeError("use_process_noise must be boolean")
         if not np.isfinite(self.fd_step) or self.fd_step <= 0:
             raise ValueError("fd_step must be finite and positive")
+        if self.parameter_basis is not None:
+            basis = np.asarray(self.parameter_basis, dtype=float)
+            if basis.ndim != 2 or basis.shape[0] != 3 or basis.shape[1] > 3 \
+                    or not np.all(np.isfinite(basis)):
+                raise ValueError("parameter_basis must have shape (3, rank<=3) and be finite")
+            if basis.shape[1] and not np.allclose(
+                basis.T @ basis, np.eye(basis.shape[1]), atol=1e-8
+            ):
+                raise ValueError("parameter_basis columns must be orthonormal")
+            if any(self.open_params):
+                raise ValueError("open_params and parameter_basis are mutually exclusive")
         if self.param_prior_sd is not None:
             sd = np.asarray(self.param_prior_sd, dtype=float)
             if sd.shape != (3,) or not np.all(np.isfinite(sd)) or np.any(sd <= 0):
@@ -423,10 +434,20 @@ class KalmanTwin:
     diagnostics: list = field(default_factory=list)
 
     def __post_init__(self):
+        if not isinstance(self.cfg, KFConfig):
+            raise TypeError("cfg must be a KFConfig instance")
+        if self.pm.dynamics not in {"identity", "fkpp"}:
+            raise ValueError("process dynamics must be 'identity' or 'fkpp'")
+        if self.pm.dynamics == "fkpp" and not callable(self.sim):
+            raise TypeError("sim must be callable for Fisher-KPP dynamics")
+        raw_shape = tuple(self.shape)
+        if len(raw_shape) != 2 or any(
+            isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or v <= 0
+            for v in raw_shape
+        ):
+            raise ValueError("shape must contain two positive integer spatial dimensions")
+        self.shape = tuple(int(v) for v in raw_shape)
         self.phi0 = np.asarray(self.phi0, dtype=float)
-        self.shape = tuple(int(v) for v in self.shape)
-        if len(self.shape) != 2 or any(v <= 0 for v in self.shape):
-            raise ValueError("shape must contain two positive spatial dimensions")
         n_pix = int(np.prod(self.shape))
         clim_means = np.asarray(self.clim.means, dtype=float)
         clim_basis = np.asarray(self.clim.basis, dtype=float)
@@ -437,6 +458,10 @@ class KalmanTwin:
         if clim_basis.ndim != 2 or clim_basis.shape[0] != n_pix:
             raise ValueError("climatology basis shape is incompatible with the field shape")
         r = clim_basis.shape[1]
+        if r < 1:
+            raise ValueError("climatology must contain at least one POD mode")
+        if clim_means.shape[0] < 1:
+            raise ValueError("climatology must contain at least one time point")
         if clim_lam.shape != (r,) or clim_s_out.shape != (n_pix,):
             raise ValueError("climatology variance shapes are inconsistent with its basis")
         if not all(np.all(np.isfinite(x)) for x in
@@ -450,8 +475,6 @@ class KalmanTwin:
             raise ValueError("phi0 must contain three finite log-parameters")
         if not np.isfinite(self.r_var) or self.r_var <= 0:
             raise ValueError("r_var must be finite and positive")
-        if self.pm.dynamics not in {"identity", "fkpp"}:
-            raise ValueError("process dynamics must be 'identity' or 'fkpp'")
         self.pm.Q_a = np.asarray(self.pm.Q_a, dtype=float)
         self.pm.q_u = np.asarray(self.pm.q_u, dtype=float)
         if self.pm.Q_a.shape != (r, r) or self.pm.q_u.shape != (n_pix,):
@@ -459,6 +482,11 @@ class KalmanTwin:
         if not np.all(np.isfinite(self.pm.Q_a)) or not np.all(np.isfinite(self.pm.q_u)) \
                 or np.any(self.pm.q_u < 0):
             raise ValueError("process-noise values must be finite with non-negative variances")
+        self.pm.Q_a = 0.5 * (self.pm.Q_a + self.pm.Q_a.T)
+        q_eigenvalues = np.linalg.eigvalsh(self.pm.Q_a)
+        q_scale = max(float(np.max(np.abs(q_eigenvalues))), np.finfo(float).tiny)
+        if q_eigenvalues[0] < -1e-8 * q_scale:
+            raise ValueError("POD process-noise covariance must be positive semidefinite")
         if self.pm.m:
             self.pm.disc_basis = np.asarray(self.pm.disc_basis, dtype=float)
             self.pm.mu_c = np.asarray(self.pm.mu_c, dtype=float)
@@ -471,6 +499,11 @@ class KalmanTwin:
             if not all(np.all(np.isfinite(x)) for x in
                        (self.pm.disc_basis, self.pm.mu_c, self.pm.rho, self.pm.var_c)):
                 raise ValueError("discrepancy model must be finite")
+            if not np.allclose(
+                self.pm.disc_basis.T @ self.pm.disc_basis,
+                np.eye(self.pm.m), atol=1e-6
+            ):
+                raise ValueError("discrepancy basis columns must be orthonormal")
             if np.any(np.abs(self.pm.rho) >= 1.0) or np.any(self.pm.var_c < 0):
                 raise ValueError(
                     "discrepancy AR coefficients must be stable and variances non-negative"
