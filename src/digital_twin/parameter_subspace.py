@@ -29,7 +29,7 @@ def estimate_parameter_subspace(
 ) -> dict:
     """Estimate a stable, informative subspace in log(D), log(r), log(K).
 
-    Returns an orthonormal 3 x q basis in physical log-parameter coordinates.
+    Returns an orthonormal 3 x q basis in prior-standardised log-parameter coordinates.
     Directions are ranked by the mean prior-standardised Fisher information.
     A direction is retained only when its median short-to-long window drift and
     its noise/budget-scaled CRLB standard deviation are both below ratio times
