@@ -151,3 +151,34 @@ def test_profile_parameter_matches_analytic_profile():
     assert np.argmin(cost) == 4 and cost[4] < 1e-12
     c2 = np.polyfit(grid, cost, 2)
     np.testing.assert_allclose(np.polyval(c2, grid), cost, atol=1e-8 * cost.max())
+
+
+
+def test_identifiability_reports_rank_deficiency_without_nan_correlations():
+    from digital_twin.estimation import Fit, identifiability
+
+    jac = np.array([[1.0, 1.0, 0.0], [2.0, 2.0, 0.0], [3.0, 3.0, 0.0]])
+    result = identifiability(Fit(np.zeros(3), 0.5, 0.5, jac))
+    assert np.isinf(result["condition_number"])
+    assert result["fim_rank"] == 1
+    assert np.all(np.isfinite(result["se_log"]))
+    assert np.all(np.isfinite(result["corr"]))
+    assert np.linalg.eigvalsh(result["corr"]).min() >= -1e-10
+    np.testing.assert_array_equal(result["se_log"][2], 0.0)
+
+
+def test_parameter_fit_rejects_nonchronological_or_malformed_observations():
+    import pytest
+
+    def sim(u0, phi, n):
+        return np.stack([u0 * np.exp(phi[0] * (k + 1)) for k in range(n)])
+
+    u0 = np.ones((3, 3))
+    observed = np.stack([u0 * np.exp(0.1 * (k + 1)) for k in range(4)])
+    phi0 = np.array([0.05])
+    with pytest.raises(ValueError):
+        fit_log_parameters(sim, u0, observed, np.array([1, 1, 3, 4]), phi0)
+    with pytest.raises(ValueError):
+        fit_log_parameters(sim, u0, observed, np.array([-1, 1, 3, 4]), phi0)
+    with pytest.raises(ValueError):
+        fit_log_parameters(sim, u0, observed[:-1], np.arange(1, 5), phi0)
