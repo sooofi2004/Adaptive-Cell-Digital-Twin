@@ -128,7 +128,7 @@ def _run_scenario_twin(
         "mae": np.mean(np.abs(static_forecast - truth), axis=(1, 2)),
     }
 
-    observed_image = np.full(latent_frames.shape[1], np.nan, dtype=float)
+    observed_image = np.full(latent_frames.shape[1:], np.nan, dtype=float)
     observed_image[idx] = values
     return {
         "latent_frames": latent_frames,
