@@ -4,10 +4,11 @@ The Phase 7 axis-wise gate can only open or close D, r and K independently. That
 overly restrictive when parameters are correlated: an identifiable combination may
 exist even when none of the coordinate axes is stable enough to update.
 
-This module reconstructs the local covariance shape from recorded CRLB standard
-errors and correlation matrices, standardises it by the between-experiment prior
-spread, and retains only principal directions that are both informative and stable
-between short and long fitting windows. All inputs are restricted to training folds.
+This module transforms local Fisher-information matrices into prior-standardised
+log-parameter coordinates and retains only principal directions that are both
+informative and stable between short and long fitting windows. Fisher null-space
+components are treated as unidentifiable, with infinite directional uncertainty.
+All inputs are restricted to training folds.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ def estimate_parameter_subspace(
 
     Returns an orthonormal 3 x q basis in prior-standardised log-parameter coordinates.
     Directions are ranked by the mean prior-standardised Fisher information.
+    Input records must contain the full 3 x 3 Fisher matrix under each short window.
     A direction is retained only when its median short-to-long window drift and
     its noise/budget-scaled CRLB standard deviation are both below ratio times
     the between-experiment spread in that direction.
@@ -63,8 +65,9 @@ def estimate_parameter_subspace(
            for i in raw_ids):
         raise TypeError("training experiment IDs must be integers")
     train_ids = [int(i) for i in raw_ids]
-    if len(train_ids) < 2 or len(set(train_ids)) != len(train_ids):
-        raise ValueError("at least two distinct training experiment IDs are required")
+    if len(train_ids) < 2 or len(set(train_ids)) != len(train_ids) \
+            or any(i < 0 for i in train_ids):
+        raise ValueError("at least two distinct non-negative training experiment IDs are required")
     ids = [str(i) for i in train_ids]
     ex = ident.get("experiments", {})
     if not isinstance(ex, dict):
@@ -89,10 +92,21 @@ def estimate_parameter_subspace(
     prior_sd = np.maximum(long_phi.std(axis=0, ddof=1), min_prior_sd)
     if not np.all(np.isfinite(prior_sd)):
         raise ValueError("training parameter spread must be finite")
-    if not np.isfinite(min_prior_sd):
-        raise ValueError("minimum prior SD must be finite")
     standardised_drift = (short_phi - long_phi) / prior_sd
 
+    if len(shape) != 2 or any(
+        isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or v <= 0
+        for v in shape
+    ):
+        raise ValueError("shape must contain two positive integer dimensions")
+    if isinstance(short_window, (bool, np.bool_)) or not isinstance(
+        short_window, (int, np.integer)
+    ) or short_window < 1:
+        raise ValueError("short_window must be a positive integer")
+    if isinstance(long_window, (bool, np.bool_)) or not isinstance(
+        long_window, (int, np.integer)
+    ) or long_window <= short_window:
+        raise ValueError("long_window must be an integer greater than short_window")
     n_full = int(np.prod(shape))
     n_observed = int(setting.n_obs(shape))
     if n_observed <= 0 or noise_sd <= 0:
