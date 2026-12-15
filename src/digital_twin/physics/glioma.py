@@ -111,6 +111,8 @@ def make_grower(d_rel: np.ndarray, dx: float, lam: float, c_core: float = 0.7):
             raise ValueError("initial concentration must be finite and match diffusivity shape")
         if np.any(c0_np < 0) or np.any(c0_np > 1):
             raise ValueError("initial concentration must lie in [0, 1]")
+        # Initial seeds in CSF/outside tissue are not part of the diffusing tumour field.
+        c0_np = np.where(np.asarray(d_rel) > 0, c0_np, 0.0)
         if isinstance(core_target, (bool, np.bool_)) or not isinstance(
             core_target, (int, np.integer)
         ):
