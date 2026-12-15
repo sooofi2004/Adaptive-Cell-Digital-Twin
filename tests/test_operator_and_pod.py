@@ -92,7 +92,7 @@ def test_operator_zero_horizon_is_exact_for_both_parameterisations():
         grid, grid.copy(), np.arange(8) / 3.0
     )
     scale = float(exp.density.max())
-    pod = fit_pod(exp.density[None] / scale, rank=3)
+    pod = fit_pod(exp.density / scale, rank=3)
     bundle = tr.OperatorBundle(
         params=don.init_operator(jax.random.PRNGKey(9),
                                  don.OperatorConfig(3, width=8, depth=1, latent=4)),
