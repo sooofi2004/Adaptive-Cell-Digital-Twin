@@ -17,3 +17,23 @@ def test_replay_app_runs_headless():
     assert not at.exception, at.exception
     assert any("replay" in t.value.lower() for t in at.title)
     assert at.metric  # forecast issued earlier was scored against a revealed frame
+
+
+@needs_data
+def test_scenario_lab_runs_on_the_training_grid():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ROOT / "app/streamlit_app.py"), default_timeout=300)
+    at.run()
+    assert not at.exception, at.exception
+
+    # Keep the integration test short while exercising the actual Twin pipeline.
+    next(x for x in at.select_slider if x.key == "scenario_total_hours").set_value(4)
+    next(x for x in at.select_slider if x.key == "scenario_origin_hours").set_value(2)
+    at.run()
+    next(x for x in at.button if x.key == "scenario_run_button").click()
+    at.run(timeout=300)
+
+    assert not at.exception, at.exception
+    assert any("Scenario digital twin" in title.value for title in at.header)
+    assert any("Kalman Twin RMSE" in frame.value for frame in at.dataframe) or at.metric

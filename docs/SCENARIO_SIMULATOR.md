@@ -25,8 +25,11 @@ substep count and a padded exterior domain; the padded state is retained across
 intervention boundaries.
 
 The initial field may be a synthetic circular, elliptical, triangular, Gaussian
-or ring colony, or the first frame of a selected recorded MDCK experiment. The
-synthetic initial fields are scenario inputs, not measurements.
+or ring colony, or the first frame of a selected recorded MDCK experiment. A
+synthetic field is generated on the exact spatial grid and pixel spacing of the
+selected MDCK experiment (150 × 150 at the dataset spacing), so the observation
+model, climatology and Kalman state have matching dimensions. Synthetic initial
+fields are scenario inputs, not measurements.
 
 ## Interventions
 
