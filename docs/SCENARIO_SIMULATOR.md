@@ -89,12 +89,11 @@ The app contains separate Scenario simulator and Historical MDCK replay tabs.
 
 ## Full evaluation
 
-To run the full evaluation from the research branch without merging to main, commit
-a request marker with the exact string `[run-phase8]` in the commit message. The
-existing CI workflow starts the opt-in Phase 8 job only after the Python 3.12/3.13
-test matrix passes. It downloads and checksum-verifies all eight MDCK files, runs a
-Streamlit app smoke test, executes all leave-one-experiment-out folds and uploads
-the results as a workflow artifact. This run uses the saved Phase 7 corrected-baseline
+To run the full evaluation from the research branch without merging to main, update
+`reports/PHASE8_RUN_REQUEST.md`. This triggers the dedicated Phase 8 workflow. It
+downloads and checksum-verifies all eight MDCK files, installs Streamlit and runs an
+application smoke test, executes all leave-one-experiment-out folds and uploads the
+results as a workflow artifact. This run uses the saved Phase 7 corrected-baseline
 artifacts and does not change Phase 7 results.
 
 ## Limitations
