@@ -44,6 +44,10 @@ class Scales:
     time: float
     density: float
 
+    def __post_init__(self):
+        if any(not np.isfinite(v) or v <= 0 for v in (self.length, self.time, self.density)):
+            raise ValueError("nondimensional scales must be finite and positive")
+
     def coefficients(self, phi):
         """Nondimensional groups (D T/L², r T, U/K)."""
         d, r, k = to_physical(phi)
@@ -57,14 +61,33 @@ class Scales:
 
 def laplacian(u, dx):
     """Five-point Laplacian of a 2-D field with zero-flux (reflecting) edges."""
+    if u.ndim != 2:
+        raise ValueError("laplacian expects a two-dimensional field")
+    if not np.isfinite(dx) or dx <= 0:
+        raise ValueError("dx must be finite and positive")
     p = jnp.pad(u, 1, mode="edge")
     return (p[2:, 1:-1] + p[:-2, 1:-1] + p[1:-1, 2:] + p[1:-1, :-2] - 4.0 * u) / dx**2
 
 
 def stable_substeps(dt: float, dx: float, d_max: float, r_max: float) -> int:
-    """Explicit-Euler substeps per output interval for diffusivity ≤ d_max, rate ≤ r_max."""
-    h = min(0.9 * dx**2 / (4.0 * d_max), 0.5 / r_max)
-    return int(np.ceil(dt / h))
+    """Conservative explicit-Euler substep count for bounded diffusion and growth rates.
+
+    The diffusion limit is 0.9 dx²/(4D); the reaction limit is 0.5/r.
+    Zero diffusion or growth removes only its corresponding constraint.
+    """
+    values = (dt, dx, d_max, r_max)
+    if any(not np.isfinite(v) for v in values):
+        raise ValueError("dt, dx, d_max, and r_max must be finite")
+    if dt <= 0 or dx <= 0 or d_max < 0 or r_max < 0:
+        raise ValueError("dt and dx must be positive; d_max and r_max non-negative")
+    limits = []
+    if d_max > 0:
+        limits.append(0.9 * dx**2 / (4.0 * d_max))
+    if r_max > 0:
+        limits.append(0.5 / r_max)
+    if not limits:
+        return 1
+    return max(1, int(np.ceil(dt / min(limits))))
 
 
 def make_simulator(dx: float, dt: float, n_sub: int, pad: int):
@@ -77,7 +100,14 @@ def make_simulator(dx: float, dt: float, n_sub: int, pad: int):
     simulated window. ``n_sub`` must come from ``stable_substeps`` with bounds
     covering every ``phi`` passed in.
     """
-    h = dt / n_sub
+    if not np.isfinite(dx) or dx <= 0 or not np.isfinite(dt) or dt <= 0:
+        raise ValueError("dx and dt must be finite and positive")
+    if isinstance(n_sub, (bool, np.bool_)) or not isinstance(n_sub, (int, np.integer)) \
+            or n_sub < 1:
+        raise ValueError("n_sub must be a positive integer")
+    if isinstance(pad, (bool, np.bool_)) or not isinstance(pad, (int, np.integer)) or pad < 0:
+        raise ValueError("pad must be a non-negative integer")
+    h = dt / int(n_sub)
 
     def step(u, phi):
         d, r, k = to_physical(phi)
