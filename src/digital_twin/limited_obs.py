@@ -69,74 +69,117 @@ class ObsSetting:
     every: int = 1          # observation interval in frames
     sigma_add: float = 0.0  # simulated instrument noise sd (cells mm⁻²)
 
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("observation setting name must be a non-empty string")
+        if self.pattern not in {"all", "random", "rows"}:
+            raise ValueError("pattern must be 'all', 'random', or 'rows'")
+        for name, value in (("every", self.every), ("row_step", self.row_step)):
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+                raise TypeError(f"{name} must be a positive integer")
+            if value <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+        if self.pattern == "random" and (
+            not np.isfinite(self.fraction) or not 0.0 < self.fraction <= 1.0
+        ):
+            raise ValueError("random observation fraction must lie in (0, 1]")
+        if not np.isfinite(self.sigma_add) or self.sigma_add < 0:
+            raise ValueError("sigma_add must be finite and non-negative")
+
+    @staticmethod
+    def _shape2(shape) -> tuple[int, int]:
+        if len(shape) != 2 or any(
+            isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or v <= 0
+            for v in shape
+        ):
+            raise ValueError("field shape must contain two positive integer dimensions")
+        return int(shape[0]), int(shape[1])
+
     def observed(self, k: int) -> bool:
         return k % self.every == 0
 
     def n_obs(self, shape) -> int:
-        n = int(np.prod(shape))
+        ny, nx = self._shape2(shape)
+        n = ny * nx
         if self.pattern == "all":
             return n
         if self.pattern == "random":
             return max(1, int(round(self.fraction * n)))
-        if self.pattern == "rows":
-            return len(range(self.row_step // 2, shape[0], self.row_step)) * shape[1]
-        raise ValueError(self.pattern)
+        rows = np.arange(self.row_step // 2, ny, self.row_step)
+        return int(rows.size * nx)
 
     def pixels(self, shape, seed: int, exp: int, k: int) -> np.ndarray:
         """Observed flat pixel indices at frame k; independent of the data."""
-        n = int(np.prod(shape))
+        ny, nx = self._shape2(shape)
+        n = ny * nx
         if self.pattern == "all":
-            return np.arange(n)
+            return np.arange(n, dtype=int)
         if self.pattern == "random":
-            rng = np.random.default_rng([seed, exp, k, 1])
+            rng = np.random.default_rng([int(seed), int(exp), int(k), 1])
             return np.sort(rng.choice(n, self.n_obs(shape), replace=False))
-        if self.pattern == "rows":
-            rows = np.arange(self.row_step // 2, shape[0], self.row_step)
-            return (rows[:, None] * shape[1] + np.arange(shape[1])[None, :]).ravel()
-        raise ValueError(self.pattern)
+        rows = np.arange(self.row_step // 2, ny, self.row_step)
+        return (rows[:, None] * nx + np.arange(nx)[None, :]).ravel()
 
     def budget_per_hour(self, shape, dt_h: float) -> float:
+        if not np.isfinite(dt_h) or dt_h <= 0:
+            raise ValueError("dt_h must be finite and positive")
         return self.n_obs(shape) / (self.every * dt_h)
-
-
-def settings_from_config(entries: list[dict]) -> list[ObsSetting]:
-    return [ObsSetting(**e) for e in entries]
 
 
 class ObservationStream:
     """Chronological access to simulated observations of one experiment.
 
-    The full frames stay private; ``observe(k)`` returns (pixel indices, values) of
-    frame k only after ``reveal(k)``, and ``None`` at frames without an observation.
+    The full frames stay private; observe(k) returns only pixels selected by the
+    observation setting after frame k has been revealed. The stream owns a snapshot
+    so external mutation cannot alter unrevealed data.
     """
 
     def __init__(self, frames: np.ndarray, setting: ObsSetting, seed: int, exp: int):
-        self._frames = frames
-        self.setting, self.seed, self.exp = setting, seed, exp
-        self.shape = frames.shape[1:]
-        self.n_frames = frames.shape[0]
+        frames = np.asarray(frames, dtype=float)
+        if frames.ndim != 3 or frames.shape[0] == 0 or min(frames.shape[1:]) <= 0:
+            raise ValueError("frames must have shape (time, height, width) with non-empty axes")
+        if not np.all(np.isfinite(frames)):
+            raise ValueError("frames must contain only finite values")
+        if not isinstance(setting, ObsSetting):
+            raise TypeError("setting must be an ObsSetting")
+        self._frames = frames.copy()
+        self.setting, self.seed, self.exp = setting, int(seed), int(exp)
+        self.shape = self._frames.shape[1:]
+        self.n_frames = self._frames.shape[0]
         self._revealed = -1
         self.requests: list[int] = []
 
+    @staticmethod
+    def _validate_index(k: int, n_frames: int) -> int:
+        # In particular, reject -1: NumPy would otherwise return the final future frame.
+        if isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer)):
+            raise TypeError("frame index must be an integer")
+        k = int(k)
+        if k < 0 or k >= n_frames:
+            raise IndexError(f"frame index {k} outside valid range [0, {n_frames})")
+        return k
+
     def reveal(self, k: int) -> None:
+        k = self._validate_index(k, self.n_frames)
         if k < self._revealed:
             raise ValueError(f"frame {k} already passed (revealed up to {self._revealed})")
         self._revealed = k
 
     def observe(self, k: int):
+        k = self._validate_index(k, self.n_frames)
         if k > self._revealed:
             raise FutureAccessError(f"observation {k} requested before reveal "
                                     f"(now {self._revealed})")
         self.requests.append(k)
-        s = self.setting
-        if not s.observed(k):
+        setting = self.setting
+        if not setting.observed(k):
             return None
-        idx = s.pixels(self.shape, self.seed, self.exp, k)
-        y = self._frames[k].ravel()[idx]
-        if s.sigma_add > 0:
-            y = y + np.random.default_rng([self.seed, self.exp, k, 2]).normal(
-                0.0, s.sigma_add, idx.size)
-        return idx, y
+        idx = setting.pixels(self.shape, self.seed, self.exp, k)
+        values = self._frames[k].ravel()[idx].copy()
+        if setting.sigma_add > 0:
+            values += np.random.default_rng([self.seed, self.exp, k, 2]).normal(
+                0.0, setting.sigma_add, idx.size)
+        return idx.copy(), values
 
 
 # ---------------------------------------------------------------- prior
@@ -155,13 +198,31 @@ class Climatology:
 
 def climatology(train_frames: list[np.ndarray], rank: int) -> Climatology:
     """Time-specific mean and deviation statistics from training experiments only."""
-    stack = np.stack([f.reshape(f.shape[0], -1) for f in train_frames])  # (J, T, n)
+    if not train_frames:
+        raise ValueError("at least one training experiment is required")
+    arrays = [np.asarray(f, dtype=float) for f in train_frames]
+    if any(f.ndim != 3 or f.shape[0] == 0 for f in arrays):
+        raise ValueError("each training experiment must have shape (time, height, width)")
+    shape = arrays[0].shape
+    if any(f.shape != shape for f in arrays):
+        raise ValueError("training experiments must share the same time and spatial shape")
+    if any(not np.all(np.isfinite(f)) for f in arrays):
+        raise ValueError("training experiments must contain only finite values")
+    if isinstance(rank, (bool, np.bool_)) or not isinstance(rank, (int, np.integer)):
+        raise TypeError("POD rank must be an integer")
+    if rank < 1:
+        raise ValueError("POD rank must be positive")
+    stack = np.stack([f.reshape(f.shape[0], -1) for f in arrays])
     means = stack.mean(0)
     dev = (stack - means[None]).reshape(-1, stack.shape[-1])
-    _, s, vt = np.linalg.svd(dev, full_matrices=False)
-    basis = vt[:rank].T
+    _, singular, vt = np.linalg.svd(dev, full_matrices=False)
+    total = float(np.sum(singular**2))
+    if not np.isfinite(total) or total <= np.finfo(float).eps:
+        raise ValueError("training experiments have no resolvable between-experiment variation")
+    q = min(int(rank), min(vt.shape))
+    basis = vt[:q].T
     coef = dev @ basis
-    lam = coef.var(0) * dev.shape[0] / max(dev.shape[0] - 1, 1)
+    lam = coef.var(0, ddof=1) if coef.shape[0] > 1 else np.zeros(q)
     rest = dev - coef @ basis.T
     s_out = np.maximum(np.mean(rest**2, 0), 1e-6)
     return Climatology(means, basis, lam, s_out)
@@ -222,38 +283,65 @@ class ProcessModel:
 
 def one_step_residuals(sim, frames: np.ndarray, phi: np.ndarray, dynamics: str) -> np.ndarray:
     """d[k+1] − F(d[k]) for k = 0..T−2, flattened (T−1, n)."""
+    frames = np.asarray(frames, dtype=float)
+    phi = np.asarray(phi, dtype=float)
+    if dynamics not in {"identity", "fkpp"}:
+        raise ValueError("dynamics must be 'identity' or 'fkpp'")
+    if frames.ndim != 3 or frames.shape[0] < 2:
+        raise ValueError("frames must contain at least two 2-D observations")
+    if not np.all(np.isfinite(frames)) or not np.all(np.isfinite(phi)):
+        raise ValueError("frames and parameters must be finite")
     if dynamics == "identity":
         nxt = frames[:-1]
     else:
-        nxt = np.stack([np.asarray(sim(frames[k], phi, 1))[0] for k in range(frames.shape[0] - 1)])
+        nxt = np.stack([np.asarray(sim(frames[k], phi, 1))[0]
+                        for k in range(frames.shape[0] - 1)])
     return (frames[1:] - nxt).reshape(frames.shape[0] - 1, -1)
 
 
 def process_model(residuals: list[np.ndarray], basis: np.ndarray, dynamics: str,
                   n_disc: int = 0) -> ProcessModel:
-    """Estimate the error model from per-experiment one-step residual series.
-
-    With ``n_disc`` > 0 the leading uncentred residual directions become a discrepancy
-    basis with an AR(1) model around their training mean; Q_a and q_u then describe the
-    remainder.
-    """
-    R = np.concatenate(residuals)
+    """Estimate a training-only error model; zero-variance AR directions get rho=0."""
+    if dynamics not in {"identity", "fkpp"}:
+        raise ValueError("dynamics must be 'identity' or 'fkpp'")
+    if not residuals:
+        raise ValueError("at least one residual series is required")
+    series = [np.asarray(r, dtype=float) for r in residuals]
+    if any(r.ndim != 2 or r.shape[0] < 1 for r in series):
+        raise ValueError("each residual series must have shape (time, pixels) with time >= 1")
+    n_pix = series[0].shape[1]
+    if n_pix < 1 or any(r.shape[1] != n_pix for r in series):
+        raise ValueError("all residual series must have the same non-zero pixel dimension")
+    if any(not np.all(np.isfinite(r)) for r in series):
+        raise ValueError("residual series must contain only finite values")
+    B = np.asarray(basis, dtype=float)
+    if B.ndim != 2 or B.shape[0] != n_pix or not np.all(np.isfinite(B)):
+        raise ValueError("basis must have shape (pixels, rank) and be finite")
+    if not np.allclose(B.T @ B, np.eye(B.shape[1]), atol=1e-6):
+        raise ValueError("basis columns must be orthonormal")
+    if isinstance(n_disc, (bool, np.bool_)) or not isinstance(n_disc, (int, np.integer)):
+        raise TypeError("n_disc must be a non-negative integer")
+    if n_disc < 0 or n_disc > min(sum(r.shape[0] for r in series), n_pix):
+        raise ValueError("n_disc exceeds the available residual rank")
+    R = np.concatenate(series)
     if n_disc:
         _, _, vt = np.linalg.svd(R, full_matrices=False)
         Pd = vt[:n_disc].T
-        cs = [r @ Pd for r in residuals]
+        cs = [r @ Pd for r in series]
         c_all = np.concatenate(cs)
         mu = c_all.mean(0)
         var = c_all.var(0)
-        num = sum(((c[1:] - mu) * (c[:-1] - mu)).sum(0) for c in cs)
-        den = sum(((c[:-1] - mu) ** 2).sum(0) for c in cs)
-        rho = np.clip(num / den, 0.0, 0.99)
+        num = sum(((c[1:] - mu) * (c[:-1] - mu)).sum(0) for c in series)
+        den = sum(((c[:-1] - mu) ** 2).sum(0) for c in series)
+        rho = np.divide(num, den, out=np.zeros_like(num), where=den > 1e-14)
+        rho = np.clip(rho, 0.0, 0.99)
         R = R - (c_all @ Pd.T)
     else:
         Pd = mu = rho = var = None
-    qa = R @ basis
+    qa = R @ B
     Q_a = qa.T @ qa / R.shape[0]
-    q_u = np.maximum(np.mean((R - qa @ basis.T) ** 2, 0), 1e-6)
+    Q_a = 0.5 * (Q_a + Q_a.T)
+    q_u = np.maximum(np.mean((R - qa @ B.T) ** 2, 0), 1e-6)
     return ProcessModel(dynamics, Q_a, q_u, Pd, mu, rho, var)
 
 
@@ -459,7 +547,14 @@ class KalmanTwin:
 
     def forecast(self, n_frames: int):
         """Mean and pointwise variance of the field for the next n_frames (no analysis)."""
+        if isinstance(n_frames, (bool, np.bool_)) or not isinstance(n_frames, (int, np.integer)):
+            raise TypeError("n_frames must be a non-negative integer")
+        if n_frames < 0:
+            raise ValueError("n_frames must be non-negative")
         u, c, Om, d = self.u.copy(), self.c.copy(), self.Om.copy(), self.d.copy()
+        if n_frames == 0:
+            empty = np.empty((0, u.size), dtype=float)
+            return empty, empty.copy()
         means, vars_ = [], []
         for _ in range(n_frames):
             Om, d = self._propagate_cov(Om, d, u, self.phi)
@@ -469,23 +564,31 @@ class KalmanTwin:
         return np.stack(means), np.stack(vars_)
 
     def run(self, stream: ObservationStream, origins):
-        """Assimilate frames 0..max(origins) in order; forecast to the last frame at each
-        origin. Returns {origin: (mean (H, n), var (H, n), analysis mean (n,), analysis
-        var (n,))}."""
+        """Assimilate chronologically and forecast from each validated origin."""
+        origins = list(origins)
+        if not origins:
+            raise ValueError("at least one forecast origin is required")
+        if any(isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer))
+               for k in origins):
+            raise TypeError("forecast origins must be integer frame indices")
+        origins = sorted(set(int(k) for k in origins))
+        if origins[0] < 0 or origins[-1] >= stream.n_frames:
+            raise IndexError("forecast origin lies outside the observation stream")
         last = stream.n_frames - 1
         self.initialize(0)
         out = {}
-        for k in range(0, max(origins) + 1):
+        for k in range(origins[-1] + 1):
             if k > 0:
                 self.forecast_step()
             stream.reveal(k)
-            ob = stream.observe(k)
-            if ob is not None:
-                self.assimilate(*ob)
+            observation = stream.observe(k)
+            if observation is not None:
+                self.assimilate(*observation)
             if k in origins:
                 mean, var = self.forecast(last - k)
                 out[k] = (mean, var, self.u.copy(), self.field_var())
         return out
+
 
 
 def gaussian_interval_scores(mean, var, truth, obs_var):
