@@ -30,3 +30,27 @@ def test_roi_signal_tracks_brightening_spheroid():
     frames = np.stack([np.where(disc, 10 + 5 * k, 2) for k in range(4)]).astype(np.uint8)
     sig = rp.roi_signal(frames, dilate=5)
     assert sig[0] == 1.0 and np.all(np.diff(sig) > 0)
+
+
+def test_reporter_kinetics_result_table_has_consistent_series_and_first_order_fits():
+    import json
+
+    from digital_twin.data.reporter import kinetic
+
+    result_path = ROOT / "reports/experiments/reporter_kinetics.json"
+    if not result_path.exists():
+        pytest.skip("precomputed reporter kinetic results are not present")
+    result = json.loads(result_path.read_text())
+    assert result["fits"]
+    for fit in result["fits"]:
+        hours = np.asarray(fit["hours"], dtype=float)
+        values = np.asarray(fit["normalized"], dtype=float)
+        assert hours.shape == values.shape
+        assert np.all(np.diff(hours) > 0)
+        np.testing.assert_allclose(
+            kinetic(hours, fit["A"], fit["tau_h"]),
+            1.0 + fit["A"] * (1.0 - np.exp(-hours / fit["tau_h"])),
+        )
+        assert fit["initial_rate_per_h"] == pytest.approx(
+            fit["A"] / fit["tau_h"], rel=1e-8
+        )

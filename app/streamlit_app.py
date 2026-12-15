@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "app"))
 
+from reporter_lab import render_reporter_lab  # noqa: E402
 from scenario_lab import render_scenario_lab  # noqa: E402
 from track_b_lab import render_track_b_lab, render_track_c_benchmark  # noqa: E402
 
@@ -141,9 +142,10 @@ def main() -> None:
         "MDCK epithelial density, MV3 spheroid-front radii and retrospective GBM MRI."
     )
     cfg, exps, sim = load()
-    scenario_tab, track_b_tab, track_c_tab, replay_tab, scope_tab = st.tabs([
+    scenario_tab, track_b_tab, reporter_tab, track_c_tab, replay_tab, scope_tab = st.tabs([
         "Track A · MDCK simulator",
         "Track B · MV3 spheroid Twin",
+        "Track B · CAGA12-GFP kinetics",
         "Track C · GBM benchmark",
         "Historical MDCK replay",
         "Model scope and limitations",
@@ -152,6 +154,8 @@ def main() -> None:
         render_scenario_lab(cfg, exps, sim)
     with track_b_tab:
         render_track_b_lab()
+    with reporter_tab:
+        render_reporter_lab()
     with track_c_tab:
         render_track_c_benchmark()
     with replay_tab:
