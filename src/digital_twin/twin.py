@@ -45,8 +45,8 @@ class ReplayStream:
 
     def __init__(self, frames: np.ndarray):
         frames = np.asarray(frames)
-        if frames.ndim < 1:
-            raise ValueError("frames must have a time axis")
+        if frames.ndim < 1 or frames.shape[0] == 0:
+            raise ValueError("frames must have a non-empty time axis")
         # Own an immutable-in-practice snapshot: callers must not be able to mutate
         # unrevealed observations after the replay stream has been constructed.
         self._frames = frames.copy()
@@ -174,8 +174,8 @@ class TwinConfig:
             raise ValueError("update_mask must contain exactly three booleans")
         if isinstance(self.seed, (bool, np.bool_)) or not isinstance(
             self.seed, (int, np.integer)
-        ):
-            raise TypeError("seed must be an integer")
+        ) or self.seed < 0:
+            raise ValueError("seed must be a non-negative integer")
         if self.param_bounds is not None:
             if len(self.param_bounds) != 2:
                 raise ValueError("param_bounds must be a (lower, upper) pair")
@@ -358,8 +358,11 @@ class DigitalTwin:
         d = (y - y_pred.mean(0)) / sd
         nis = float(_apply_inverse(s, d[None])[0] @ d) / q
         phi_f, phi_a = self.z[:, q:], z_new[:, q:]
-        cov_a = np.cov(phi_a.T)
+        cov_a = np.atleast_2d(np.cov(phi_a.T))
         eig = np.linalg.eigvalsh(cov_a)
+        phi_sd = np.sqrt(np.maximum(np.diag(cov_a), 0.0))
+        denom = np.outer(phi_sd, phi_sd)
+        phi_corr = np.divide(cov_a, denom, out=np.zeros_like(cov_a), where=denom > 0)
         sv = np.linalg.svd(self.z[:, :q] - self.z[:, :q].mean(0), compute_uv=False)
         eff_rank = float(sv.sum() ** 2 / max((sv**2).sum(), 1e-300)) if sv.any() else 0.0
         out = {"time": int(self.time), "nis": nis,
@@ -370,7 +373,7 @@ class DigitalTwin:
                "phi_raw_min": raw_phi.min(0).tolist(), "phi_raw_max": raw_phi.max(0).tolist(),
                "phi_increment": (phi_a.mean(0) - phi_f.mean(0)).tolist(),
                "phi_cov_eigenvalues": eig.tolist(), "phi_cov_psd": bool(eig.min() > -1e-12),
-               "phi_corr": np.corrcoef(phi_a.T).tolist(), "state_effective_rank": eff_rank}
+               "phi_corr": phi_corr.tolist(), "state_effective_rank": eff_rank}
         if self.cfg.param_bounds is not None:
             lo, hi = self.cfg.param_bounds
             out["members_outside_before_projection"] = int(
