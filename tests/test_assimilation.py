@@ -51,6 +51,42 @@ def test_replay_stream_blocks_future_frames():
         s.reveal(1)
 
 
+@pytest.mark.parametrize("index", [-1, -10, 10])
+def test_replay_stream_rejects_out_of_range_indices(index):
+    s = ReplayStream(np.arange(10.0)[:, None, None] * np.ones((1, 2, 2)))
+    with pytest.raises(IndexError):
+        s.get(index)
+    with pytest.raises(IndexError):
+        s.reveal(index)
+
+
+@pytest.mark.parametrize("index", [1.5, "2", True])
+def test_replay_stream_requires_integer_indices(index):
+    s = ReplayStream(np.arange(4.0)[:, None, None] * np.ones((1, 2, 2)))
+    with pytest.raises(TypeError):
+        s.reveal(index)
+    s.reveal(0)
+    with pytest.raises(TypeError):
+        s.get(index)
+
+
+def test_replay_stream_is_isolated_from_caller_mutations():
+    frames = np.arange(5.0)[:, None, None] * np.ones((1, 2, 2))
+    s = ReplayStream(frames)
+    frames[4] = -999.0
+    s.reveal(0)
+    with pytest.raises(FutureAccessError):
+        s.get(4)
+    np.testing.assert_array_equal(s.reveal(4), np.full((2, 2), 4.0))
+
+
+def test_replay_stream_returns_copies_not_internal_frame_views():
+    s = ReplayStream(np.arange(3.0)[:, None, None] * np.ones((1, 2, 2)))
+    first = s.reveal(0)
+    first[:] = -1.0
+    np.testing.assert_array_equal(s.get(0), np.zeros((2, 2)))
+
+
 @pytest.mark.parametrize("mode", ["hybrid", "insert"])
 def test_twin_recovers_growth_rate_on_linear_toy_model(mode):
     # Fields grow exponentially at rate exp(phi_r); the twin must learn r from data.
