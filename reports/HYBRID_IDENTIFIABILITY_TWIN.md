@@ -39,19 +39,35 @@ the training spread
 S_\phi=\operatorname{diag}(s_D,s_r,s_K).
 \]
 
-The short-window covariance information is reconstructed from each experiment's
-local standard errors and correlation matrix, then standardised:
+For each training experiment, the local residual Jacobian \(J_j\) is used
+to form its Fisher information matrix
 
 \[
-C_{j,z}=S_\phi^{-1}C_{j,\phi}S_\phi^{-1}.
+F_j = \frac{J_j^T J_j}{\sigma_j^2},
+\qquad
+S_\phi=\operatorname{diag}(s_D,s_r,s_K).
 \]
 
-The observation-budget/noise multiplier is applied to \(C_{j,z}\). The
-directional information matrix is
+The information is transformed into prior-standardised coordinates and
+adjusted for the observation budget and added measurement noise:
 
 \[
-\mathcal I_z = \frac{1}{N_{\rm train}}\sum_j C_{j,z}^{\dagger}.
+F_{j,z} =
+\frac{S_\phi F_j S_\phi}{\gamma^2},
+\qquad
+\gamma^2 =
+\frac{N_{\rm pixels}\,\Delta k}{N_{\rm observed}}
+\frac{\sigma_j^2+\sigma_{\rm add}^2}{\sigma_j^2}.
 \]
+
+The directional information matrix is
+
+\[
+\mathcal I_z = \frac{1}{N_{\rm train}}\sum_j F_{j,z}.
+\]
+
+The implementation uses the Fisher matrix directly. It does not interpret
+zero eigenvalues of a Moore--Penrose covariance as zero uncertainty.
 
 Its eigenvectors \(v_i\) are ranked by information. A direction is retained
 only when both of the following hold:
@@ -64,12 +80,16 @@ only when both of the following hold:
 
 \[
 \operatorname{median}_j
-\sqrt{v_i^T C_{j,z}v_i}<\tau,
+\sqrt{v_i^T F_{j,z}^{\dagger}v_i}<\tau,
 \]
 
-where \(\tau=0.5\) is fixed in the Phase 8 specification. The result is an
-orthonormal basis \(V\) in standardised parameter coordinates. The held-out
-experiment is not used to estimate this basis.
+where \(\tau=0.5\) is fixed in the Phase 8 specification. The directional
+CRLB is infinite whenever \(v_i\) has a component in the null-space of that
+experiment's Fisher matrix; such a direction is never selected on the basis
+of a pseudo-inverse's artificial zero variance. The result is an orthonormal
+basis \(V\) in standardised parameter coordinates. The held-out experiment
+is not used to estimate this basis. Identifiability files must be regenerated
+with \(F_j\) included; stale CRLB-only records are rejected.
 
 ## Kalman update
 
@@ -131,10 +151,10 @@ correction and raw-frame baseline artifacts. It does not modify them.
 
 ## Limitations
 
-- The CRLB-derived covariance is a local approximation. Residuals are spatially
-  and temporally correlated, and the original local standard errors are
-  optimistic; the resulting subspace is a screening device, not a calibrated
-  posterior.
+- The Fisher information and directional CRLB are local Gauss--Newton
+  approximations. Residuals are spatially and temporally correlated, and the
+  independent-error information can be optimistic; the resulting subspace is
+  a screening device, not a calibrated posterior.
 - The model may be misspecified. A stable parameter combination does not prove
   the Fisher–KPP equation is correct.
 - The method currently uses a one-step finite-difference sensitivity model in
