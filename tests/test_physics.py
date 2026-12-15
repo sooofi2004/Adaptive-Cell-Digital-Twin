@@ -161,7 +161,8 @@ def test_identifiability_reports_rank_deficiency_without_nan_correlations():
     result = identifiability(Fit(np.zeros(3), 0.5, 0.5, jac))
     assert np.isinf(result["condition_number"])
     assert result["fim_rank"] == 1
-    assert np.all(np.isfinite(result["se_log"]))
+    assert np.all(np.isinf(result["se_log"]))
+    assert np.all(np.isfinite(result["se_log_estimable_subspace"]))
     assert np.all(np.isfinite(result["corr"]))
     assert np.linalg.eigvalsh(result["corr"]).min() >= -1e-10
     assert np.isinf(result["se_log"][2])
