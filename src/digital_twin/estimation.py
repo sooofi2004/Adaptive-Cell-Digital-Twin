@@ -151,9 +151,15 @@ def profile_parameter(simulate, u0, observed, frame_idx, phi_hat, i: int, grid,
             res = np.asarray(residual_jit(np.empty(0), value))
             costs.append(0.5 * float(res @ res))
             continue
-        out = least_squares(lambda p: np.asarray(residual_jit(p, value)), start,
-                            jac=lambda p: np.asarray(jac(p, value)), bounds=(lower, upper),
-                            method="trf", x_scale="jac")
+        fixed_value = float(value)
+        out = least_squares(
+            lambda p, v=fixed_value: np.asarray(residual_jit(p, v)),
+            start,
+            jac=lambda p, v=fixed_value: np.asarray(jac(p, v)),
+            bounds=(lower, upper),
+            method="trf",
+            x_scale="jac",
+        )
         if not np.isfinite(out.cost):
             raise FloatingPointError("profile fit returned a non-finite cost")
         costs.append(out.cost)
