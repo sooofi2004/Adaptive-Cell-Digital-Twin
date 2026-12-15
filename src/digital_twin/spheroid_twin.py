@@ -172,11 +172,13 @@ def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean:
     if isinstance(seed, (bool, np.bool_)) or not isinstance(seed, (int, np.integer)) or seed < 0:
         raise ValueError("seed must be a non-negative integer")
     origins = list(origins)
-    if not origins or any(
+    if not origins:
+        raise ValueError("at least one forecast origin is required")
+    if any(
         isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer))
         for k in origins
     ):
-        raise ValueError("origins must be a non-empty sequence of integer frame indices")
+        raise TypeError("forecast origins must be integer frame indices")
     origins = sorted(set(int(k) for k in origins))
     if origins[0] < 0 or origins[-1] >= r.size:
         raise IndexError("forecast origin is outside the radius series")
