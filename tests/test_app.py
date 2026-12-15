@@ -18,6 +18,7 @@ def test_replay_app_runs_headless():
     assert any("replay" in t.value.lower() for t in at.title)
     headers = [item.value for item in at.header]
     assert any("Track B" in value and "MV3" in value for value in headers)
+    assert any("CAGA12-GFP" in value for value in headers)
     assert any("Track C" in value and "GBM" in value for value in headers)
     assert at.metric  # forecast issued earlier was scored against a revealed frame
 
