@@ -26,8 +26,8 @@ from digital_twin.parameter_subspace import estimate_parameter_subspace
 from digital_twin.simulation import (
     Intervention,
     make_initial_condition,
-    score_scenario_forecast,
     scatter_observations,
+    score_scenario_forecast,
     simulate_scenario,
     summarise_trajectory,
 )
