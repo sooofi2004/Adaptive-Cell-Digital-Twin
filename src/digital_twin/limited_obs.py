@@ -106,7 +106,10 @@ class ObsSetting:
         if self.pattern == "random":
             return max(1, int(round(self.fraction * n)))
         rows = np.arange(self.row_step // 2, ny, self.row_step)
-        return int(rows.size * nx)
+        count = int(rows.size * nx)
+        if count < 1:
+            raise ValueError("row sampling must include at least one row of pixels")
+        return count
 
     def pixels(self, shape, seed: int, exp: int, k: int) -> np.ndarray:
         """Observed flat pixel indices at frame k; independent of the data."""
@@ -142,6 +145,13 @@ class ObservationStream:
             raise ValueError("frames must contain only finite values")
         if not isinstance(setting, ObsSetting):
             raise TypeError("setting must be an ObsSetting")
+        for name, value in (("seed", seed), ("experiment index", exp)):
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+                raise TypeError(f"{name} must be an integer")
+        if seed < 0 or exp < 0:
+            raise ValueError("seed and experiment index must be non-negative")
+        if setting.n_obs(frames.shape[1:]) < 1:
+            raise ValueError("observation setting must select at least one pixel")
         self._frames = frames.copy()
         self.setting, self.seed, self.exp = setting, int(seed), int(exp)
         self.shape = self._frames.shape[1:]
