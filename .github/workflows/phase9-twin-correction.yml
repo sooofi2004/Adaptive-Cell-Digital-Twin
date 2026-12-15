@@ -1,0 +1,86 @@
+name: Phase 9 Nested Twin Correction
+
+on:
+  push:
+    branches: [research/hybrid-identifiability-twin]
+    paths:
+      - reports/PHASE9_RUN_REQUEST.md
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Smoke-test two folds, or run the full eight-experiment evaluation"
+        required: true
+        default: full
+        type: choice
+        options:
+          - smoke
+          - full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase9-twin-correction-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install project and dashboard
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,app]"
+      - name: Download and verify MDCK data
+        run: python scripts/download_datasets.py mdck
+      - name: Exercise dashboard replay and scenario simulator
+        run: pytest -q tests/test_app.py
+      - name: Run base Kalman Twin benchmark
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          if [ "${{ inputs.scope }}" = "smoke" ]; then
+            PYTHONPATH=src python scripts/phase7_limited_obs.py \
+              --part main --extension-config configs/hybrid_identifiability.yaml \
+              --out-dir reports/experiments/phase9_twin_corrected \
+              --folds 1 2 --settings rand10 --seeds 0
+          else
+            PYTHONPATH=src python scripts/phase7_limited_obs.py \
+              --part main --extension-config configs/hybrid_identifiability.yaml \
+              --out-dir reports/experiments/phase9_twin_corrected
+          fi
+      - name: Run nested Twin-residual correction
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          if [ "${{ inputs.scope }}" = "smoke" ]; then
+            PYTHONPATH=src python scripts/phase9_twin_corrected.py \
+              --out-dir reports/experiments/phase9_twin_corrected \
+              --cache-dir /tmp/phase9-cache \
+              --folds 1 2 --settings rand10 --seeds 0
+          else
+            PYTHONPATH=src python scripts/phase9_twin_corrected.py \
+              --out-dir reports/experiments/phase9_twin_corrected \
+              --cache-dir /tmp/phase9-cache
+          fi
+      - name: Build leakage-controlled comparison tables
+        run: |
+          PYTHONPATH=src python scripts/phase7_limited_obs.py \
+            --part summary \
+            --out-dir reports/experiments/phase9_twin_corrected \
+            --baseline-dir reports/experiments/phase7
+      - name: Upload Phase 9 results and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase9-twin-correction-${{ github.run_id }}
+          path: reports/experiments/phase9_twin_corrected/
+          if-no-files-found: error
+          retention-days: 30

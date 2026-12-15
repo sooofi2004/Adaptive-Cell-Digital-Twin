@@ -64,6 +64,14 @@ app, runs all leave-one-experiment-out folds and uploads comparison tables as an
 artifact. It does not merge or modify `main`. Only the full evaluation can assess
 the 6-of-8 promotion criterion.
 
+
+**Phase 9 hypothesis.** The next benchmark tests a nested state-Twin plus
+horizon-aware discrepancy correction. It learns correction residuals from
+cross-fitted Twin forecasts on training experiments, selects the correction in
+inner validation, and scores the outer held-out experiment once. See
+[configs/phase9_twin_corrected.yaml](configs/phase9_twin_corrected.yaml) and
+[reports/PHASE9_TWIN_CORRECTION.md](reports/PHASE9_TWIN_CORRECTION.md).
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and

@@ -59,6 +59,17 @@ def collect(out_dir: Path, baseline_dir: Path | None = None
             diag.append({"setting": rec["setting"], "seed": rec["seed"],
                          "experiment": rec["experiment"], "method": m,
                          **{k: v for k, v in dg.items() if not isinstance(v, list)}})
+    twin_corrected_dir = out_dir / "twin_corrected"
+    for f in sorted(twin_corrected_dir.glob("*.json*")):
+        rec = load_json(f)
+        rows += _rows(rec, "twin_state_nested_corrected", rec["scores"]["selected"])
+        rt.append({
+            "setting": rec["setting"], "seed": rec["seed"],
+            "experiment": rec["experiment"], "method": "twin_state_nested_corrected",
+            "seconds": rec.get("runtime_s", {}).get(
+                "twin_state_nested_corrected", rec.get("seconds", np.nan)
+            ),
+        })
     corrected_dir = (baseline_dir or out_dir) / "corrected"
     for f in sorted(corrected_dir.glob("*.json*")):
         rec = load_json(f)
@@ -227,10 +238,65 @@ def summarize(args) -> None:
             "", md(subspace_prom_df), "",
         ]
 
+    # Phase 9: nested correction trained on cross-fitted state-Twin residuals.
+    hybrid_candidate = "twin_state_nested_corrected"
+    hybrid_prom = []
+    selected_records = {}
+    for result_file in sorted((out_dir / "twin_corrected").glob("*.json*")):
+        rec = load_json(result_file)
+        selected_records.setdefault(rec["setting"], {}).setdefault(
+            int(rec["experiment"]), []
+        ).append(str(rec["selected"]))
+    for sname in settings:
+        hybrid_baseline = (
+            "offline_rawframe_corrected"
+            if sname == "full" and (sname, "offline_rawframe_corrected") in have
+            else base_name
+        )
+        if (sname, hybrid_candidate) not in have or (sname, hybrid_baseline) not in have:
+            continue
+        c = e.loc[(sname, hybrid_candidate)]["rmse"]
+        b = e.loc[(sname, hybrid_baseline)]["rmse"]
+        diff = (c - b.reindex(c.index)).dropna()
+        cs = es.loc[(sname, hybrid_candidate)]["rmse"].groupby("seed").mean()
+        bs = es.loc[(sname, hybrid_baseline)]["rmse"].groupby("seed").mean()
+        shared_seeds = set(cs.index) & set(bs.index)
+        seeds_ok = bool(shared_seeds) and all(cs[k] < bs[k] for k in shared_seeds)
+        active_folds = sum(
+            sum(name != "none" for name in selected_records.get(sname, {}).get(int(k), []))
+            >= max(1, (len(selected_records.get(sname, {}).get(int(k), [])) + 1) // 2)
+            for k in c.index
+        )
+        lower_mean = bool(c.mean() < b.mean())
+        better = int((diff < 0).sum())
+        hybrid_prom.append({
+            "setting": sname, "candidate": c.mean(), "baseline": b.mean(),
+            "baseline_method": hybrid_baseline, "lower_mean": lower_mean,
+            f"better_in_≥{minimum}_of_8": better >= minimum,
+            "experiments_better": better, "every_shared_seed": seeds_ok,
+            "active_correction_folds": active_folds,
+            "promoted": bool(
+                active_folds >= minimum and lower_mean and better >= minimum and seeds_ok
+            ),
+        })
+    if hybrid_prom:
+        hybrid_prom_df = pd.DataFrame(hybrid_prom).set_index("setting")
+        text += [
+            "## Phase 9 exploratory promotion: nested state-Twin correction",
+            "",
+            f"`{hybrid_candidate}` is compared with the matched strongest baseline: "
+            "`offline_rawframe_corrected` for full observations and "
+            f"`{base_name}` for sparse observations. Promotion requires a selected "
+            f"non-zero correction in at least {minimum}/8 outer folds, lower aggregate "
+            "RMSE, improvement in at least six folds, and lower mean RMSE for every "
+            "shared seed.",
+            "", md(hybrid_prom_df), "",
+        ]
+
     # per experiment, key methods
     key = [
         m for m in ["offline_static", base_name, "kf_state", "kf_disc", cand,
-                    "kf_state_subspace"] if m in methods
+                    "kf_state_subspace", "twin_state_nested_corrected"] if m in methods
     ]
     pe = e["rmse"].unstack("method")[key]
     text += ["## Primary RMSE per held-out experiment (seed mean)", "", md(pe), ""]
