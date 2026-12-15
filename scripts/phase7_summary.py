@@ -45,7 +45,8 @@ def _rows(rec, method, origins):
     return rows
 
 
-def collect(out_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def collect(out_dir: Path, baseline_dir: Path | None = None
+            ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     rows, diag, rt = [], [], []
     for f in sorted((out_dir / "main").glob("*.json*")):
         rec = load_json(f)
@@ -58,13 +59,14 @@ def collect(out_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             diag.append({"setting": rec["setting"], "seed": rec["seed"],
                          "experiment": rec["experiment"], "method": m,
                          **{k: v for k, v in dg.items() if not isinstance(v, list)}})
-    for f in sorted((out_dir / "corrected").glob("*.json*")):
+    corrected_dir = (baseline_dir or out_dir) / "corrected"
+    for f in sorted(corrected_dir.glob("*.json*")):
         rec = load_json(f)
         rows += _rows(rec, "offline_static_corrected", rec["scores"]["selected"])
         rt.append({"setting": rec["setting"], "seed": rec["seed"],
                    "experiment": rec["experiment"], "method": "offline_static_corrected",
                    "seconds": rec["seconds"]})
-    rep = out_dir / "baseline_reproduction.json"
+    rep = (baseline_dir or out_dir) / "baseline_reproduction.json"
     if rep.exists():   # Phase 2 offline + nested correction from the raw frame (full setting)
         for k, f in json.loads(rep.read_text())["folds"].items():
             rec = {"setting": "full", "seed": 0, "experiment": int(k)}
@@ -91,7 +93,7 @@ def md(df: pd.DataFrame, digits: int = 1) -> str:
 def summarize(args) -> None:
     out_dir = args.out_dir
     p7 = yaml.safe_load(args.config.read_text())
-    df, diag, rt = collect(out_dir)
+    df, diag, rt = collect(out_dir, args.baseline_dir)
     settings = [s["name"] for s in p7["settings"]]
     methods = [m for m in ORDER if m in set(df["method"])]
     # per (setting, method, experiment, seed): mean over horizons, then origins
