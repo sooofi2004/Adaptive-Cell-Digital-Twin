@@ -759,11 +759,15 @@ def gaussian_interval_scores(mean, var, truth, obs_var):
 def parameter_gate(ident: dict, train_ids, setting: ObsSetting, shape, noise_sd: float,
                    short_window: int = 24, long_window: int = 76, ratio: float = 0.5) -> dict:
     """Decide, from training experiments only, which log-parameters the twin may update."""
-    if not 0.0 < ratio <= 1.0:
-        raise ValueError("ratio must be in (0, 1]")
+    if not np.isfinite(ratio) or not 0.0 < ratio <= 1.0:
+        raise ValueError("ratio must be finite and in (0, 1]")
     if not np.isfinite(noise_sd) or noise_sd <= 0:
         raise ValueError("noise_sd must be finite and positive")
-    tr = [int(j) for j in train_ids]
+    raw_ids = list(train_ids)
+    if any(isinstance(j, (bool, np.bool_)) or not isinstance(j, (int, np.integer))
+           for j in raw_ids):
+        raise TypeError("training experiment IDs must be integers")
+    tr = [int(j) for j in raw_ids]
     if len(set(tr)) != len(tr) or len(tr) < 2:
         raise ValueError("at least two distinct training experiments are required")
     ex = {int(k): v for k, v in ident["experiments"].items()}
@@ -776,21 +780,31 @@ def parameter_gate(ident: dict, train_ids, setting: ObsSetting, shape, noise_sd:
                 raise KeyError(f"experiment {j} has no identifiability window {window}")
     long_phi = np.asarray([ex[j]["windows"][str(long_window)]["phi"] for j in tr], dtype=float)
     short_phi = np.asarray([ex[j]["windows"][str(short_window)]["phi"] for j in tr], dtype=float)
-    crlb_rows = [ex[j]["windows"][str(short_window)]["crlb_sd_log"] for j in tr]
-    crlb_rows = np.asarray(crlb_rows, dtype=float)
+    crlb_raw = [ex[j]["windows"][str(short_window)]["crlb_sd_log"] for j in tr]
+    crlb_rows = np.asarray([
+        [np.inf if value is None else value for value in row] for row in crlb_raw
+    ], dtype=float)
     if long_phi.shape != (len(tr), 3) or short_phi.shape != long_phi.shape:
         raise ValueError("identifiability windows must contain three log-parameters per experiment")
-    if crlb_rows.shape != (len(tr), 3) or not np.all(np.isfinite(crlb_rows)) \
+    if crlb_rows.shape != (len(tr), 3) or np.any(np.isnan(crlb_rows)) \
             or np.any(crlb_rows < 0):
-        raise ValueError("CRLB standard errors must be finite non-negative three-vectors")
+        raise ValueError("CRLB standard errors must be non-negative three-vectors or null")
     if not np.all(np.isfinite(long_phi)) or not np.all(np.isfinite(short_phi)):
         raise ValueError("parameter estimates must be finite")
     prior_sd = long_phi.std(0, ddof=1)
     drift = np.median(np.abs(long_phi - short_phi), 0)
     crlb = np.median(crlb_rows, 0)
 
+    if len(shape) != 2 or any(
+        isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or v <= 0
+        for v in shape
+    ):
+        raise ValueError("shape must contain two positive integer dimensions")
     n_full = int(np.prod(shape))
-    scale = np.sqrt(n_full * setting.every / setting.n_obs(shape)
+    n_observed = setting.n_obs(shape)
+    if n_observed < 1:
+        raise ValueError("observation setting must select at least one pixel")
+    scale = np.sqrt(n_full * setting.every / n_observed
                     * (noise_sd**2 + setting.sigma_add**2) / noise_sd**2)
     crlb_s = crlb * scale
     open_ = (drift < ratio * prior_sd) & (crlb_s < ratio * prior_sd)
