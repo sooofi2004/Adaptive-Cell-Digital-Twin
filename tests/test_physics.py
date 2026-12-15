@@ -164,7 +164,10 @@ def test_identifiability_reports_rank_deficiency_without_nan_correlations():
     assert np.all(np.isfinite(result["se_log"]))
     assert np.all(np.isfinite(result["corr"]))
     assert np.linalg.eigvalsh(result["corr"]).min() >= -1e-10
-    np.testing.assert_array_equal(result["se_log"][2], 0.0)
+    assert np.isinf(result["se_log"][2])
+    assert not result["coordinate_estimable"][2]
+    assert result["identifiable_basis"].shape == (3, 1)
+    assert np.all(np.isfinite(result["cov_log_estimable_subspace"]))
 
 
 def test_parameter_fit_rejects_nonchronological_or_malformed_observations():
