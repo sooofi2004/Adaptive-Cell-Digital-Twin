@@ -80,39 +80,75 @@ def fit_log_parameters(simulate, u0, observed, frame_idx, phi0, bounds=None) -> 
 
 
 def identifiability(fit: Fit, noise_sd: float | None = None) -> dict:
-    """Local Gauss-Newton identifiability of the fitted log-parameters.
+    """Local identifiability and Fisher information for fitted log-parameters.
 
-    Cov(phi) ≈ sigma² (JᵀJ)^+; the pseudo-inverse is used when the local
-    Fisher-information matrix is rank deficient. Such a case is explicitly
-    reported with an infinite condition number rather than a misleading finite
-    value. Correlations of zero-variance coordinates are set to zero.
+    The Fisher information is F = J.T @ J / sigma**2. A Moore-Penrose inverse
+    is finite only on the estimable row-space; it must not be interpreted as
+    zero uncertainty in the null-space. This routine therefore reports the
+    finite covariance restricted to the estimable subspace separately, marks
+    parameter axes with a null-space component as non-identifiable (infinite
+    standard error), and returns the estimable basis and full Fisher matrix.
     """
-    j = np.asarray(fit.jacobian, dtype=float)
-    if j.ndim != 2 or j.shape[0] < 1 or j.shape[1] < 1 or not np.all(np.isfinite(j)):
+    jacobian = np.asarray(fit.jacobian, dtype=float)
+    if (jacobian.ndim != 2 or jacobian.shape[0] < 1 or jacobian.shape[1] < 1
+            or not np.all(np.isfinite(jacobian))):
         raise ValueError("fit Jacobian must be a finite non-empty matrix")
     sigma = fit.rmse if noise_sd is None else noise_sd
-    if not np.isfinite(sigma) or sigma < 0:
-        raise ValueError("noise standard deviation must be finite and non-negative")
-    fim = j.T @ j
-    fim = 0.5 * (fim + fim.T)
-    cov = sigma**2 * np.linalg.pinv(fim, rcond=1e-12)
-    cov = 0.5 * (cov + cov.T)
-    se = np.sqrt(np.maximum(np.diag(cov), 0.0))
-    denom = np.outer(se, se)
-    corr = np.divide(cov, denom, out=np.zeros_like(cov), where=denom > 0)
+    if not np.isfinite(sigma) or sigma <= 0:
+        raise ValueError("noise standard deviation must be finite and positive")
+
+    # Only the right singular vectors are needed. For the common n_obs >> n_param
+    # case, reduced SVD still returns a complete parameter-space basis.
+    _, singular, vt = np.linalg.svd(jacobian, full_matrices=False)
+    largest = float(singular[0]) if singular.size else 0.0
+    tolerance = largest * np.finfo(float).eps * max(jacobian.shape) * 10.0
+    rank = int(np.count_nonzero(singular > tolerance)) if largest > 0 else 0
+    estimable_basis = vt[:rank].T
+    n_params = jacobian.shape[1]
+
+    fisher = (jacobian.T @ jacobian) / sigma**2
+    fisher = 0.5 * (fisher + fisher.T)
+    if rank:
+        variance_scales = sigma**2 / singular[:rank]**2
+        covariance_estimable = (estimable_basis * variance_scales) @ estimable_basis.T
+    else:
+        covariance_estimable = np.zeros((n_params, n_params), dtype=float)
+    covariance_estimable = 0.5 * (covariance_estimable + covariance_estimable.T)
+
+    # A coordinate is individually estimable only if its projection on the
+    # Fisher null-space is numerically zero. Linear combinations can still be
+    # estimable even when every individual coordinate is not.
+    projector_estimable = estimable_basis @ estimable_basis.T
+    null_projection = np.clip(1.0 - np.diag(projector_estimable), 0.0, 1.0)
+    coordinate_estimable = null_projection <= 1e-8
+    se_estimable = np.sqrt(np.maximum(np.diag(covariance_estimable), 0.0))
+    se_log = se_estimable.copy()
+    se_log[~coordinate_estimable] = np.inf
+
+    corr = np.zeros_like(covariance_estimable)
+    finite = coordinate_estimable & np.isfinite(se_estimable) & (se_estimable > 0)
+    denom = np.outer(se_estimable, se_estimable)
+    valid = np.outer(finite, finite) & (denom > 0)
+    corr[valid] = covariance_estimable[valid] / denom[valid]
     corr = np.clip(0.5 * (corr + corr.T), -1.0, 1.0)
-    corr[np.diag_indices_from(corr)] = (se > 0).astype(float)
-    eig = np.maximum(np.linalg.eigvalsh(fim), 0.0)
-    tol = max(float(eig[-1]), 1.0) * np.finfo(float).eps * max(fim.shape) * 10
-    positive = eig[eig > tol]
-    condition = float(eig[-1] / eig[0]) if eig[0] > tol else float("inf")
+    corr[np.diag_indices_from(corr)] = finite.astype(float)
+
+    condition = (
+        float(singular[0] / singular[rank - 1])
+        if rank == n_params and rank > 0 else float("inf")
+    )
     return {
-        "se_log": se,
+        "se_log": se_log,
+        "se_log_estimable_subspace": se_estimable,
+        "coordinate_estimable": coordinate_estimable,
+        "nullspace_projection": null_projection,
         "corr": corr,
         "condition_number": condition,
-        "fim_eigenvalues": eig,
-        "fim_rank": int(positive.size),
-        "cov_log": cov,
+        "fim_eigenvalues": np.linalg.eigvalsh(fisher),
+        "fim_rank": rank,
+        "fim": fisher,
+        "identifiable_basis": estimable_basis,
+        "cov_log_estimable_subspace": covariance_estimable,
     }
 
 
