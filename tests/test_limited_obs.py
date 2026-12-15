@@ -17,6 +17,7 @@ from digital_twin.limited_obs import (
     process_model,
     static_reconstruction,
 )
+from digital_twin.parameter_subspace import estimate_parameter_subspace
 from digital_twin.twin import FutureAccessError
 
 SHAPE = (6, 5)
@@ -268,3 +269,78 @@ def test_identity_dynamics_and_no_process_noise_options():
     np.testing.assert_array_equal(tw.u, u0)
     np.testing.assert_allclose(tw.Om, om0)
     np.testing.assert_array_equal(tw.d, d0)
+
+
+def _synthetic_identifiability_records(include_heldout=True):
+    rng = np.random.default_rng(42)
+    ex = {}
+    long_values = np.array([
+        [0.00, 0.00, 0.00],
+        [0.10, 0.20, 0.20],
+        [-0.10, -0.20, -0.20],
+        [0.20, 0.10, 0.10],
+        [-0.20, -0.10, -0.10],
+    ])
+    for j, long_phi in enumerate(long_values, 1):
+        short_phi = long_phi + np.array([0.002, -0.002, 0.30])
+        ex[str(j)] = {"windows": {
+            "24": {"phi": short_phi.tolist(),
+                   "crlb_sd_log": [0.001, 0.0015, 0.002],
+                   "corr": np.eye(3).tolist()},
+            "76": {"phi": long_phi.tolist()},
+        }}
+    if include_heldout:
+        ex["99"] = {"windows": {
+            "24": {"phi": (rng.normal(size=3) * 100).tolist(),
+                   "crlb_sd_log": [100.0, 100.0, 100.0],
+                   "corr": np.eye(3).tolist()},
+            "76": {"phi": (rng.normal(size=3) * 100).tolist()},
+        }}
+    return {"experiments": ex}
+
+
+def test_identifiable_parameter_subspace_selects_stable_combinations_without_heldout_leakage():
+    setting = ObsSetting("full", "all")
+    ident = _synthetic_identifiability_records()
+    result = estimate_parameter_subspace(ident, [1, 2, 3, 4, 5], setting, SHAPE, 100.0)
+    without_heldout = estimate_parameter_subspace(
+        {"experiments": {k: v for k, v in ident["experiments"].items() if k != "99"}},
+        [1, 2, 3, 4, 5], setting, SHAPE, 100.0)
+    assert result["rank"] == 2
+    assert result["training_ids"] == [1, 2, 3, 4, 5]
+    np.testing.assert_allclose(
+        result["basis"] @ result["basis"].T,
+        without_heldout["basis"] @ without_heldout["basis"].T,
+        atol=1e-10)
+    assert all(result["directions"][i]["selected"] for i in (0, 1))
+    assert not result["directions"][2]["selected"]
+    np.testing.assert_allclose(result["basis"].T @ result["basis"], np.eye(2), atol=1e-10)
+
+
+def test_identifiable_subspace_filter_updates_only_allowed_parameter_combinations():
+    clim = toy_clim()
+    pm, phi0 = toy_pm(clim)
+    sd = np.array([0.2, 0.2, 0.1])
+    basis = np.array([[0.0], [1.0], [0.0]])
+    cfg = KFConfig(param_prior_sd=sd,
+                   param_bounds=(np.log([0.1, 0.01, 500]), np.log([10, 2, 1e4])),
+                   parameter_basis=basis)
+    twin = KalmanTwin(logistic_sim, clim, pm, phi0, 100.0, SHAPE, cfg)
+    twin.run(ObservationStream(frames(5) * 1.3, ObsSetting("all", "all"), 0, 3), [6, 9])
+    np.testing.assert_allclose(twin.phi[[0, 2]], phi0[[0, 2]], atol=1e-12)
+    assert np.isfinite(twin.phi).all()
+    assert np.linalg.eigvalsh(twin.Om).min() >= -1e-9
+    assert twin.Om.shape == (clim.basis.shape[1] + 3, clim.basis.shape[1] + 3)
+
+
+def test_identifiable_subspace_rejects_nonorthonormal_or_wrong_shape_basis():
+    clim = toy_clim()
+    pm, phi0 = toy_pm(clim)
+    with pytest.raises(ValueError, match="orthonormal"):
+        KalmanTwin(logistic_sim, clim, pm, phi0, 100.0, SHAPE,
+                   KFConfig(param_prior_sd=np.ones(3),
+                            parameter_basis=np.ones((3, 2))))
+    with pytest.raises(ValueError, match="shape"):
+        KalmanTwin(logistic_sim, clim, pm, phi0, 100.0, SHAPE,
+                   KFConfig(param_prior_sd=np.ones(3),
+                            parameter_basis=np.ones((2, 1))))
