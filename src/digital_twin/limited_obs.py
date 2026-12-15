@@ -415,23 +415,23 @@ class KalmanTwin:
         if len(self.shape) != 2 or any(v <= 0 for v in self.shape):
             raise ValueError("shape must contain two positive spatial dimensions")
         n_pix = int(np.prod(self.shape))
-        self.clim.means = np.asarray(self.clim.means, dtype=float)
-        self.clim.basis = np.asarray(self.clim.basis, dtype=float)
-        self.clim.lam = np.asarray(self.clim.lam, dtype=float)
-        self.clim.s_out = np.asarray(self.clim.s_out, dtype=float)
-        if self.clim.means.ndim != 2 or self.clim.means.shape[1] != n_pix:
+        clim_means = np.asarray(self.clim.means, dtype=float)
+        clim_basis = np.asarray(self.clim.basis, dtype=float)
+        clim_lam = np.asarray(self.clim.lam, dtype=float)
+        clim_s_out = np.asarray(self.clim.s_out, dtype=float)
+        if clim_means.ndim != 2 or clim_means.shape[1] != n_pix:
             raise ValueError("climatology mean shape is incompatible with the field shape")
-        if self.clim.basis.ndim != 2 or self.clim.basis.shape[0] != n_pix:
+        if clim_basis.ndim != 2 or clim_basis.shape[0] != n_pix:
             raise ValueError("climatology basis shape is incompatible with the field shape")
-        r = self.clim.basis.shape[1]
-        if self.clim.lam.shape != (r,) or self.clim.s_out.shape != (n_pix,):
+        r = clim_basis.shape[1]
+        if clim_lam.shape != (r,) or clim_s_out.shape != (n_pix,):
             raise ValueError("climatology variance shapes are inconsistent with its basis")
         if not all(np.all(np.isfinite(x)) for x in
-                   (self.clim.means, self.clim.basis, self.clim.lam, self.clim.s_out)):
+                   (clim_means, clim_basis, clim_lam, clim_s_out)):
             raise ValueError("climatology arrays must be finite")
-        if np.any(self.clim.lam < 0) or np.any(self.clim.s_out < 0):
+        if np.any(clim_lam < 0) or np.any(clim_s_out < 0):
             raise ValueError("climatology variances must be non-negative")
-        if not np.allclose(self.clim.basis.T @ self.clim.basis, np.eye(r), atol=1e-6):
+        if not np.allclose(clim_basis.T @ clim_basis, np.eye(r), atol=1e-6):
             raise ValueError("climatology basis columns must be orthonormal")
         if self.phi0.shape != (3,) or not np.all(np.isfinite(self.phi0)):
             raise ValueError("phi0 must contain three finite log-parameters")
@@ -460,6 +460,7 @@ class KalmanTwin:
                 raise ValueError("discrepancy model must be finite")
             if np.any(np.abs(self.pm.rho) >= 1.0) or np.any(self.pm.var_c < 0):
                 raise ValueError("discrepancy AR coefficients must be stable and variances non-negative")
+        self.clim_arrays = (clim_means, clim_basis, clim_lam, clim_s_out)
         self.subspace_mode = self.cfg.parameter_basis is not None
         needs_parameter_prior = self.subspace_mode or any(self.cfg.open_params)
         if needs_parameter_prior and self.cfg.param_prior_sd is None:
@@ -496,6 +497,10 @@ class KalmanTwin:
 
     # state ---------------------------------------------------------------
     def initialize(self, t: int = 0) -> None:
+        if isinstance(t, (bool, np.bool_)) or not isinstance(t, (int, np.integer)):
+            raise TypeError("initial frame t must be an integer")
+        if t < 0 or t >= self.clim.means.shape[0]:
+            raise IndexError("initial frame t is outside the training climatology")
         r, m, p = self.r, self.m, self.p
         self.u = self.clim.means[t].copy()
         self.c = self.pm.mu_c.copy() if m else np.zeros(0)
@@ -527,16 +532,41 @@ class KalmanTwin:
         return np.maximum(nxt, 0.0), c
 
     def _sensitivity(self, u, phi):
-        """Φᵀ ∂F/∂φ_i for the open parameters (one-sided finite differences)."""
+        """Φᵀ ∂F/∂φ_i, using bound-aware finite differences in log-parameter space."""
+        if self.pm.dynamics == "identity":
+            n_cols = 3 if self.subspace_mode else len(self.open)
+            return np.zeros((self.r, n_cols))
         shape = self.shape
+        phi = np.asarray(phi, dtype=float)
         base = np.asarray(self.sim(u.reshape(shape), phi, 1))[0].ravel()
         cols = []
         params = range(3) if self.subspace_mode else self.open
+        bounds = self.cfg.param_bounds
+        lo, hi = (bounds if bounds is not None else
+                  (np.full(3, -np.inf), np.full(3, np.inf)))
         for i in params:
-            ph = phi.copy()
-            ph[i] += self.cfg.fd_step
-            cols.append((np.asarray(self.sim(u.reshape(shape), ph, 1))[0].ravel() - base)
-                        / self.cfg.fd_step)
+            step = min(self.cfg.fd_step, max((hi[i] - lo[i]) / 2.0, 0.0))
+            can_forward = phi[i] + step <= hi[i]
+            can_backward = phi[i] - step >= lo[i]
+            if can_forward and can_backward:
+                plus, minus = phi.copy(), phi.copy()
+                plus[i] += step
+                minus[i] -= step
+                fp = np.asarray(self.sim(u.reshape(shape), plus, 1))[0].ravel()
+                fm = np.asarray(self.sim(u.reshape(shape), minus, 1))[0].ravel()
+                cols.append((fp - fm) / (2.0 * step))
+            elif can_forward:
+                plus = phi.copy()
+                plus[i] += step
+                fp = np.asarray(self.sim(u.reshape(shape), plus, 1))[0].ravel()
+                cols.append((fp - base) / step)
+            elif can_backward:
+                minus = phi.copy()
+                minus[i] -= step
+                fm = np.asarray(self.sim(u.reshape(shape), minus, 1))[0].ravel()
+                cols.append((base - fm) / step)
+            else:
+                cols.append(np.zeros_like(base))
         if not cols:
             return np.zeros((self.r, 0))
         jac_phi = self.clim.basis.T @ np.stack(cols, 1)
@@ -569,6 +599,16 @@ class KalmanTwin:
         self.k += 1
 
     def assimilate(self, idx: np.ndarray, y: np.ndarray) -> None:
+        idx = np.asarray(idx)
+        y = np.asarray(y, dtype=float)
+        if idx.ndim != 1 or not np.issubdtype(idx.dtype, np.integer) or idx.dtype == np.bool_:
+            raise TypeError("observation indices must be a one-dimensional integer array")
+        if idx.size == 0 or y.shape != idx.shape or not np.all(np.isfinite(y)):
+            raise ValueError("assimilation requires finite observations matching non-empty indices")
+        if idx.min() < 0 or idx.max() >= int(np.prod(self.shape)):
+            raise IndexError("observation index is outside the field")
+        if np.unique(idx).size != idx.size:
+            raise ValueError("observation indices must be unique")
         r, m, p = self.r, self.m, self.p
         U = np.zeros((idx.size, r + m + p))
         U[:, :r] = self.clim.basis[idx]
@@ -687,6 +727,14 @@ class KalmanTwin:
 
 def gaussian_interval_scores(mean, var, truth, obs_var):
     """Coverage and width of central 90 % Gaussian predictive intervals per horizon."""
+    mean, var, truth = (np.asarray(x, dtype=float) for x in (mean, var, truth))
+    if mean.shape != var.shape or mean.shape != truth.shape:
+        raise ValueError("mean, variance, and truth must have identical shapes")
+    if not np.all(np.isfinite(mean)) or not np.all(np.isfinite(truth)) \
+            or not np.all(np.isfinite(var)) or np.any(var < 0):
+        raise ValueError("predictive arrays must be finite and variance non-negative")
+    if not np.isfinite(obs_var) or obs_var < 0:
+        raise ValueError("obs_var must be finite and non-negative")
     sd = np.sqrt(var + obs_var)
     cov = np.mean(np.abs(truth - mean) <= Z90 * sd, axis=-1)
     return cov, 2 * Z90 * sd.mean(-1)
