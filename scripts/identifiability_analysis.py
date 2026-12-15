@@ -49,8 +49,11 @@ def local(fit, sigma: float) -> dict:
     sv = np.linalg.svd(j, compute_uv=False)
     _, _, vt = np.linalg.svd(j, full_matrices=False)
     stats = identifiability(fit, noise_sd=sigma)
-    threshold = max(float(sv[0]), 1.0) * np.finfo(float).eps * max(j.shape) * 10
-    condition = float(sv[0] / sv[-1]) if sv[-1] > threshold else float("inf")
+    rank = stats["fim_rank"]
+    condition = (
+        float(sv[0] / sv[rank - 1]) if rank == j.shape[1] and rank > 0
+        else float("inf")
+    )
     return {
         "singular_values": sv.tolist(),
         "condition_number": condition,
