@@ -245,6 +245,23 @@ def _solve_S(v, U, Om, D, Ud, M):
 def static_reconstruction(clim: Climatology, t: int, idx: np.ndarray, y: np.ndarray,
                           r_var: float) -> tuple[np.ndarray, np.ndarray]:
     """Posterior mean and pointwise variance of the field at frame t from (idx, y) only."""
+    if isinstance(t, (bool, np.bool_)) or not isinstance(t, (int, np.integer)):
+        raise TypeError("frame index t must be an integer")
+    if t < 0 or t >= clim.means.shape[0]:
+        raise IndexError("frame index t is outside the climatology")
+    idx = np.asarray(idx)
+    y = np.asarray(y, dtype=float)
+    n_pix = clim.means.shape[1]
+    if idx.ndim != 1 or not np.issubdtype(idx.dtype, np.integer) or idx.dtype == np.bool_:
+        raise TypeError("observation indices must be a one-dimensional integer array")
+    if y.shape != idx.shape or not np.all(np.isfinite(y)):
+        raise ValueError("observations must be finite and match the observation indices")
+    if idx.size and (idx.min() < 0 or idx.max() >= n_pix):
+        raise IndexError("observation index is outside the field")
+    if np.unique(idx).size != idx.size:
+        raise ValueError("observation indices must be unique")
+    if not np.isfinite(r_var) or r_var <= 0:
+        raise ValueError("observation variance r_var must be finite and positive")
     m = clim.means[t]
     U = clim.basis[idx]
     Om = np.diag(clim.lam)
@@ -360,6 +377,26 @@ class KFConfig:
     # parameter-mean updates and posterior information are restricted to this span.
     parameter_basis: np.ndarray | None = None
 
+    def __post_init__(self):
+        if len(self.open_params) != 3 or any(not isinstance(v, (bool, np.bool_))
+                                             for v in self.open_params):
+            raise ValueError("open_params must contain exactly three booleans")
+        if not isinstance(self.use_process_noise, (bool, np.bool_)):
+            raise TypeError("use_process_noise must be boolean")
+        if not np.isfinite(self.fd_step) or self.fd_step <= 0:
+            raise ValueError("fd_step must be finite and positive")
+        if self.param_prior_sd is not None:
+            sd = np.asarray(self.param_prior_sd, dtype=float)
+            if sd.shape != (3,) or not np.all(np.isfinite(sd)) or np.any(sd <= 0):
+                raise ValueError("param_prior_sd must contain three finite positive values")
+        if self.param_bounds is not None:
+            if len(self.param_bounds) != 2:
+                raise ValueError("param_bounds must be a (lower, upper) pair")
+            lo, hi = (np.asarray(v, dtype=float) for v in self.param_bounds)
+            if lo.shape != (3,) or hi.shape != (3,) or not np.all(np.isfinite(lo)) \
+                    or not np.all(np.isfinite(hi)) or np.any(lo >= hi):
+                raise ValueError("param_bounds must be finite ordered three-vectors")
+
 
 @dataclass
 class KalmanTwin:
@@ -373,7 +410,64 @@ class KalmanTwin:
     diagnostics: list = field(default_factory=list)
 
     def __post_init__(self):
+        self.phi0 = np.asarray(self.phi0, dtype=float)
+        self.shape = tuple(int(v) for v in self.shape)
+        if len(self.shape) != 2 or any(v <= 0 for v in self.shape):
+            raise ValueError("shape must contain two positive spatial dimensions")
+        n_pix = int(np.prod(self.shape))
+        self.clim.means = np.asarray(self.clim.means, dtype=float)
+        self.clim.basis = np.asarray(self.clim.basis, dtype=float)
+        self.clim.lam = np.asarray(self.clim.lam, dtype=float)
+        self.clim.s_out = np.asarray(self.clim.s_out, dtype=float)
+        if self.clim.means.ndim != 2 or self.clim.means.shape[1] != n_pix:
+            raise ValueError("climatology mean shape is incompatible with the field shape")
+        if self.clim.basis.ndim != 2 or self.clim.basis.shape[0] != n_pix:
+            raise ValueError("climatology basis shape is incompatible with the field shape")
+        r = self.clim.basis.shape[1]
+        if self.clim.lam.shape != (r,) or self.clim.s_out.shape != (n_pix,):
+            raise ValueError("climatology variance shapes are inconsistent with its basis")
+        if not all(np.all(np.isfinite(x)) for x in
+                   (self.clim.means, self.clim.basis, self.clim.lam, self.clim.s_out)):
+            raise ValueError("climatology arrays must be finite")
+        if np.any(self.clim.lam < 0) or np.any(self.clim.s_out < 0):
+            raise ValueError("climatology variances must be non-negative")
+        if not np.allclose(self.clim.basis.T @ self.clim.basis, np.eye(r), atol=1e-6):
+            raise ValueError("climatology basis columns must be orthonormal")
+        if self.phi0.shape != (3,) or not np.all(np.isfinite(self.phi0)):
+            raise ValueError("phi0 must contain three finite log-parameters")
+        if not np.isfinite(self.r_var) or self.r_var <= 0:
+            raise ValueError("r_var must be finite and positive")
+        if self.pm.dynamics not in {"identity", "fkpp"}:
+            raise ValueError("process dynamics must be 'identity' or 'fkpp'")
+        self.pm.Q_a = np.asarray(self.pm.Q_a, dtype=float)
+        self.pm.q_u = np.asarray(self.pm.q_u, dtype=float)
+        if self.pm.Q_a.shape != (r, r) or self.pm.q_u.shape != (n_pix,):
+            raise ValueError("process-noise shapes are incompatible with the field and POD")
+        if not np.all(np.isfinite(self.pm.Q_a)) or not np.all(np.isfinite(self.pm.q_u)) \
+                or np.any(self.pm.q_u < 0):
+            raise ValueError("process-noise values must be finite with non-negative variances")
+        if self.pm.m:
+            self.pm.disc_basis = np.asarray(self.pm.disc_basis, dtype=float)
+            self.pm.mu_c = np.asarray(self.pm.mu_c, dtype=float)
+            self.pm.rho = np.asarray(self.pm.rho, dtype=float)
+            self.pm.var_c = np.asarray(self.pm.var_c, dtype=float)
+            if self.pm.disc_basis.shape != (n_pix, self.pm.m) \
+                    or self.pm.mu_c.shape != (self.pm.m,) \
+                    or self.pm.rho.shape != (self.pm.m,) or self.pm.var_c.shape != (self.pm.m,):
+                raise ValueError("discrepancy model shapes are inconsistent")
+            if not all(np.all(np.isfinite(x)) for x in
+                       (self.pm.disc_basis, self.pm.mu_c, self.pm.rho, self.pm.var_c)):
+                raise ValueError("discrepancy model must be finite")
+            if np.any(np.abs(self.pm.rho) >= 1.0) or np.any(self.pm.var_c < 0):
+                raise ValueError("discrepancy AR coefficients must be stable and variances non-negative")
         self.subspace_mode = self.cfg.parameter_basis is not None
+        needs_parameter_prior = self.subspace_mode or any(self.cfg.open_params)
+        if needs_parameter_prior and self.cfg.param_prior_sd is None:
+            raise ValueError("param_prior_sd is required when parameter updates are enabled")
+        if self.cfg.param_bounds is not None:
+            lo, hi = (np.asarray(v, dtype=float) for v in self.cfg.param_bounds)
+            if np.any(self.phi0 < lo) or np.any(self.phi0 > hi):
+                raise ValueError("phi0 must lie inside the configured parameter bounds")
         if self.subspace_mode:
             basis = np.asarray(self.cfg.parameter_basis, dtype=float)
             if basis.ndim != 2 or basis.shape[0] != 3 or basis.shape[1] > 3:
