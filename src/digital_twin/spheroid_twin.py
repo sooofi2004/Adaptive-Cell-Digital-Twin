@@ -110,7 +110,8 @@ def fit_curve(r: np.ndarray, t: np.ndarray, model: str = "constant") -> np.ndarr
         ],
     }[model]
     x0 = np.clip(np.asarray(x0, dtype=float), lo + 1e-8, hi - 1e-8)
-    out = least_squares(lambda p: curve(r[0], p, t - t[0], model)[0] - r, x0, bounds=(lo, hi))
+    t_rel = t - t[0]
+    out = least_squares(lambda p: curve(r[0], p, t_rel, model)[0] - r, x0, bounds=(lo, hi))
     if not out.success or not np.all(np.isfinite(out.x)) or not np.isfinite(out.cost):
         raise RuntimeError(f"front-model fit failed: {out.message}")
     return out.x
@@ -183,30 +184,31 @@ def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean:
     rng = np.random.default_rng(seed)
     stream = ReplayStream(r[:, None])
     r0 = float(stream.reveal(0)[0])
+    t_rel = t - t[0]
     phi = _sample_truncated_prior(rng, prior_mean, prior_sd, n_members, lo, hi)
     traj = [{"frame": 0, "mean": phi.mean(0).tolist(), "sd": phi.std(0).tolist()}]
     out, last = {}, 0
     for k0 in origins:
         for k in range(last + 1, k0 + 1):
             y = stream.reveal(k)
-            pred = curve(r0, phi, [t[k]], model)
+            pred = curve(r0, phi, [t_rel[k]], model)
             phi = _reflect_bounds(analysis(phi, pred, y, obs_sd, rng, inflation), lo, hi)
             traj.append({"frame": k, "mean": phi.mean(0).tolist(), "sd": phi.std(0).tolist()})
         last = k0
         r_now = float(stream.get(k0)[0])
-        tf = t[k0 + 1:]
+        tf = t_rel[k0 + 1:]
         hist_start = max(0, k0 - 2)
         hist = np.array([float(stream.get(j)[0]) for j in range(hist_start, k0 + 1)])
-        hist_t = t[hist_start:k0 + 1]
+        hist_t = t_rel[hist_start:k0 + 1]
         slope = np.polyfit(hist_t, hist, 1)[0] if len(hist) > 1 else 0.0
-        ens = anchored_forecast(r_now, t[k0], phi, tf, model)
+        ens = anchored_forecast(r_now, t_rel[k0], phi, tf, model)
         truth = r[k0 + 1:]  # used for scoring only, never for assimilation
         noisy_ensemble = ens + rng.normal(0.0, obs_sd, ens.shape)
         lo_q, hi_q = np.quantile(noisy_ensemble, [0.05, 0.95], axis=0)
         forecasts = {
             "persistence": np.full(len(tf), r_now),
-            "linear": r_now + slope * (tf - t[k0]),
-            "offline": anchored_forecast(r_now, t[k0], prior_mean, tf, model)[0],
+            "linear": r_now + slope * (tf - t_rel[k0]),
+            "offline": anchored_forecast(r_now, t_rel[k0], prior_mean, tf, model)[0],
             "twin": ens.mean(0),
         }
         out[int(k0)] = {name: (np.abs(prediction - truth) / r0).tolist()
