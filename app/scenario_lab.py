@@ -338,7 +338,12 @@ def render_scenario_lab(cfg, exps, sim) -> None:
             )
             result["scenario_frames"] = trajectory.frames
             result["counterfactual_frames"] = counterfactual.frames
-            result["truth_phi_at_origin"] = trajectory.phi_by_step[origin_frame].copy()
+            # The field observed at frame k was produced by the step k-1 -> k.
+            # Do not score against an intervention that starts exactly at the origin:
+            # its effect has not yet appeared in the observations available to the Twin.
+            result["truth_phi_at_origin"] = trajectory.phi_by_step[
+                max(origin_frame - 1, 0)
+            ].copy()
             result["phi_by_step"] = trajectory.phi_by_step
             result["dx_um"] = float(dx_um)
             result["dt_h"] = DT_H
