@@ -1,0 +1,56 @@
+name: Application Integration
+
+on:
+  push:
+    branches: [research/hybrid-identifiability-twin]
+    paths:
+      - reports/APP_INTEGRATION_RUN_REQUEST.md
+  workflow_dispatch:
+    inputs:
+      include_mv3_images:
+        description: "Download MV3 images and run the real-image Track B Twin test (~0.85 GB)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-integration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install project, app and image dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,app,gbm]"
+      - name: Download and verify MDCK data
+        run: python scripts/download_datasets.py mdck
+      - name: Download and checksum-verify MV3 archive
+        if: github.event_name == 'push' || inputs.include_mv3_images
+        run: python scripts/download_datasets.py a549_mv3
+      - name: Run app and Track B integration tests
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: pytest -q -rs tests/test_app.py tests/test_spheroids.py
+      - name: Upload integration test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-integration-${{ github.run_id }}
+          path: |
+            .pytest_cache/
+          if-no-files-found: warn
+          retention-days: 14
