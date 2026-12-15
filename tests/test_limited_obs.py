@@ -344,3 +344,34 @@ def test_identifiable_subspace_rejects_nonorthonormal_or_wrong_shape_basis():
         KalmanTwin(logistic_sim, clim, pm, phi0, 100.0, SHAPE,
                    KFConfig(param_prior_sd=np.ones(3),
                             parameter_basis=np.ones((2, 1))))
+
+
+def test_identifiable_subspace_can_select_a_correlated_parameter_combination():
+    amplitude = 0.1 / np.sqrt(2.0 / 5.0)
+    long_values = amplitude * np.array([
+        [1, 0, 0], [-1, 0, 0], [0, 1, 0],
+        [0, -1, 0], [0, 0, 1], [0, 0, -1],
+    ], dtype=float)
+    stable = np.array([1.0, 1.0, 0.0]) / np.sqrt(2.0)
+    drifting = np.array([1.0, -1.0, 0.0]) / np.sqrt(2.0)
+    ex = {}
+    for j, long_phi in enumerate(long_values, 1):
+        short_phi = long_phi + 0.3 * drifting
+        ex[str(j)] = {"windows": {
+            "24": {
+                "phi": short_phi.tolist(),
+                "crlb_sd_log": [0.001, 0.001, 0.08],
+                "corr": [[1.0, -0.9, 0.0], [-0.9, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            },
+            "76": {"phi": long_phi.tolist()},
+        }}
+    result = estimate_parameter_subspace(
+        {"experiments": ex}, range(1, 7), ObsSetting("full", "all"), SHAPE, 100.0)
+    assert result["rank"] == 1
+    projector = result["basis"] @ result["basis"].T
+    np.testing.assert_allclose(projector, np.outer(stable, stable), atol=1e-8)
+    np.testing.assert_allclose(result["directions"][0]["median_window_drift_sd"], 0.0,
+                               atol=1e-8)
+    assert result["directions"][0]["selected"]
+    assert not result["directions"][1]["selected"]
+    assert not result["directions"][2]["selected"]
