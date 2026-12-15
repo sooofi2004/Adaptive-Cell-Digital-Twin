@@ -84,7 +84,9 @@ def model_patient(pt: dict) -> dict:
         if best is None or score > best["dice_whole"]:
             best = cand
     if best is None:
-        raise ValueError("none of the candidate infiltration lengths reached the target core volume")
+        raise ValueError(
+            "none of the candidate infiltration lengths reached the target core volume"
+        )
     c_full = up(best.pop("c"), seg.shape)
     vol = int(pt["standard_plan"].sum())
     pt["fkpp_plan"] = glioma.iso_volume_plan(c_full, vol, pt["t1c_bet_mask"] > 0)
