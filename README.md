@@ -57,12 +57,12 @@ forecast uncertainty, invasion indicators and JSON export. The latent simulated 
 used for scoring only; this is not a live microscope connection. See
 [docs/SCENARIO_SIMULATOR.md](docs/SCENARIO_SIMULATOR.md).
 
-**Reproducible Phase 8 evaluation.** On this branch, a commit whose message contains
-`[run-phase8]` starts an opt-in GitHub Actions job after the ordinary unit-test matrix
-passes. The job downloads and checksum-verifies all eight MDCK experiments, smoke-tests
-the Streamlit app, runs all leave-one-experiment-out folds and uploads the comparison
-tables as an artifact. It does not merge or modify `main`. Only the full evaluation can
-assess the 6-of-8 promotion criterion.
+**Reproducible Phase 8 evaluation.** Updating `reports/PHASE8_RUN_REQUEST.md` on
+`research/hybrid-identifiability-twin` triggers the dedicated Phase 8 workflow. It
+downloads and checksum-verifies all eight MDCK experiments, smoke-tests the Streamlit
+app, runs all leave-one-experiment-out folds and uploads comparison tables as an
+artifact. It does not merge or modify `main`. Only the full evaluation can assess
+the 6-of-8 promotion criterion.
 
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
