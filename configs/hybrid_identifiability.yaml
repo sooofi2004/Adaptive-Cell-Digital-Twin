@@ -1,0 +1,36 @@
+# Phase 8 extension: identifiable parameter-subspace assimilation.
+# This is a new extension protocol. It does not modify Phase 7's results or its
+# original pre-registered primary-candidate decision.
+base_protocol: configs/phase7_limited_obs.yaml
+method: kf_disc_subspace
+baseline: offline_static_corrected
+identifiability:
+  source: reports/experiments/phase3/identifiability.json
+  short_window: 24
+  long_window: 76
+  # Direction is kept only if both its scaled CRLB SD and median window drift
+  # are less than this fraction of the training-fold parameter spread.
+  ratio: 0.5
+parameter_coordinates:
+  physical_parameters: [log_D, log_r, log_K]
+  standardisation: divide_by_training_fold_between_experiment_sd
+  information_matrix: mean_fold_training_inverse_local_crlb_covariance
+  basis: orthonormal_eigenvectors_of_standardised_information
+  update: active_directions_only
+  frozen_complement: preserve_prior_mean_and_uncertainty
+evaluation:
+  outer_protocol: leave_one_experiment_out
+  experiments: 8
+  settings: [full, rand10, rand02, rows10, rand10_noisy, rand10_hourly, rand30_hourly]
+  seeds: [0, 1, 2]
+  full_observation_seed: [0]
+  output_dir: reports/experiments/hybrid_identifiability
+comparison:
+  baseline_artifacts: reports/experiments/phase7
+  baseline: offline_static_corrected
+  require_identical_observations_and_origins: true
+promotion:
+  minimum_experiments_better: 6
+  mean_rmse_must_be_lower: true
+  every_shared_seed_mean_must_be_lower: true
+  report_each_setting_and_horizon: true
