@@ -135,3 +135,31 @@ def test_operator_config_and_theta_scaler_reject_invalid_contracts():
         don.ThetaScaler(np.zeros(3), np.array([1.0, 0.0, 1.0]))
     with pytest.raises(ValueError):
         don.ThetaScaler(np.zeros(2), np.ones(2))
+
+
+
+def test_pod_rejects_invalid_rank_and_constant_snapshots():
+    import pytest
+
+    snapshots = np.random.default_rng(1).normal(size=(4, 3, 3))
+    with pytest.raises(ValueError):
+        fit_pod(snapshots, rank=4)
+    with pytest.raises(ValueError):
+        fit_pod(snapshots, rank=0)
+    with pytest.raises(ValueError):
+        fit_pod(np.ones((4, 3, 3)))
+    with pytest.raises(ValueError):
+        fit_pod(snapshots, energy=0.0)
+
+
+def test_pod_projection_and_reconstruction_validate_shapes():
+    import pytest
+
+    snapshots = np.random.default_rng(2).normal(size=(8, 4, 4))
+    pod = fit_pod(snapshots, rank=3)
+    with pytest.raises(ValueError):
+        pod.project(np.ones((4, 5)))
+    with pytest.raises(ValueError):
+        pod.reconstruct(np.ones((2, 4)))
+    with pytest.raises(ValueError):
+        pod.truncate(0)
