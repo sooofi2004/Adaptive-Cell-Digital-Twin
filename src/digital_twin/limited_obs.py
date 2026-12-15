@@ -428,7 +428,7 @@ class KalmanTwin:
                 self.phi[self.open] = raw
         MinvOm = np.linalg.solve(M, self.Om)
         Om_a = self.Om - self.Om @ (W - W @ MinvOm @ W) @ self.Om
-remove incorrect covariance projection        self.Om = 0.5 * (Om_a + Om_a.T)
+        self.Om = 0.5 * (Om_a + Om_a.T)
         diag_sinv = 1.0 / D - np.einsum("ij,jk,ik->i", Ud, MinvOm, Ud)
         self.d[idx] = np.maximum(self.d[idx] - self.d[idx] ** 2 * diag_sinv, 1e-9)
         ev = np.linalg.eigvalsh(self.Om)
