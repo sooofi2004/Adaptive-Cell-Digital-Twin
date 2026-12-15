@@ -27,6 +27,7 @@ from digital_twin.simulation import (
     Intervention,
     make_initial_condition,
     score_scenario_forecast,
+    scatter_observations,
     simulate_scenario,
     summarise_trajectory,
 )
@@ -128,8 +129,7 @@ def _run_scenario_twin(
         "mae": np.mean(np.abs(static_forecast - truth), axis=(1, 2)),
     }
 
-    observed_image = np.full(latent_frames.shape[1:], np.nan, dtype=float)
-    observed_image[idx] = values
+    observed_image = scatter_observations(latent_frames.shape[1:], idx, values)
     return {
         "latent_frames": latent_frames,
         "measured_frames": measured_frames,
@@ -141,7 +141,7 @@ def _run_scenario_twin(
         "static_var": static_var.reshape(latent_frames.shape[1:]),
         "analysis_mean": analysis_mean.reshape(latent_frames.shape[1:]),
         "analysis_var": analysis_var.reshape(latent_frames.shape[1:]),
-        "observed_image": observed_image.reshape(latent_frames.shape[1:]),
+        "observed_image": observed_image,
         "twin_scores": twin_scores,
         "static_scores": static_scores,
         "phi_prior": np.exp(fold.phi),
