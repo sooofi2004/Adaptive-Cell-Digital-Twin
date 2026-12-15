@@ -31,3 +31,47 @@ jobs:
       # so this job runs the synthetic, protocol and unit tests only.
       - name: Tests
         run: pytest -q -rs
+
+
+  phase8-evaluation:
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/research/hybrid-identifiability-twin' &&
+      contains(github.event.head_commit.message, '[run-phase8]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install project and dashboard
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,app]"
+      - name: Download and checksum-verify MDCK experiments
+        run: python scripts/download_datasets.py mdck
+      - name: Run scenario app smoke test
+        run: pytest -q tests/test_app.py
+      - name: Run full Phase 8 leave-one-experiment-out evaluation
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          PYTHONPATH=src python scripts/phase7_limited_obs.py \
+            --part main \
+            --extension-config configs/hybrid_identifiability.yaml \
+            --out-dir reports/experiments/hybrid_identifiability
+      - name: Compare with immutable Phase 7 baseline artifacts
+        run: |
+          PYTHONPATH=src python scripts/phase7_limited_obs.py \
+            --part summary \
+            --out-dir reports/experiments/hybrid_identifiability \
+            --baseline-dir reports/experiments/phase7
+      - name: Upload full evaluation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase8-mdck-full-${{ github.run_id }}
+          path: reports/experiments/hybrid_identifiability/
+          if-no-files-found: error
+          retention-days: 30
