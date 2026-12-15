@@ -118,3 +118,14 @@ def test_scenario_rejects_invalid_intervention():
             initial, PHI, 4, dx_um=DX,
             interventions=[Intervention(4, r_multiplier=0.5)],
         )
+
+
+def test_scatter_observations_maps_flat_indices_to_correct_two_dimensional_pixels():
+    from digital_twin.simulation import scatter_observations
+
+    image = scatter_observations((3, 4), np.array([0, 5, 11]), np.array([10.0, 20.0, 30.0]))
+    assert image.shape == (3, 4)
+    assert image[0, 0] == 10.0
+    assert image[1, 1] == 20.0
+    assert image[2, 3] == 30.0
+    assert np.isnan(image).sum() == 9
