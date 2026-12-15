@@ -40,8 +40,13 @@ def estimate_parameter_subspace(
     """
     if not 0.0 < ratio <= 1.0:
         raise ValueError("ratio must be in (0, 1]")
-    ids = [str(int(i)) for i in train_ids]
+    train_ids = [int(i) for i in train_ids]
+    if len(train_ids) < 2 or len(set(train_ids)) != len(train_ids):
+        raise ValueError("at least two distinct training experiment IDs are required")
+    ids = [str(i) for i in train_ids]
     ex = ident.get("experiments", {})
+    if not isinstance(ex, dict):
+        raise ValueError("identifiability input must contain an experiments mapping")
     missing = [key for key in ids if key not in ex]
     if missing:
         raise KeyError(f"identifiability records missing training experiments: {missing}")
@@ -54,10 +59,14 @@ def estimate_parameter_subspace(
     short_phi = np.asarray([
         ex[key]["windows"][str(short_window)]["phi"] for key in ids
     ], dtype=float)
-    if long_phi.shape[1:] != (3,) or short_phi.shape != long_phi.shape:
+    if long_phi.shape != (len(ids), 3) or short_phi.shape != long_phi.shape:
         raise ValueError("expected three log-parameters for every training experiment")
+    if not np.all(np.isfinite(long_phi)) or not np.all(np.isfinite(short_phi)):
+        raise ValueError("training parameter estimates must be finite")
 
     prior_sd = np.maximum(long_phi.std(axis=0, ddof=1), min_prior_sd)
+    if not np.all(np.isfinite(prior_sd)):
+        raise ValueError("training parameter spread must be finite")
     standardised_drift = (short_phi - long_phi) / prior_sd
 
     n_full = int(np.prod(shape))
@@ -68,6 +77,8 @@ def estimate_parameter_subspace(
         n_full * setting.every / n_observed
         * (noise_sd**2 + setting.sigma_add**2) / noise_sd**2
     )
+    if not np.isfinite(measurement_scale):
+        raise ValueError("observation-budget scaling is not finite")
 
     cov_z = []
     info_z = []
@@ -77,6 +88,13 @@ def estimate_parameter_subspace(
         corr = np.asarray(record.get("corr", np.eye(3)), dtype=float)
         if se.shape != (3,) or corr.shape != (3, 3):
             raise ValueError(f"invalid local identifiability shape for experiment {key}")
+        if not np.all(np.isfinite(se)) or np.any(se < 0) or not np.all(np.isfinite(corr)):
+            raise ValueError(f"non-finite or negative local uncertainty for experiment {key}")
+        if not np.allclose(corr, corr.T, atol=1e-6):
+            raise ValueError(f"local parameter correlation is not symmetric for experiment {key}")
+        corr = 0.5 * (corr + corr.T)
+        if np.linalg.eigvalsh(corr).min() < -1e-6:
+            raise ValueError(f"local parameter correlation is not positive semidefinite for {key}")
         cov_phi = np.outer(se, se) * corr
         scale = np.outer(prior_sd, prior_sd)
         cov = measurement_scale**2 * cov_phi / scale
@@ -127,7 +145,7 @@ def estimate_parameter_subspace(
         "prior_sd": prior_sd,
         "measurement_scale": float(measurement_scale),
         "directions": directions,
-        "training_ids": [int(i) for i in train_ids],
+        "training_ids": train_ids,
         "short_window": int(short_window),
         "long_window": int(long_window),
         "ratio": float(ratio),
