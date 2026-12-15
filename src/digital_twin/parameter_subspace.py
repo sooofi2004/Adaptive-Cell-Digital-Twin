@@ -38,9 +38,17 @@ def estimate_parameter_subspace(
     ident must be the per-experiment output of identifiability_analysis.py.
     The held-out experiment is never accessed: only train_ids are read.
     """
-    if not 0.0 < ratio <= 1.0:
-        raise ValueError("ratio must be in (0, 1]")
-    train_ids = [int(i) for i in train_ids]
+    if not np.isfinite(ratio) or not 0.0 < ratio <= 1.0:
+        raise ValueError("ratio must be finite and in (0, 1]")
+    if not np.isfinite(min_prior_sd) or min_prior_sd <= 0:
+        raise ValueError("min_prior_sd must be finite and positive")
+    if not np.isfinite(noise_sd) or noise_sd <= 0:
+        raise ValueError("noise_sd must be finite and positive")
+    raw_ids = list(train_ids)
+    if any(isinstance(i, (bool, np.bool_)) or not isinstance(i, (int, np.integer))
+           for i in raw_ids):
+        raise TypeError("training experiment IDs must be integers")
+    train_ids = [int(i) for i in raw_ids]
     if len(train_ids) < 2 or len(set(train_ids)) != len(train_ids):
         raise ValueError("at least two distinct training experiment IDs are required")
     ids = [str(i) for i in train_ids]
@@ -67,6 +75,8 @@ def estimate_parameter_subspace(
     prior_sd = np.maximum(long_phi.std(axis=0, ddof=1), min_prior_sd)
     if not np.all(np.isfinite(prior_sd)):
         raise ValueError("training parameter spread must be finite")
+    if not np.isfinite(min_prior_sd):
+        raise ValueError("minimum prior SD must be finite")
     standardised_drift = (short_phi - long_phi) / prior_sd
 
     n_full = int(np.prod(shape))
@@ -80,32 +90,28 @@ def estimate_parameter_subspace(
     if not np.isfinite(measurement_scale):
         raise ValueError("observation-budget scaling is not finite")
 
-    cov_z = []
-    info_z = []
+    scale = np.diag(prior_sd)
+    fisher_z = []
     for key in ids:
         record = ex[key]["windows"][str(short_window)]
-        se = np.asarray(record["crlb_sd_log"], dtype=float)
-        corr = np.asarray(record.get("corr", np.eye(3)), dtype=float)
-        if se.shape != (3,) or corr.shape != (3, 3):
-            raise ValueError(f"invalid local identifiability shape for experiment {key}")
-        if not np.all(np.isfinite(se)) or np.any(se < 0) or not np.all(np.isfinite(corr)):
-            raise ValueError(f"non-finite or negative local uncertainty for experiment {key}")
-        if not np.allclose(corr, corr.T, atol=1e-6):
-            raise ValueError(f"local parameter correlation is not symmetric for experiment {key}")
-        corr = 0.5 * (corr + corr.T)
-        if np.linalg.eigvalsh(corr).min() < -1e-6:
-            raise ValueError(f"local parameter correlation is not positive semidefinite for {key}")
-        cov_phi = np.outer(se, se) * corr
-        scale = np.outer(prior_sd, prior_sd)
-        cov = measurement_scale**2 * cov_phi / scale
-        cov = 0.5 * (cov + cov.T)
-        eig = np.linalg.eigvalsh(cov)
-        if eig[0] <= 0:
-            cov += np.eye(3) * (max(0.0, -float(eig[0])) + 1e-12)
-        cov_z.append(cov)
-        info_z.append(np.linalg.pinv(cov, rcond=1e-10))
+        if "fim" not in record:
+            raise ValueError(
+                "identifiability records lack Fisher matrices; rerun "
+                "scripts/identifiability_analysis.py with the current code"
+            )
+        fisher = np.asarray(record["fim"], dtype=float)
+        if fisher.shape != (3, 3) or not np.all(np.isfinite(fisher)):
+            raise ValueError(f"invalid Fisher matrix for experiment {key}")
+        fisher = 0.5 * (fisher + fisher.T)
+        eig = np.linalg.eigvalsh(fisher)
+        eig_scale = max(float(np.max(np.abs(eig))), np.finfo(float).tiny)
+        if eig[0] < -1e-8 * eig_scale:
+            raise ValueError(f"Fisher matrix is not positive semidefinite for {key}")
+        # FIM transforms by S_phi F S_phi, then information is reduced for
+        # fewer pixels, less frequent observations and additional measurement noise.
+        fisher_z.append(scale @ fisher @ scale / measurement_scale**2)
 
-    mean_information = np.mean(info_z, axis=0)
+    mean_information = np.mean(fisher_z, axis=0)
     mean_information = 0.5 * (mean_information + mean_information.T)
     eigenvalues, eigenvectors = np.linalg.eigh(mean_information)
     order = np.argsort(eigenvalues)[::-1]
@@ -118,9 +124,12 @@ def estimate_parameter_subspace(
         v = eigenvectors[:, j]
         drift = float(np.median(np.abs(standardised_drift @ v)))
         uncertainty = float(np.median([
-            np.sqrt(max(float(v @ cov @ v), 0.0)) for cov in cov_z
+            _directional_sd(fisher_i, v) for fisher_i in fisher_z
         ]))
-        keep = bool(drift < ratio and uncertainty < ratio and eigenvalues[j] > 0.0)
+        info_tolerance = max(float(eigenvalues[0]), np.finfo(float).tiny) \
+            * np.finfo(float).eps * 3 * 10
+        keep = bool(drift < ratio and uncertainty < ratio
+                    and eigenvalues[j] > info_tolerance)
         directions.append({
             "direction_standardised": v.tolist(),
             "information_eigenvalue": float(eigenvalues[j]),
@@ -144,6 +153,7 @@ def estimate_parameter_subspace(
         "rank": int(basis.shape[1]),
         "prior_sd": prior_sd,
         "measurement_scale": float(measurement_scale),
+        "mean_fisher_standardised": mean_information,
         "directions": directions,
         "training_ids": train_ids,
         "short_window": int(short_window),
