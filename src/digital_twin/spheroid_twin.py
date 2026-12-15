@@ -117,5 +117,15 @@ def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean:
             "twin": ens.mean(0),
         }
         out[int(k0)] = {m: (np.abs(f - truth) / r0).tolist() for m, f in forecasts.items()}
+        out[int(k0)].update({
+            "future_hours": tf.tolist(),
+            "truth_px": truth.tolist(),
+            "forecast_px": {name: np.asarray(value).tolist()
+                            for name, value in forecasts.items()},
+            "history_hours": t[: k0 + 1].tolist(),
+            "history_radius_px": r[: k0 + 1].tolist(),
+            "twin_lower90_px": lo_q.tolist(),
+            "twin_upper90_px": hi_q.tolist(),
+        })
         out[int(k0)]["twin_coverage90"] = float(np.mean((truth >= lo_q) & (truth <= hi_q)))
     return {"origins": out, "params": traj}

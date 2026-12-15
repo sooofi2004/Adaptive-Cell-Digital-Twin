@@ -88,7 +88,15 @@ python scripts/download_datasets.py mdck
 streamlit run app/streamlit_app.py
 \`\`\`
 
-The app contains separate Scenario simulator and Historical MDCK replay tabs.
+The app contains separate Track A (MDCK) scenario simulation and historical replay,
+a Track B MV3 spheroid-front Twin, and a Track C retrospective GBM benchmark.
+The Track B data are downloaded separately with:
+
+    python scripts/download_datasets.py a549_mv3
+
+Track B outputs remain in pixels because the image archive has no physical pixel
+calibration. Track C is a retrospective recurrence benchmark, not sequential Twin
+assimilation.
 
 ## Full evaluation
 

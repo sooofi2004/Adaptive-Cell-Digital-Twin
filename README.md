@@ -158,12 +158,19 @@ listed in [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). The
 PREDICT-GBM benchmark streams the archive one patient at a time and keeps nothing
 on disk (`python scripts/run_gbm_benchmark.py --max-patients 400`, about 1.7 h).
 
-Replay monitor (historical replay only):
+Research application (separate biological tracks):
 
-```bash
-pip install -e ".[app]"
-streamlit run app/streamlit_app.py
-```
+    pip install -e ".[app,gbm]"
+    python scripts/download_datasets.py mdck
+    # Optional: download the ~0.85 GB MV3 image archive for Track B
+    python scripts/download_datasets.py a549_mv3
+    streamlit run app/streamlit_app.py
+
+Track A runs the Fisher–KPP scenario laboratory and historical MDCK replay.
+Track B uses its separate pixel-radius observation model and front-kinetics EnKF;
+its MV3 image data are optional. Track C displays the checked-in PREDICT-GBM
+retrospective benchmark summary; this dataset design does not support sequential
+assimilation.
 
 ## Evaluation principles
 
