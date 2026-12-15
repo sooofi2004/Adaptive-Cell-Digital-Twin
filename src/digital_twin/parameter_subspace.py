@@ -114,10 +114,10 @@ def estimate_parameter_subspace(
             selected.append(v)
 
     if selected:
-        # Map unit directions in prior-standardised coordinates back to log-parameter
-        # coordinates, then orthonormalise without changing their span.
-        raw = np.diag(prior_sd) @ np.column_stack(selected)
-        basis, _ = np.linalg.qr(raw, mode="reduced")
+        # The filter uses prior-standardised coordinates q = (phi - phi0) / prior_sd.
+        # Keeping an orthonormal basis here makes the active and frozen complements
+        # independent under the unit Gaussian prior in q-space.
+        basis = np.column_stack(selected)
     else:
         basis = np.zeros((3, 0), dtype=float)
 
