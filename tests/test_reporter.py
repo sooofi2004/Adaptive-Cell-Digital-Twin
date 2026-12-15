@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from digital_twin.data import reporter as rp
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_parse_table_reads_labelled_blocks(tmp_path):
