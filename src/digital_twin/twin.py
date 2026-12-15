@@ -106,15 +106,32 @@ def operator_propagator(bundle) -> Propagator:
     """
     from .models import deeponet as don
 
-    H = bundle.horizon_frames
+    H = int(bundle.horizon_frames)
+    if H < 1:
+        raise ValueError("operator bundle horizon_frames must be positive")
     yy, xx = np.meshgrid(bundle.y_nd, bundle.x_nd, indexing="ij")
     grids = {h: jnp.asarray(np.stack([xx.ravel(), yy.ravel(), np.full(xx.size, h / H)], 1))
              for h in range(1, H + 1)}
     pred = jax.jit(don.predict)
 
     def run(fields, phis, n_frames):
+        fields = np.asarray(fields, dtype=float)
+        phis = np.asarray(phis, dtype=float)
+        if isinstance(n_frames, (bool, np.bool_)) or not isinstance(
+            n_frames, (int, np.integer)
+        ):
+            raise TypeError("n_frames must be an integer")
+        if n_frames < 0:
+            raise ValueError("n_frames must be non-negative")
+        if fields.ndim != 3 or fields.shape[1:] != bundle.pod.shape \
+                or not np.all(np.isfinite(fields)):
+            raise ValueError("fields must be a finite ensemble of fields on the operator grid")
+        if phis.shape != (fields.shape[0], 3) or not np.all(np.isfinite(phis)):
+            raise ValueError("phis must contain three finite log-parameters per ensemble member")
+        if n_frames == 0:
+            return np.empty((fields.shape[0], 0, *fields.shape[1:]), dtype=float)
         out, cur, done = [], np.maximum(fields, 0.0), 0
-        th = jnp.asarray(bundle.theta_scaler(np.asarray(phis)))
+        th = jnp.asarray(bundle.theta_scaler(phis))
         while done < n_frames:
             block = min(H, n_frames - done)
             a = jnp.asarray(bundle.coeffs(cur))
