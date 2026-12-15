@@ -63,8 +63,9 @@ class TrainConfig:
     diag_every: int = 500  # gradient-norm and validation interval (steps)
 
     def __post_init__(self):
-        for name, value in (("horizon_frames", self.horizon_frames), ("steps", self.steps),
-                            ("batch_inputs", self.batch_inputs), ("batch_points", self.batch_points)):
+        integer_options = (("horizon_frames", self.horizon_frames), ("steps", self.steps),
+                           ("batch_inputs", self.batch_inputs), ("batch_points", self.batch_points))
+        for name, value in integer_options:
             if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
                 raise TypeError(f"{name} must be an integer")
             if value < 1:
@@ -174,10 +175,14 @@ def train_operator(train: dict[int, MDCKExperiment], theta_fits: dict[int, np.nd
     for e in exps + list((val or {}).values()):
         density = np.asarray(e.density, dtype=float)
         if density.shape != shape or not np.all(np.isfinite(density)):
-            raise ValueError("all training and validation experiments must have the same finite grid shape")
+            raise ValueError(
+                "all training and validation experiments must share one finite grid shape"
+            )
         if np.asarray(e.x_um).shape != (shape[2],) or np.asarray(e.y_um).shape != (shape[1],) \
                 or np.asarray(e.t_h).shape != (shape[0],):
-            raise ValueError("experiment coordinates and timestamps must match its density dimensions")
+            raise ValueError(
+                "experiment coordinates and timestamps must match the density dimensions"
+            )
         if not np.all(np.isfinite(e.x_um)) or not np.all(np.isfinite(e.y_um)) \
                 or not np.all(np.isfinite(e.t_h)):
             raise ValueError("experiment coordinates and timestamps must be finite")
@@ -198,6 +203,9 @@ def train_operator(train: dict[int, MDCKExperiment], theta_fits: dict[int, np.nd
         raise ValueError("training and validation experiment IDs must be disjoint")
     if val and any(e.density.shape[0] <= cfg.horizon_frames for e in val.values()):
         raise ValueError("each validation experiment must contain a complete forecast horizon")
+    dt_h = float(dt_steps[0])
+    density_scale = float(max(np.max(e.density) for e in exps))
+    scales = Scales(length=DOMAIN_UM, time=cfg.horizon_frames * dt_h, density=density_scale)
     phis = np.stack([np.asarray(theta_fits[k], dtype=float) for k in train])
     if phis.shape != (len(train), 3) or not np.all(np.isfinite(phis)):
         raise ValueError("training parameter fits must be finite three-vectors")
