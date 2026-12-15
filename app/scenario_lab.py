@@ -8,6 +8,7 @@ measurements. This is not a live microscope connector or a clinical model.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -332,7 +333,9 @@ def render_scenario_lab(cfg, exps, sim) -> None:
 
     result = st.session_state.get("scenario_result")
     if result is None or result.get("signature") != signature:
-        st.info("Set the scenario controls and press Run digital twin scenario to generate results.")
+        st.info(
+            "Set the scenario controls and press Run digital twin scenario to generate results."
+        )
         return
 
     frames = result["scenario_frames"]
