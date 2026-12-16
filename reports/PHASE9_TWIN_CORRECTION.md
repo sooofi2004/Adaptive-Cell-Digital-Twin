@@ -1,6 +1,30 @@
 # Phase 9: nested Twin + horizon-aware correction
 
-Status: protocol and implementation committed; full evaluation result pending.
+Status (updated 2026-12-16, Phase 10): the full evaluation has run. Results below are
+copied from the workflow artifact (ID 16889071152, run 49545530354, evaluated code
+`8a8e8832`), preserved unchanged in `reports/experiments/phase9_artifact/`. The original
+status line read: "protocol and implementation committed; full evaluation result pending."
+
+## Result (from the workflow artifact)
+
+Primary RMSE in cells mm⁻² (Track A protocol). Baseline: `offline_rawframe_corrected` for
+full observations, `offline_static_corrected` for sparse observations.
+
+| setting | nested twin + correction | matched baseline | experiments better | promoted |
+|---|---|---|---|---|
+| full | 318.1 | 310.1 | 1/8 | no |
+| rand10 | 372.8 | 399.4 | 8/8 | yes |
+| rand02 | 414.5 | 434.9 | 7/8 | yes |
+| rows10 | 450.8 | 419.5 | 1/8 | no |
+| rand10_noisy | 411.7 | 420.6 | 4/8 | no |
+| rand10_hourly | 392.0 | 399.4 | 3/8 | no |
+| rand30_hourly | 360.0 | 379.2 | 5/8 | no |
+
+A non-zero correction was selected in 8/8 folds in every setting. The method is promoted
+for rand10 and rand02 only. D, r and K are fixed at the training-fold prior throughout, so
+this result is evidence about state assimilation plus residual correction, **not** evidence
+that the twin estimates D, r or K. Parameter estimation is investigated in
+`reports/PHASE10_PARAMETER_ESTIMATION.md`.
 
 ## Hypothesis
 
@@ -41,3 +65,4 @@ is selected in at least 6 of 8 folds. Selecting no correction is recorded as a
 valid negative result.
 
 No numerical claim will be made until the full workflow artifact is inspected.
+(Historical note, kept: the artifact has since been inspected; see "Result" above.)
