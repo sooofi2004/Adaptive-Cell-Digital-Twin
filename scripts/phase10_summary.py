@@ -374,7 +374,7 @@ def _external_baselines() -> pd.DataFrame:
     """Per-experiment primary metric of the historical Phase 7 and Phase 9 artifacts."""
     p9 = pd.read_csv(EXP / "phase9_artifact/per_experiment.csv")
     keep = ["offline_static", "offline_static_corrected", "offline_rawframe_corrected",
-            "twin_state_nested_corrected", "kf_state", "persistence"]
+            "twin_state_nested_corrected", "kf_state", "kf_state_subspace", "persistence"]
     p9 = p9[p9.method.isin(keep)].copy()
     p9["method"] = "hist:" + p9["method"]
     return p9.set_index(["setting", "method", "experiment"])
@@ -428,7 +428,9 @@ def _loo_summary() -> str:  # noqa: PLR0915
                         "spread-err corr": x["spread_error_corr"].mean(),
                         "param var share": x["param_var_share"].mean()})
             main.append(row)
-        for hm in ("hist:offline_static_corrected", "hist:twin_state_nested_corrected"):
+        for hm in ("hist:persistence", "hist:offline_static", "hist:kf_state_subspace",
+                   "hist:offline_static_corrected", "hist:offline_rawframe_corrected",
+                   "hist:twin_state_nested_corrected"):
             if (s, hm) in ext.index.droplevel(2).unique():
                 x = ext.loc[(s, hm)]
                 main.append({"setting": s, "method": hm, "RMSE": x["rmse"].mean(),
@@ -444,7 +446,8 @@ def _loo_summary() -> str:  # noqa: PLR0915
     pe.to_csv(loo_dir / "per_experiment.csv")
     hist = ext["rmse"].unstack("experiment")
     hist = hist[hist.index.get_level_values(1).isin(
-        ["hist:offline_static_corrected", "hist:twin_state_nested_corrected"])]
+        ["hist:offline_static_corrected", "hist:offline_rawframe_corrected",
+         "hist:twin_state_nested_corrected"])]
     pe_all = pd.concat([pe, hist]).sort_index()
     pe_all = pe_all[pe_all.index.get_level_values(0).isin(settings)]
     text += ["## Per held-out experiment (primary RMSE)", "", md(pe_all, 1), ""]
@@ -521,12 +524,15 @@ def _loo_summary() -> str:  # noqa: PLR0915
         row = {"setting": s, "folds with rank>0 at ≥½ origins": folds_a, "(a)": a,
                "candidate": c.mean(), "kf_state": b.mean(), "exps better": nb,
                "every seed": seeds_ok, "(b)": bcrit, "adaptation claimed": bool(a and bcrit)}
-        for hm in ("hist:offline_static_corrected", "hist:twin_state_nested_corrected"):
+        matched = ("hist:offline_rawframe_corrected" if s == "full"
+                   else "hist:offline_static_corrected")
+        for lab, hm in (("matched corrected baseline", matched),
+                        ("Phase 9 nested", "hist:twin_state_nested_corrected")):
             if (s, hm) in ext.index.droplevel(2).unique():
                 h = ext.loc[(s, hm)]["rmse"]
                 dd = (c - h.reindex(c.index)).dropna()
-                row[f"Δ vs {hm[5:]}"] = dd.mean()
-                row[f"better vs {hm[5:]}"] = int((dd < 0).sum())
+                row[f"Δ vs {lab}"] = dd.mean()
+                row[f"better vs {lab}"] = int((dd < 0).sum())
         prom.append(row)
     prom = pd.DataFrame(prom).set_index("setting")
     prom.to_csv(loo_dir / "promotion.csv")

@@ -278,11 +278,11 @@ def fig6(out, exp=3, origin=24, setting="full"):
         phi = np.linalg.solve(A_PSI, psi - B_PSI)
         preds[m] = np.asarray(sim(u0, phi, max(hs)))
     vmax = float(np.percentile(frames[origin + max(hs)], 99.5))
-    fig, axes = plt.subplots(len(hs), 4, figsize=(7.2, 3.9))
+    fig, axes = plt.subplots(len(hs), 4, figsize=(7.2, 4.4), layout="constrained")
     for r, h in enumerate(hs):
         obs = np.asarray(frames[origin + h])
-        tiles = [(obs, "observed"), (preds["kf_state"][h - 1], "fixed prior parameters"),
-                 (preds["twin_param_hier"][h - 1], "hierarchical adaptive")]
+        tiles = [(obs, "observed"), (preds["kf_state"][h - 1], "fixed parameters"),
+                 (preds["twin_param_hier"][h - 1], "adaptive (hier.)")]
         for c, (img, title) in enumerate(tiles):
             ax = axes[r, c]
             im = ax.imshow(img, vmin=0, vmax=vmax, cmap="viridis")
@@ -300,8 +300,8 @@ def fig6(out, exp=3, origin=24, setting="full"):
         ax.set_yticks([])
         if r == 0:
             ax.set_title("adaptive − fixed")
-        fig.colorbar(im2, ax=ax, fraction=0.046, pad=0.03)
-    fig.colorbar(im, ax=axes[:, :3], fraction=0.02, pad=0.02, label="cells mm⁻²")
+        fig.colorbar(im2, ax=ax, shrink=0.8, label="cells mm⁻²")
+    fig.colorbar(im, ax=axes[:, :3], location="bottom", shrink=0.5, label="cells mm⁻²")
     fig.savefig(out / "fig6_fields.png")
     return fig
 
@@ -394,7 +394,7 @@ def fig8(out):
     ax.set_xticks(x, ["full", "rand10", "hourly", "rand02", "rows10"], rotation=30)
     ax.set_ylabel("coverage of 90 % interval")
     ax.set_title("Synthetic parameter intervals")
-    ax.legend(loc="upper right", fontsize=7)
+    ax.legend(loc="upper left", fontsize=7)
     letter(ax, "b")
     fig.tight_layout()
     fig.savefig(out / "fig8_coverage.png")
