@@ -14,6 +14,12 @@ estimator:
   starts: [0.0, 1.5]            # multistart offsets (x prior SD) for convergence checks
   cluster_tile_pixels: 10       # cluster-robust sandwich: 10 x 10-pixel tiles, all frames
   informed_lambda_min: 1.0      # a direction is informed if data info >= prior info
+  # Amendment A1 (before any leave-one-out run; motivated by the synthetic benchmark only):
+  # window estimates inherit the error of the state they start from. The information used
+  # for gating and for the hierarchical prediction is (Cov_robust + Cov_IC)^-1, where
+  # Cov_IC is the spread of refits from initial states drawn from the state estimator's
+  # own analysis distribution (Kalman twin: mean + basis * chol(Omega) xi + sqrt(d) eps).
+  initial_state_samples: 4
   bounds: physics.fit_lower/fit_upper of configs/mdck.yaml (log space)
 
 hierarchical:
@@ -41,6 +47,10 @@ synthetic:
   geometry_sweep: [real_experiment_1_frame0, real_experiment_3_frame0, synthetic_circular]
   seeds: [0, 1, 2, 3]
   prior: {mean: [1000.0, 0.30, 3000.0], sd_log: [0.5, 0.5, 0.5]}
+  # Amendment A1 evaluation (post hoc, synthetic only): refits from 4 draws of the known
+  # initial-state error model for the medium-noise main cases, to check coverage of
+  # robust + initial-state uncertainty.
+  initial_state_samples: 4
   special_cases:
     k_unidentifiable: {initial_peak_fraction_of_K: 0.08, window: [0, 6]}
     exact_initial_state: {patterns: [full, rand10], ic_error: 0}

@@ -144,3 +144,24 @@ def test_streams_reject_negative_and_non_integer_indices(bad):
     rs.reveal(1)
     with pytest.raises(FutureAccessError):
         rs.get(bad)
+
+
+def test_initial_state_error_is_propagated_into_parameter_uncertainty():
+    from digital_twin.param_estimation import combined_information, initial_state_covariance
+
+    u0 = blob()
+    win = window(u0, TRUE, range(1, 7), 30.0, 0)
+    rng = np.random.default_rng(4)
+    samples = [np.maximum(u0 + rng.normal(0, 150, u0.shape), 0) for _ in range(5)]
+    fit = fit_window(SIM, win, 30.0, TRUE, np.full(3, 0.5), bounds=BOUNDS, tile=6)
+    cov_ic, ests = initial_state_covariance(SIM, win, 30.0, fit.phi, samples, TRUE,
+                                            np.full(3, 0.5), bounds=BOUNDS)
+    assert ests.shape == (5, 3) and np.all(np.isfinite(ests))
+    assert np.trace(cov_ic) > 0
+    info = combined_information(fit.cov_robust_phi, cov_ic)
+    # adding a PSD covariance can only remove information
+    assert np.all(np.linalg.eigvalsh(fit.info_robust_phi - info) > -1e-6 * np.abs(
+        np.linalg.eigvalsh(fit.info_robust_phi)).max())
+    exact = initial_state_covariance(SIM, win, 30.0, fit.phi, [u0, u0], TRUE, np.full(3, 0.5),
+                                     bounds=BOUNDS)[0]
+    np.testing.assert_allclose(exact, 0.0, atol=1e-10)      # no state uncertainty, no addition

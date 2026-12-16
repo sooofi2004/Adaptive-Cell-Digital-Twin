@@ -155,6 +155,8 @@ class WindowFit:
             }
         out["robust_over_naive_sd_phi"] = (np.asarray(out["robust"]["sd_phi"])
                                            / np.asarray(out["naive"]["sd_phi"])).tolist()
+        out["cov_robust_phi"] = self.cov_robust_phi.tolist()
+        out["cov_naive_phi"] = self.cov_naive_phi.tolist()
         return {"phi": self.phi.tolist(), "psi": self.psi.tolist(), "cost": self.cost,
                 "sigma_hat": self.sigma_hat, "n_obs": self.n_obs,
                 "jacobian_rank": self.jacobian_rank, "n_clusters": self.n_clusters,
@@ -181,11 +183,12 @@ def hac_meat(scores: np.ndarray, lag: int) -> np.ndarray:
 def fit_window(sim, win: WindowObs, sigma: float, prior_mean: np.ndarray,
                prior_sd: np.ndarray, *, bounds=None, weak: float = 10.0,
                starts: tuple = (0.0,), start_scale: float = 1.0,
-               tile: int = 10, seed: int = 0) -> WindowFit:
+               tile: int = 10, seed: int = 0, x0: np.ndarray | None = None) -> WindowFit:
     """Least-squares window estimate of φ with naive and robust uncertainty.
 
     ``starts`` are multipliers of ``start_scale · prior_sd`` along a seeded random
-    direction (0 = the prior mean), used to check convergence from different guesses.
+    direction (0 = the prior mean, or ``x0`` if given), used to check convergence from
+    different guesses.
     """
     res = _residual_fn(sim, win, sigma)
     res_j = jax.jit(res)
@@ -206,9 +209,10 @@ def fit_window(sim, win: WindowObs, sigma: float, prior_mean: np.ndarray,
     for a in starts:
         direction = rng.normal(size=3)
         direction /= np.linalg.norm(direction)
-        x0 = np.clip(m + a * start_scale * np.asarray(prior_sd) * direction, lo + 1e-9,
+        base = m if x0 is None else np.asarray(x0, float)
+        xs = np.clip(base + a * start_scale * np.asarray(prior_sd) * direction, lo + 1e-9,
                      hi - 1e-9)
-        out = least_squares(f, x0, jac=jf, bounds=(lo, hi), method="trf", x_scale="jac",
+        out = least_squares(f, xs, jac=jf, bounds=(lo, hi), method="trf", x_scale="jac",
                             xtol=1e-10, ftol=1e-10, gtol=1e-10, max_nfev=200)
         sols.append(out.x)
         costs.append(out.cost)
@@ -347,3 +351,35 @@ def profile_psi(sim, win: WindowObs, sigma: float, phi_hat: np.ndarray, i: int, 
         out.append(o.cost)
         start = o.x
     return np.asarray(out)
+
+
+def initial_state_covariance(sim, win: WindowObs, sigma: float, phi_hat: np.ndarray,
+                             u0_samples, prior_mean: np.ndarray, prior_sd: np.ndarray, *,
+                             bounds=None, weak: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
+    """Parameter covariance induced by uncertainty in the window's initial state.
+
+    A window estimate conditions on the state at the window start. When that state is an
+    analysis from sparse data, its error propagates into the parameters (synthetic
+    benchmark: log D biased by ~1 at 10 % random pixels while the observation-noise
+    uncertainty is ~0.15). Each sample in ``u0_samples`` is a draw from the state
+    estimator's own analysis distribution (never the truth); the window is refitted from
+    each, starting at ``phi_hat``. Returns (covariance of the refitted φ, the refitted φ).
+    """
+    ests = []
+    for u0 in u0_samples:
+        w = WindowObs(np.asarray(u0), win.steps, win.idx, win.y)
+        f = fit_window(sim, w, sigma, prior_mean, prior_sd, bounds=bounds, weak=weak,
+                       starts=(0.0,), tile=10_000, x0=phi_hat)
+        ests.append(f.phi)
+    ests = np.asarray(ests)
+    # refits are centred on their own mean; the realised initial-state error of the
+    # original fit is one more draw from the same distribution
+    cov = np.cov(ests.T, ddof=1) if len(ests) > 1 else np.zeros((3, 3))
+    return 0.5 * (cov + cov.T), ests
+
+
+def combined_information(cov_robust: np.ndarray, cov_initial: np.ndarray) -> np.ndarray:
+    """Information of the window estimate when observation-error (robust) and initial-state
+    contributions are added: (Cov_rob + Cov_IC)⁻¹."""
+    tot = 0.5 * (cov_robust + cov_initial + (cov_robust + cov_initial).T)
+    return np.linalg.pinv(tot, rcond=1e-12)

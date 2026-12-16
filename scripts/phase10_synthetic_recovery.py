@@ -106,10 +106,10 @@ def initial_field(case, exps, p10, dx):
     raise ValueError(case["geometry"])
 
 
-def run_case(case, ctx):
+def build_window(case, ctx):
+    """Truth, observations and the (erroneous) window-start state for one case."""
     p10, p7, exps, sim, sim_truth, dx, dt, bounds = ctx
     sy = p10["synthetic"]
-    est = p10["estimator"]
     D, r, K = sy["parameters"][case["params"]]
     phi_true = np.log([D, r, K])
     u0 = initial_field(case, exps, p10, dx)
@@ -139,6 +139,14 @@ def run_case(case, ctx):
     rms = 0.0 if case["ic"] == "exact" else sy["initial_state_error_rms"][case["pattern"]]
     start = np.maximum(traj[s] + smooth_error(u0.shape, rms, case["seed"]), 0.0)
     win = WindowObs(start, steps, idx, ys)
+    return win, phi_true, traj, noise, rms, K
+
+
+def run_case(case, ctx):
+    p10, p7, exps, sim, sim_truth, dx, dt, bounds = ctx
+    sy, est = p10["synthetic"], p10["estimator"]
+    win, phi_true, traj, noise, rms, K = build_window(case, ctx)
+    s, o = case["window"]
     pm = np.log(sy["prior"]["mean"])
     psd = np.asarray(sy["prior"]["sd_log"])
     t0 = time.time()
@@ -165,7 +173,75 @@ def run_case(case, ctx):
     return rec
 
 
-def main_part(args, p10):
+def ic_part(args, p10):
+    """Amendment A1 check: robust + initial-state uncertainty on the medium-noise main cases.
+
+    The initial-state draws come from the same error model as the realised error (smooth
+    field of the pattern's RMS) with different seeds; the estimator never sees the truth.
+    """
+    from digital_twin.param_estimation import (  # noqa: PLC0415
+        combined_information,
+        initial_state_covariance,
+    )
+    ctx = make_ctx(p10)
+    sy, est = p10["synthetic"], p10["estimator"]
+    allc = [c for c in cases(p10) if c["kind"] == "main" and c["noise"] == "medium"]
+    i, n = map(int, args.shard.split("/"))
+    todo = allc[i::n]
+    base = {}
+    for f in sorted(args.out_dir.glob("records_shard*.jsonl.gz")):
+        for rec in _read_jsonl(f):
+            base[rec["key"]] = rec
+    path = args.out_dir / f"ic_shard{i}of{n}.jsonl.gz"
+    done = {r["key"] for r in _read_jsonl(path)} if path.exists() else set()
+    pm, psd = np.log(sy["prior"]["mean"]), np.asarray(sy["prior"]["sd_log"])
+    t0 = time.time()
+    with gzip.open(path, "at") as f:
+        for j, case in enumerate(todo):
+            key = json.dumps(case, sort_keys=True)
+            if key in done:
+                continue
+            win, phi_true, traj, noise, rms, K = build_window(case, ctx)
+            phi_hat = np.asarray(base[key]["fit"]["phi"])
+            s = case["window"][0]
+            samples = [np.maximum(traj[s] + smooth_error(traj[s].shape, rms, 1000 + 97 * case[
+                "seed"] + m), 0.0) for m in range(sy["initial_state_samples"])]
+            cov_ic, ests = initial_state_covariance(
+                ctx[3], win, noise, phi_hat, samples, pm, psd, bounds=ctx[7],
+                weak=est["weak_prior_multiplier"])
+            refit = fit_window(ctx[3], win, noise, pm, psd, bounds=ctx[7],
+                               weak=est["weak_prior_multiplier"], starts=(0.0,),
+                               tile=est["cluster_tile_pixels"], x0=phi_hat)
+            cov_rob = refit.cov_robust_phi            # same optimum; full covariance
+            info = combined_information(cov_rob, cov_ic)
+            post = gated_update(phi_hat, info, pm, np.diag(psd**2), est["informed_lambda_min"])
+            f.write(json.dumps({"key": key, **case, "phi_true": phi_true.tolist(),
+                                "phi_hat": phi_hat.tolist(),
+                                "sd_ic_phi": np.sqrt(np.diag(cov_ic)).tolist(),
+                                "sd_total_phi": np.sqrt(np.diag(cov_rob + cov_ic)).tolist(),
+                                "ic_refits": ests.tolist(), "rank_total": post.rank,
+                                "posterior_phi": post.mean.tolist(),
+                                "posterior_sd_phi": np.sqrt(np.diag(post.cov)).tolist(),
+                                "commit": commit()}) + "\n")
+            f.flush()
+            if j % 20 == 0:
+                print(f"ic shard {i}/{n}: {j + 1}/{len(todo)} ({time.time() - t0:.0f}s)",
+                      flush=True)
+    print(f"ic shard {i}/{n} done ({time.time() - t0:.0f}s)")
+
+
+def _read_jsonl(path):
+    out = []
+    try:
+        with gzip.open(path, "rt") as f:
+            for line in f:
+                out.append(json.loads(line))
+    except EOFError:            # a shard that is still being written
+        pass
+    return out
+
+
+def make_ctx(p10):
     p7 = yaml.safe_load((ROOT / p10["observation_config"]).read_text())
     cfg = dtc.load_config(ROOT / p10["model_config"])
     exps, _ = dtc.setup(cfg, ROOT)
@@ -177,17 +253,18 @@ def main_part(args, p10):
     sim_truth = fk.make_simulator(dx, dt, n_sub * p10["synthetic"]["truth_substep_multiplier"],
                                   ph["pad_cells"])
     bounds = (np.log(ph["fit_lower"]), np.log(ph["fit_upper"]))
-    ctx = (p10, p7, exps, sim, sim_truth, dx, dt, bounds)
+    return (p10, p7, exps, sim, sim_truth, dx, dt, bounds)
+
+
+def main_part(args, p10):
+    ctx = make_ctx(p10)
     allc = cases(p10)
     i, n = map(int, args.shard.split("/"))
     todo = allc[i::n]
     out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"records_shard{i}of{n}.jsonl.gz"
-    done = set()
-    if path.exists():
-        with gzip.open(path, "rt") as f:
-            done = {json.loads(line)["key"] for line in f}
+    done = {r["key"] for r in _read_jsonl(path)} if path.exists() else set()
     c = commit()
     t0 = time.time()
     with gzip.open(path, "at") as f:
@@ -207,7 +284,7 @@ def main_part(args, p10):
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--part", required=True, choices=["main", "count", "summary"])
+    p.add_argument("--part", required=True, choices=["main", "ic", "count", "summary"])
     p.add_argument("--config", type=Path,
                    default=ROOT / "configs/phase10_parameter_estimation.yaml")
     p.add_argument("--out-dir", type=Path, default=OUT)
@@ -219,6 +296,8 @@ def main() -> None:
         print(len(cs), {k: sum(c["kind"] == k for c in cs) for k in {c["kind"] for c in cs}})
     elif args.part == "main":
         main_part(args, p10)
+    elif args.part == "ic":
+        ic_part(args, p10)
     else:
         import sys  # noqa: PLC0415
         sys.path.insert(0, str(Path(__file__).resolve().parent))
