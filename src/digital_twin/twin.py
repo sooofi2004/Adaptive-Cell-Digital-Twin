@@ -44,20 +44,38 @@ class ReplayStream:
     """Reveals frames of one experiment strictly in chronological order."""
 
     def __init__(self, frames: np.ndarray):
-        self._frames = frames
+        frames = np.asarray(frames)
+        if frames.ndim < 1:
+            raise ValueError("frames must have a time axis")
+        # Own an immutable-in-practice snapshot: callers must not be able to mutate
+        # unrevealed observations after the replay stream has been constructed.
+        self._frames = frames.copy()
         self._revealed = -1
 
     @property
     def n_frames(self) -> int:
         return self._frames.shape[0]
 
+    @staticmethod
+    def _validate_index(k: int, n_frames: int) -> int:
+        # Python and NumPy both accept negative indices, which would otherwise let
+        # get(-1) expose the final (future) frame before it has been revealed.
+        if isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer)):
+            raise TypeError("frame index must be an integer")
+        k = int(k)
+        if k < 0 or k >= n_frames:
+            raise IndexError(f"frame index {k} outside valid range [0, {n_frames})")
+        return k
+
     def reveal(self, k: int) -> np.ndarray:
+        k = self._validate_index(k, self.n_frames)
         if k < self._revealed:
             raise ValueError(f"frame {k} already passed (revealed up to {self._revealed})")
         self._revealed = k
         return self._frames[k].copy()
 
     def get(self, k: int) -> np.ndarray:
+        k = self._validate_index(k, self.n_frames)
         if k > self._revealed:
             raise FutureAccessError(f"frame {k} requested before reveal (now {self._revealed})")
         return self._frames[k].copy()
