@@ -318,7 +318,9 @@ def bivariate_predictive(past_train: np.ndarray, future_train: np.ndarray,
     denom = sp**2 + np.asarray(past_var, float)
     beta = rho_s * sf * sp / denom
     mean = mf + beta * (np.asarray(past_est, float) - mp)
-    var = np.maximum(sf**2 - beta**2 * denom, 0.0) + sf**2 / n
+    # β² (s_p² + v) = (ρ̃ s_f s_p)² / (s_p² + v): finite (0) when v = ∞ (uninformed)
+    explained = (rho_s * sf * sp) ** 2 / denom
+    var = np.maximum(sf**2 - explained, 0.0) + sf**2 / n
     return mean, var, {"rho": rho.tolist(), "rho_shrunk": rho_s.tolist(), "beta": beta.tolist(),
                        "mean_past": mp.tolist(), "mean_future": mf.tolist(),
                        "sd_past": sp.tolist(), "sd_future": sf.tolist()}

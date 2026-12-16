@@ -165,3 +165,15 @@ def test_initial_state_error_is_propagated_into_parameter_uncertainty():
     exact = initial_state_covariance(SIM, win, 30.0, fit.phi, [u0, u0], TRUE, np.full(3, 0.5),
                                      bounds=BOUNDS)[0]
     np.testing.assert_allclose(exact, 0.0, atol=1e-10)      # no state uncertainty, no addition
+
+
+def test_bivariate_predictive_with_uninformed_coordinate_is_finite():
+    rng = np.random.default_rng(2)
+    past = rng.normal(size=(7, 3))
+    fut = past + rng.normal(0, 0.1, size=(7, 3))
+    mean, var, info = bivariate_predictive(past, fut, np.zeros(3), np.array([0.01, np.inf, 0.0]))
+    assert np.all(np.isfinite(mean)) and np.all(np.isfinite(var))
+    assert info["beta"][1] == 0.0
+    np.testing.assert_allclose(mean[1], fut[:, 1].mean())
+    sf = fut[:, 1].std(ddof=1)
+    np.testing.assert_allclose(var[1], sf**2 + sf**2 / 7)
