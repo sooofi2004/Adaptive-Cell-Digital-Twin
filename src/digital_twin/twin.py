@@ -58,6 +58,8 @@ class ReplayStream:
         return self._frames[k].copy()
 
     def get(self, k: int) -> np.ndarray:
+        if isinstance(k, bool) or not isinstance(k, int | np.integer) or k < 0:
+            raise FutureAccessError(f"invalid frame index {k!r}")
         if k > self._revealed:
             raise FutureAccessError(f"frame {k} requested before reveal (now {self._revealed})")
         return self._frames[k].copy()
