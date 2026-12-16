@@ -61,9 +61,26 @@ def laplacian(u, dx):
     return (p[2:, 1:-1] + p[:-2, 1:-1] + p[1:-1, 2:] + p[1:-1, :-2] - 4.0 * u) / dx**2
 
 
-def stable_substeps(dt: float, dx: float, d_max: float, r_max: float) -> int:
-    """Explicit-Euler substeps per output interval for diffusivity ≤ d_max, rate ≤ r_max."""
-    h = min(0.9 * dx**2 / (4.0 * d_max), 0.5 / r_max)
+def stable_substeps(dt: float, dx: float, d_max: float, r_max: float,
+                    safety: float = 0.9) -> int:
+    """Explicit-Euler substeps per output interval for diffusivity ≤ d_max, rate ≤ r_max.
+
+    With a = h·D/dx², one forward-Euler step of the five-point scheme is
+
+        u_i' = u_i (1 − 4a + h r (1 − u_i/K)) + a Σ_neighbours u_j.
+
+    For 0 ≤ u ≤ K everywhere this is a convex-type combination that stays in [0, K]
+    (discrete maximum principle) iff h (4 D/dx² + r) ≤ 1. Separate limits on the
+    diffusion and reaction steps are not enough: before Phase 10 the rule
+    h = min(0.9 dx²/(4 D_max), 0.5/r_max) allowed h (4 D_max/dx² + r_max) = 1.035 on the
+    87.6 µm Track A grid, so densities could exceed K at the edge of the supported
+    range (Phase 10 report §3). ``safety`` < 1 keeps a margin.
+    """
+    if dt <= 0 or dx <= 0 or d_max <= 0 or r_max < 0 or not 0 < safety <= 1:
+        raise ValueError("dt, dx, d_max must be positive, r_max >= 0, 0 < safety <= 1")
+    h = safety / (4.0 * d_max / dx**2 + r_max)
+    if r_max > 0:
+        h = min(h, 0.5 / r_max)
     return int(np.ceil(dt / h))
 
 

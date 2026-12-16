@@ -1,0 +1,89 @@
+# Phase 10 — parameter estimation, identifiability and the parameter-adaptive twin (Track A).
+# Pre-registered: committed before the synthetic benchmark, the real-data identifiability
+# run and the leave-one-experiment-out evaluation. Deviations after a run must be listed
+# in reports/PHASE10_PARAMETER_ESTIMATION.md.
+
+model_config: configs/mdck.yaml
+protocol_config: configs/track_a_protocol.yaml
+observation_config: configs/phase7_limited_obs.yaml      # settings, masks, seeds (unchanged)
+
+estimator:
+  coordinates: front            # psi = (log c, log l, log K), c = 2 sqrt(D r), l = sqrt(D/r)
+  window_frames: 12             # estimation window [o - 12, o] (4 h); origin 6 uses [0, 6]
+  weak_prior_multiplier: 10     # LS regulariser: prior SD x 10 (keeps the problem well posed)
+  starts: [0.0, 1.5]            # multistart offsets (x prior SD) for convergence checks
+  cluster_tile_pixels: 10       # cluster-robust sandwich: 10 x 10-pixel tiles, all frames
+  informed_lambda_min: 1.0      # a direction is informed if data info >= prior info
+  # Amendment A1 (before any leave-one-out run; motivated by the synthetic benchmark only):
+  # window estimates inherit the error of the state they start from. The information used
+  # for gating and for the hierarchical prediction is (Cov_robust + Cov_IC)^-1, where
+  # Cov_IC is the spread of refits from initial states drawn from the state estimator's
+  # own analysis distribution (Kalman twin: mean + basis * chol(Omega) xi + sqrt(d) eps).
+  initial_state_samples: 4
+  bounds: physics.fit_lower/fit_upper of configs/mdck.yaml (log space)
+
+hierarchical:
+  # Per front coordinate, training experiments' full-frame window fits give (past, future)
+  # pairs: past = [o - 12, o], future = [o, 76]. The held-out past estimate predicts its
+  # future coordinate through the training bivariate normal (correlation shrunk by 0.5).
+  correlation_shrinkage: 0.5
+  training_fit_initial_state: recorded frame at the window start (training data only)
+
+synthetic:
+  grid: [50, 50]                # Track A grid, dx = 87.6 um, dt = 20 min, 12-cell padding
+  truth_substep_multiplier: 4   # truth integrated with 4x finer time steps (no inverse crime)
+  parameters:                   # (D um^2/h, r 1/h, K cells/mm^2)
+    typical:   [1200.0, 0.30, 3000.0]
+    fast:      [400.0, 0.60, 2500.0]
+    diffusive: [3000.0, 0.15, 3500.0]
+  noise_sd: {low: 50.0, medium: 141.0, high: 300.0}
+  patterns: [full, rand10, rand02, rows10, rand10_hourly]
+  windows: [[0, 12], [24, 36], [0, 36]]          # (start, origin) frames
+  # Initial-state error at the window start: smooth random field with the RMS of the
+  # Phase 7 state-twin origin reconstruction for that pattern (cells/mm^2).
+  initial_state_error_rms: {full: 42.0, rand10: 228.0, rand02: 294.0, rows10: 351.0,
+                            rand10_hourly: 270.0}
+  geometry_main: real_experiment_1_frame0
+  geometry_sweep: [real_experiment_1_frame0, real_experiment_3_frame0, synthetic_circular]
+  seeds: [0, 1, 2, 3]
+  prior: {mean: [1000.0, 0.30, 3000.0], sd_log: [0.5, 0.5, 0.5]}
+  # Amendment A1 evaluation (post hoc, synthetic only): refits from 4 draws of the known
+  # initial-state error model for the medium-noise main cases, to check coverage of
+  # robust + initial-state uncertainty.
+  initial_state_samples: 4
+  special_cases:
+    k_unidentifiable: {initial_peak_fraction_of_K: 0.08, window: [0, 6]}
+    exact_initial_state: {patterns: [full, rand10], ic_error: 0}
+    misspecified_time_varying_r: {r_start: 0.45, r_end: 0.15, windows: [[0, 12], [24, 36], [48, 60]]}
+
+real_identifiability:
+  sliding_windows: [[0, 12], [12, 24], [24, 36], [36, 48], [48, 60], [60, 76]]
+  growing_windows: [[0, 12], [0, 24], [0, 48], [0, 76]]
+  profile_grid_halfwidth: 1.0   # +/- 1 in each front coordinate, 13 points
+  block_bootstrap: {replicates: 30, block_frames: 4, experiments: [1, 3], window: [0, 24]}
+
+loo:
+  settings: "all seven of configs/phase7_limited_obs.yaml; seeds 0-2 (full setting: seed 0)"
+  state_estimator: kf_state                # Phase 7 state twin, fixed training-prior parameters
+  methods:
+    kf_state: fixed training-prior parameters (recomputed with the Phase 10 solver)
+    twin_pop_future: population mean of training future-window fits; no individual update
+    twin_param_window: gated posterior of the past window, used for the future (ablation)
+    twin_param_all: ungated past-window least-squares estimate used for the future (ablation)
+    twin_param_hier: hierarchical prediction of future-window parameters from the gated
+                     past-window estimate (PRIMARY CANDIDATE)
+  forecast_variance: kf_state variance + parameter variance propagated by finite differences
+  comparison_artifacts:
+    phase7: reports/experiments/phase7 (offline_static_corrected, offline_rawframe_corrected)
+    phase9: GitHub artifact 16889071152 (twin_state_nested_corrected), copied to
+            reports/experiments/phase9_artifact for per-experiment and per-horizon tables
+
+promotion:
+  # Parameter adaptation is claimed for a setting only if all hold for twin_param_hier:
+  #  (a) informed rank > 0 at >= half of the origins in >= 6/8 folds,
+  #  (b) lower mean primary RMSE than kf_state (same state estimate), better in >= 6/8
+  #      experiments and for every seed,
+  #  (c) it is also reported against the strongest matched baselines (Phase 7 corrected,
+  #      Phase 9 nested twin-correction); predictive superiority over those is a separate claim.
+  min_folds: 6
+  # A nested correction on top of twin_param_hier is run only if (b) holds in >= 2 settings.

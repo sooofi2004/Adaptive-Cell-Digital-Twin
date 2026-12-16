@@ -72,6 +72,24 @@ inner validation, and scores the outer held-out experiment once. See
 [configs/phase9_twin_corrected.yaml](configs/phase9_twin_corrected.yaml) and
 [reports/PHASE9_TWIN_CORRECTION.md](reports/PHASE9_TWIN_CORRECTION.md).
 
+**Phase 9 result.** The full run is complete (artifact preserved in
+`reports/experiments/phase9_artifact/`). The nested twin + correction is promoted for
+rand10 (372.8 vs 399.4, 8/8 folds) and rand02 (414.5 vs 434.9, 7/8) only; not for full
+(318.1 vs 310.1), rows10, noisy or hourly settings. D, r and K are fixed in this method,
+so it is not evidence that the twin estimates them.
+
+**Phase 10 (parameter estimation).** A bug in the explicit step rule (the discrete
+maximum principle was violated at the edge of the parameter range) is fixed and covered
+by 15 numerical tests; forecasts move by ≤ 0.3 %. A windowed estimator with
+cluster-robust uncertainty, initial-state uncertainty and prior/data gating recovers
+D, r, K from an exact initial field, but from the twin's estimated field D and r are
+biased in opposite directions; only the front speed c = 2√(Dr) is robust. On the real
+MDCK data the parameters are determined within a window but drift in time in every
+experiment, and past-window estimates do not predict future c or ℓ. The pre-registered
+parameter-adaptive twin is promoted in none of 7 settings. Phase 8's rank zero came
+from that drift and from independent-pixel information that was 9–24× too optimistic. See
+[reports/PHASE10_PARAMETER_ESTIMATION.md](reports/PHASE10_PARAMETER_ESTIMATION.md).
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
@@ -84,7 +102,9 @@ Negative results are reported as such:
   sign of the proliferation sensitivity.
 - **Scheduling.** Information-based schedules give no gain over uniform ones.
 - **Parameter updates.** Sequential parameter updates do not improve MDCK forecasts.
-  D cannot be learned from 20-min frames, and r and K drift with the model misfit. Details, tables and figures are in
+  D cannot be learned from 20-min frames, and r and K drift with the model misfit.
+  Phase 10 confirms this with a leakage-free leave-one-out test of a hierarchical,
+  gated parameter-adaptive twin (no setting promoted). Details, tables and figures are in
 [reports/RESEARCH_REPORT.md](reports/RESEARCH_REPORT.md). A section-by-section
 account against the original project specification is in
 [docs/SPEC_COMPLIANCE.md](docs/SPEC_COMPLIANCE.md).
@@ -157,6 +177,19 @@ protocol-v2 experiment's commit, configuration, seed, command, run time and hard
 listed in [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md). The
 PREDICT-GBM benchmark streams the archive one patient at a time and keeps nothing
 on disk (`python scripts/run_gbm_benchmark.py --max-patients 400`, about 1.7 h).
+
+Phase 10 parameter estimation (about 6 h on two cores in total; section 9 of the report
+gives each step):
+
+```bash
+pytest tests/test_numerics_fkpp.py tests/test_param_estimation.py
+PYTHONPATH=src python scripts/phase10_synthetic_recovery.py --part main --shard 0/2  # and 1/2
+PYTHONPATH=src python scripts/phase10_synthetic_recovery.py --part ic --shard 0/1
+for p in windows loo_fits bootstrap profiles; do
+  PYTHONPATH=src python scripts/phase10_identifiability.py --part $p; done
+PYTHONPATH=src python scripts/phase10_loo.py --part main     # all settings, folds, seeds
+PYTHONPATH=src python scripts/phase10_summary.py all && PYTHONPATH=src python scripts/phase10_figures.py
+```
 
 Research application (separate biological tracks):
 

@@ -46,6 +46,12 @@ added:
 - `tests/test_limited_obs.py`;
 - `configs/phase7_limited_obs.yaml`.
 
+Phase 10 added `src/digital_twin/param_estimation.py`, `scripts/phase10_*.py`,
+`tests/test_numerics_fkpp.py`, `tests/test_param_estimation.py` and
+`configs/phase10_parameter_estimation.yaml`, and changed `stable_substeps` in
+`src/digital_twin/physics/fisher_kpp.py` and the index guards in `limited_obs.py` and
+`twin.py`.
+
 No file in the repository contains code copied from the original repository.
 
 ## Third-party dependencies

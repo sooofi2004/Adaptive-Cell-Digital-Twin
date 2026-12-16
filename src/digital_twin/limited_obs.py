@@ -124,6 +124,10 @@ class ObservationStream:
         self._revealed = k
 
     def observe(self, k: int):
+        if isinstance(k, bool) or not isinstance(k, int | np.integer) or k < 0:
+            # A negative index would read from the end of the private array, i.e. the
+            # last (unrevealed) frame.
+            raise FutureAccessError(f"invalid observation index {k!r}")
         if k > self._revealed:
             raise FutureAccessError(f"observation {k} requested before reveal "
                                     f"(now {self._revealed})")
