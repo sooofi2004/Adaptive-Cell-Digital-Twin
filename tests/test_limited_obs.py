@@ -98,6 +98,55 @@ def test_stream_refuses_future_and_unobserved_frames_give_none():
         st.reveal(2)
 
 
+@pytest.mark.parametrize("index", [-1, -12, 12])
+def test_observation_stream_rejects_invalid_frame_indices(index):
+    st = ObservationStream(frames(), ObsSetting("all", "all"), 0, 1)
+    st.reveal(0)
+    with pytest.raises(IndexError):
+        st.observe(index)
+    with pytest.raises(IndexError):
+        st.reveal(index)
+
+
+@pytest.mark.parametrize("index", [1.5, "2", True])
+def test_observation_stream_requires_integer_frame_indices(index):
+    st = ObservationStream(frames(), ObsSetting("all", "all"), 0, 1)
+    with pytest.raises(TypeError):
+        st.reveal(index)
+    st.reveal(0)
+    with pytest.raises(TypeError):
+        st.observe(index)
+
+
+def test_observation_stream_owns_snapshot_and_returns_independent_values():
+    source = frames()
+    original = source[4].copy()
+    st = ObservationStream(source, ObsSetting("all", "all"), 0, 1)
+    source[4] = -999.0
+    st.reveal(4)
+    idx, values = st.observe(4)
+    values[:] = 0.0
+    _, again = st.observe(4)
+    np.testing.assert_array_equal(again, original.ravel())
+    np.testing.assert_array_equal(idx, np.arange(N))
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"pattern": "invalid"},
+    {"pattern": "random", "fraction": 0.0},
+    {"pattern": "random", "fraction": 1.1},
+    {"every": 0},
+    {"every": 1.5},
+    {"row_step": 0},
+    {"sigma_add": -1.0},
+])
+def test_observation_settings_reject_invalid_configuration(kwargs):
+    args = {"name": "test", "pattern": "all"}
+    args.update(kwargs)
+    with pytest.raises((TypeError, ValueError)):
+        ObsSetting(**args)
+
+
 # ------------------------------------------------------------------ reconstruction
 
 def dense_posterior(clim, t, idx, y, r_var):
@@ -220,6 +269,41 @@ def test_process_model_recovers_ar1_coefficient():
     assert np.allclose(pm.Q_a, pm.Q_a.T) and np.linalg.eigvalsh(pm.Q_a).min() >= -1e-12
 
 
+def test_process_model_zero_variance_discrepancy_has_finite_ar_coefficient():
+    clim = toy_clim()
+    constant = np.ones((5, N), dtype=float) * np.linspace(1.0, 2.0, N)
+    pm = process_model([constant, constant.copy()], clim.basis, "fkpp", n_disc=1)
+    assert np.all(np.isfinite(pm.rho))
+    np.testing.assert_array_equal(pm.rho, np.zeros(1))
+    assert np.all(np.isfinite(pm.Q_a)) and np.all(np.isfinite(pm.q_u))
+
+
+def test_identity_dynamics_has_zero_parameter_sensitivity():
+    clim = toy_clim()
+    _, phi = toy_pm(clim)
+    pm = ProcessModel("identity", np.eye(clim.basis.shape[1]), np.ones(N))
+    cfg = KFConfig(open_params=(True, True, True),
+                   param_prior_sd=np.array([0.2, 0.2, 0.1]))
+    twin = KalmanTwin(logistic_sim, clim, pm, phi, 100.0, SHAPE, cfg)
+    twin.initialize(0)
+    np.testing.assert_array_equal(twin._sensitivity(twin.u, twin.phi),
+                                  np.zeros((clim.basis.shape[1], 3)))
+
+
+def test_kalman_twin_zero_horizon_and_origin_validation():
+    twin = make_twin()
+    twin.initialize(0)
+    mean, var = twin.forecast(0)
+    assert mean.shape == var.shape == (0, N)
+    stream = ObservationStream(frames(T=12), ObsSetting("all", "all"), 0, 1)
+    out = make_twin().run(stream, [11])
+    assert out[11][0].shape == out[11][1].shape == (0, N)
+    with pytest.raises(IndexError):
+        make_twin().run(ObservationStream(frames(), ObsSetting("all", "all"), 0, 1), [-1])
+    with pytest.raises(IndexError):
+        make_twin().run(ObservationStream(frames(), ObsSetting("all", "all"), 0, 1), [12])
+
+
 def test_parameters_without_gate_stay_fixed_and_open_ones_respect_bounds():
     tw = make_twin(open_=(False, False, False))
     tw.run(ObservationStream(frames(5), ObsSetting("a", "all"), 0, 1), [6])
@@ -284,9 +368,12 @@ def _synthetic_identifiability_records(include_heldout=True):
     for j, long_phi in enumerate(long_values, 1):
         short_phi = long_phi + np.array([0.002, -0.002, 0.30])
         ex[str(j)] = {"windows": {
-            "24": {"phi": short_phi.tolist(),
-                   "crlb_sd_log": [0.001, 0.0015, 0.002],
-                   "corr": np.eye(3).tolist()},
+            "24": {
+                "phi": short_phi.tolist(),
+                "crlb_sd_log": [0.001, 0.0015, 0.002],
+                "corr": np.eye(3).tolist(),
+                "fim": np.diag(1.0 / np.square([0.001, 0.0015, 0.002])).tolist(),
+            },
             "76": {"phi": long_phi.tolist()},
         }}
     if include_heldout:
@@ -362,6 +449,10 @@ def test_identifiable_subspace_can_select_a_correlated_parameter_combination():
                 "phi": short_phi.tolist(),
                 "crlb_sd_log": [0.001, 0.001, 0.08],
                 "corr": [[1.0, -0.9, 0.0], [-0.9, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                "fim": (
+                    1e6 * np.outer(stable, stable)
+                    + (1.0 / 0.08**2) * np.diag([0.0, 0.0, 1.0])
+                ).tolist(),
             },
             "76": {"phi": long_phi.tolist()},
         }}
@@ -375,3 +466,12 @@ def test_identifiable_subspace_can_select_a_correlated_parameter_combination():
     assert result["directions"][0]["selected"]
     assert not result["directions"][1]["selected"]
     assert not result["directions"][2]["selected"]
+
+
+
+def test_directional_crlb_is_infinite_for_a_fisher_null_direction():
+    from digital_twin.parameter_subspace import _directional_sd
+
+    fisher = np.diag([100.0, 0.0, 25.0])
+    assert np.isclose(_directional_sd(fisher, np.array([1.0, 0.0, 0.0])), 0.1)
+    assert np.isinf(_directional_sd(fisher, np.array([0.0, 1.0, 0.0])))

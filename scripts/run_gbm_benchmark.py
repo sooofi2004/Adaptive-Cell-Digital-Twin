@@ -65,18 +65,32 @@ def model_patient(pt: dict) -> dict:
     zz, yy, xx = np.ogrid[: core.shape[0], : core.shape[1], : core.shape[2]]
     r2 = (zz - centre[0]) ** 2 + (yy - centre[1]) ** 2 + (xx - centre[2]) ** 2
     c0 = jnp.asarray(np.where(brain, np.exp(-r2 / 4.0), 0.0).astype(np.float32))
-    best = None
+    best, failed_lambdas = None, []
     for lam in LAMBDAS_MM:
-        c, t = glioma.make_grower(d_rel, 2.0, lam, C_CORE)(c0, int(core.sum()))
+        try:
+            c, t = glioma.make_grower(d_rel, 2.0, lam, C_CORE)(c0, int(core.sum()))
+        except ValueError as err:
+            # A parameter candidate that cannot match the target core volume by the
+            # model's time limit is invalid; continue to the remaining lambda values.
+            failed_lambdas.append({"lambda_mm": lam, "reason": str(err)})
+            continue
         c = np.asarray(c)
         score = glioma.dice(c >= C_EDEMA, whole)
+        if not np.isfinite(score):
+            failed_lambdas.append({"lambda_mm": lam, "reason": "undefined whole-tumour Dice"})
+            continue
         cand = {"lambda_mm": lam, "t_rho": float(t), "dice_whole": score,
                 "dice_core": glioma.dice(c >= C_CORE, core), "c": c}
         if best is None or score > best["dice_whole"]:
             best = cand
+    if best is None:
+        raise ValueError(
+            "none of the candidate infiltration lengths reached the target core volume"
+        )
     c_full = up(best.pop("c"), seg.shape)
     vol = int(pt["standard_plan"].sum())
     pt["fkpp_plan"] = glioma.iso_volume_plan(c_full, vol, pt["t1c_bet_mask"] > 0)
+    best["failed_lambda_candidates"] = failed_lambdas
     return best
 
 
