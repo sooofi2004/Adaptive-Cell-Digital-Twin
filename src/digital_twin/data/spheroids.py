@@ -22,7 +22,7 @@ background is smooth). Two radii are derived:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +32,14 @@ from scipy import ndimage as ndi
 CONDITIONS = {"control": "MV3_Ctrl", "mmp_inhibitor": "MV3_MMP",
               "tgf_beta": "TGF-beta full stack"}
 FRAME_H = 1.0
+QC_CATEGORIES = (
+    "valid",
+    "possible_biological_disintegration",
+    "segmentation_failure",
+    "out_of_field_or_edge_clipping",
+    "focus_or_illumination_failure",
+    "uncertain_manual_review",
+)
 
 
 @dataclass(frozen=True)
@@ -40,6 +48,16 @@ class SpheroidSeries:
     spheroid: str
     frames: np.ndarray  # (T, ny, nx) uint8
     t_h: np.ndarray
+    dataset_id: str = "a549_mv3_spheroids"
+    source_doi: str = "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c"
+    source_version: str = "2024"
+    cell_line: str = "MV3"
+    matrix_type: str = "collagen"
+    matrix_concentration_mg_ml: float | None = 2.4
+    experiment_id: str = "unknown"
+    pixel_size_um: float | None = None
+    frame_paths: tuple[str, ...] = ()
+    licence: str = "CC BY 4.0"
 
     def __post_init__(self):
         if self.condition not in CONDITIONS or not isinstance(self.spheroid, str) \
@@ -57,6 +75,62 @@ class SpheroidSeries:
             raise ValueError("frame times must be finite, strictly increasing and match frames")
         object.__setattr__(self, "frames", frames.astype(np.uint8, copy=True))
         object.__setattr__(self, "t_h", times.copy())
+        if self.pixel_size_um is not None and (
+            not np.isfinite(self.pixel_size_um) or self.pixel_size_um <= 0
+        ):
+            raise ValueError("pixel_size_um must be positive when provided")
+
+
+@dataclass(frozen=True)
+class FrameObservation:
+    """Structured per-frame phenotype observation with uncertainty and QC flags."""
+
+    frame_index: int
+    t_h: float
+    r_core_px: float
+    r_extent90_px: float
+    rho_core: float
+    rho_extent: float
+    dispersion_gap: float
+    sigma_core_px: float
+    sigma_extent_px: float
+    sigma_rho_core: float
+    sigma_rho_extent: float
+    n_components: int
+    edge_clipped: bool
+    extent_censored: bool
+    focus_score: float
+    mean_intensity: float
+    qc_flag: str
+    source_image: str = ""
+    dataset_id: str = "a549_mv3_spheroids"
+    cell_line: str = "MV3"
+    matrix_type: str = "collagen"
+    matrix_concentration_mg_ml: float | None = 2.4
+    treatment: str = ""
+    experiment_id: str = "unknown"
+    spheroid_id: str = ""
+    pixel_size_um: float | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class SeriesQC:
+    """Documented QC classification replacing binary radius-drop exclusion."""
+
+    category: str
+    usable_for_twin: bool
+    reason: str
+    core_drop_fraction: float
+    max_drop_frame: int | None
+    extent_retained_at_drop: float | None
+    edge_clipped_frames: int
+
+    def __post_init__(self):
+        if self.category not in QC_CATEGORIES:
+            raise ValueError(f"unknown QC category {self.category!r}")
 
 
 def load_series(root: str | Path, condition: str, spheroid: str) -> SpheroidSeries:
@@ -71,7 +145,13 @@ def load_series(root: str | Path, condition: str, spheroid: str) -> SpheroidSeri
     if not files:
         raise FileNotFoundError(f"no images in {folder}")
     frames = np.stack([np.asarray(Image.open(f).convert("L")) for f in files])
-    return SpheroidSeries(condition, spheroid, frames, np.arange(len(files)) * FRAME_H)
+    return SpheroidSeries(
+        condition,
+        spheroid,
+        frames,
+        np.arange(len(files)) * FRAME_H,
+        frame_paths=tuple(str(f) for f in files),
+    )
 
 
 def list_spheroids(root: str | Path, condition: str) -> list[str]:
@@ -195,3 +275,241 @@ def quality_check(radius: np.ndarray, max_drop: float = 0.15) -> tuple[bool, str
         k = int(np.argmax(drop)) + 1
         return False, f"radius drops {drop.max():.0%} of R0 at frame {k}"
     return True, "ok"
+
+
+def _focus_laplacian_var(gray: np.ndarray) -> float:
+    g = np.asarray(gray, dtype=float)
+    lap = (
+        g[2:, 1:-1] + g[:-2, 1:-1] + g[1:-1, 2:] + g[1:-1, :-2] - 4.0 * g[1:-1, 1:-1]
+    )
+    return float(np.var(lap))
+
+
+def classify_series_qc(
+    r_core_px: np.ndarray,
+    r_extent_px: np.ndarray,
+    n_components: np.ndarray | None = None,
+    edge_clipped: np.ndarray | None = None,
+    focus_scores: np.ndarray | None = None,
+    max_drop: float = 0.15,
+    extent_retain_ratio: float = 0.85,
+) -> SeriesQC:
+    """Classify a spheroid series without discarding real biological disintegration."""
+    rc = np.asarray(r_core_px, dtype=float)
+    re = np.asarray(r_extent_px, dtype=float)
+    if rc.ndim != 1 or re.shape != rc.shape or rc.size < 2:
+        raise ValueError("core and extent radii must be matching 1-D arrays of length >= 2")
+    if np.any(~np.isfinite(rc)) or np.any(~np.isfinite(re)) or np.any(rc <= 0) or np.any(re <= 0):
+        return SeriesQC(
+            category="segmentation_failure",
+            usable_for_twin=False,
+            reason="non-finite or non-positive radius measurement",
+            core_drop_fraction=float("nan"),
+            max_drop_frame=None,
+            extent_retained_at_drop=None,
+            edge_clipped_frames=int(np.sum(edge_clipped)) if edge_clipped is not None else 0,
+        )
+
+    n_clipped = int(np.sum(edge_clipped)) if edge_clipped is not None else 0
+    if focus_scores is not None:
+        fs = np.asarray(focus_scores, dtype=float)
+        if np.any(fs < 1.0):
+            return SeriesQC(
+                category="focus_or_illumination_failure",
+                usable_for_twin=False,
+                reason="near-zero spatial focus variance detected",
+                core_drop_fraction=0.0,
+                max_drop_frame=None,
+                extent_retained_at_drop=None,
+                edge_clipped_frames=n_clipped,
+            )
+
+    drops = -np.diff(rc) / rc[0]
+    max_drop_val = float(np.max(drops))
+    drop_frame = int(np.argmax(drops)) + 1
+    if max_drop_val > max_drop:
+        ext_ratio = float(re[drop_frame] / re[0])
+        # Frame-1 large drop without extent retention usually indicates t=0 artefact
+        if drop_frame == 1 and ext_ratio < extent_retain_ratio:
+            return SeriesQC(
+                category="segmentation_failure",
+                usable_for_twin=False,
+                reason=f"abrupt {max_drop_val:.0%} core drop at frame 1 without extent retention",
+                core_drop_fraction=max_drop_val,
+                max_drop_frame=drop_frame,
+                extent_retained_at_drop=ext_ratio,
+                edge_clipped_frames=n_clipped,
+            )
+        # Real biological disintegration: core shrinks while dispersed extent remains high
+        comp_increase = (
+            n_components is not None and int(n_components[drop_frame]) > int(n_components[0])
+        )
+        if ext_ratio >= extent_retain_ratio or comp_increase:
+            return SeriesQC(
+                category="possible_biological_disintegration",
+                usable_for_twin=True,
+                reason=(
+                    f"core drops {max_drop_val:.0%} at frame {drop_frame} while extent ratio is "
+                    f"{ext_ratio:.2f} (retained dispersal)"
+                ),
+                core_drop_fraction=max_drop_val,
+                max_drop_frame=drop_frame,
+                extent_retained_at_drop=ext_ratio,
+                edge_clipped_frames=n_clipped,
+            )
+        return SeriesQC(
+            category="segmentation_failure",
+            usable_for_twin=False,
+            reason=f"core drops {max_drop_val:.0%} at frame {drop_frame} with collapsed extent",
+            core_drop_fraction=max_drop_val,
+            max_drop_frame=drop_frame,
+            extent_retained_at_drop=ext_ratio,
+            edge_clipped_frames=n_clipped,
+        )
+
+    if n_clipped > rc.size // 2:
+        return SeriesQC(
+            category="out_of_field_or_edge_clipping",
+            usable_for_twin=True,
+            reason=f"extent reaches field-of-view margin in {n_clipped}/{rc.size} frames",
+            core_drop_fraction=max(0.0, max_drop_val),
+            max_drop_frame=drop_frame if max_drop_val > 0 else None,
+            extent_retained_at_drop=None,
+            edge_clipped_frames=n_clipped,
+        )
+
+    return SeriesQC(
+        category="valid",
+        usable_for_twin=True,
+        reason="ok",
+        core_drop_fraction=max(0.0, max_drop_val),
+        max_drop_frame=drop_frame if max_drop_val > 0 else None,
+        extent_retained_at_drop=None,
+        edge_clipped_frames=n_clipped,
+    )
+
+
+def extract_frame_observations(
+    frames: np.ndarray,
+    t_h: np.ndarray | None = None,
+    *,
+    window: int = 7,
+    k: float = 3.0,
+    q: float = 0.9,
+    margin: int = 10,
+    k_perturbations: tuple[float, ...] = (-0.5, 0.0, 0.5),
+    min_sigma_px: float = 0.5,
+    series: SpheroidSeries | None = None,
+) -> tuple[list[FrameObservation], SeriesQC]:
+    """Extract core/extent radii, threshold-perturbation uncertainty, censoring, and QC."""
+    frames = np.asarray(frames)
+    if frames.ndim != 3 or frames.shape[0] < 2:
+        raise ValueError("extract_frame_observations requires (T>=2, ny, nx) frames")
+    t_arr = (
+        np.arange(frames.shape[0], dtype=float) * FRAME_H
+        if t_h is None
+        else np.asarray(t_h, dtype=float)
+    )
+    if t_arr.shape != (frames.shape[0],):
+        raise ValueError("t_h must match number of frames")
+
+    ny, nx = frames.shape[1:]
+    inner = np.ones((ny, nx), dtype=bool)
+    if margin > 0:
+        inner[:margin] = inner[-margin:] = False
+        inner[:, :margin] = inner[:, -margin:] = False
+
+    mask0 = occupied_mask(frames[0], window=window, k=k)
+    if not mask0.any():
+        raise ValueError("frame zero has no connected spheroid mask")
+    cy, cx = ndi.center_of_mass(mask0)
+    yy, xx = np.mgrid[:ny, :nx]
+    dist = np.hypot(yy - cy, xx - cx)
+
+    r_core = np.empty(frames.shape[0], dtype=float)
+    r_ext = np.empty(frames.shape[0], dtype=float)
+    sig_core = np.empty(frames.shape[0], dtype=float)
+    sig_ext = np.empty(frames.shape[0], dtype=float)
+    n_comps = np.empty(frames.shape[0], dtype=int)
+    clipped = np.zeros(frames.shape[0], dtype=bool)
+    focus = np.empty(frames.shape[0], dtype=float)
+    means = np.empty(frames.shape[0], dtype=float)
+
+    border_ring = np.zeros((ny, nx), dtype=bool)
+    ring_w = max(margin + 2, 2)
+    border_ring[:ring_w, :] = border_ring[-ring_w:, :] = True
+    border_ring[:, :ring_w] = border_ring[:, -ring_w:] = True
+
+    for i, f in enumerate(frames):
+        tex = textured(f, window=window, k=k)
+        mask = ndi.binary_fill_holes(ndi.binary_closing(tex, iterations=3))
+        _, n_c = ndi.label(mask)
+        n_comps[i] = int(n_c)
+        occ = occupied_mask(f, window=window, k=k)
+        r_core[i] = float(np.sqrt(occ.sum() / np.pi))
+        d_in = dist[tex & inner]
+        r_ext[i] = float(np.quantile(d_in, q)) if d_in.size else 0.0
+        clipped[i] = bool(np.any(tex & border_ring))
+        focus[i] = _focus_laplacian_var(f)
+        means[i] = float(np.mean(f))
+
+        # Threshold-sensitivity uncertainty
+        c_samples, e_samples = [], []
+        for dk in k_perturbations:
+            kk = max(0.5, k + dk)
+            occ_p = occupied_mask(f, window=window, k=kk)
+            c_samples.append(float(np.sqrt(occ_p.sum() / np.pi)))
+            tex_p = textured(f, window=window, k=kk)
+            dp = dist[tex_p & inner]
+            e_samples.append(float(np.quantile(dp, q)) if dp.size else r_ext[i])
+        sig_core[i] = max(float(np.std(c_samples)), min_sigma_px)
+        sig_ext[i] = max(float(np.std(e_samples)), min_sigma_px)
+
+    qc = classify_series_qc(r_core, r_ext, n_components=n_comps, edge_clipped=clipped, focus_scores=focus)
+    r0_c = max(r_core[0], 1e-6)
+    r0_e = max(r_ext[0], 1e-6)
+    rho_c = r_core / r0_c
+    rho_e = r_ext / r0_e
+    sig_rho_c = sig_core / r0_c
+    sig_rho_e = sig_ext / r0_e
+
+    obs_list: list[FrameObservation] = []
+    for i in range(frames.shape[0]):
+        gap = float(np.log(max(rho_e[i], 1e-6) / max(rho_c[i], 1e-6)))
+        obs_list.append(
+            FrameObservation(
+                frame_index=i,
+                t_h=float(t_arr[i]),
+                r_core_px=float(r_core[i]),
+                r_extent90_px=float(r_ext[i]),
+                rho_core=float(rho_c[i]),
+                rho_extent=float(rho_e[i]),
+                dispersion_gap=gap,
+                sigma_core_px=float(sig_core[i]),
+                sigma_extent_px=float(sig_ext[i]),
+                sigma_rho_core=float(sig_rho_c[i]),
+                sigma_rho_extent=float(sig_rho_e[i]),
+                n_components=int(n_comps[i]),
+                edge_clipped=bool(clipped[i]),
+                extent_censored=bool(clipped[i]),
+                focus_score=float(focus[i]),
+                mean_intensity=float(means[i]),
+                qc_flag=qc.category,
+                source_image=(
+                    series.frame_paths[i]
+                    if series is not None and i < len(series.frame_paths)
+                    else ""
+                ),
+                dataset_id=series.dataset_id if series is not None else "a549_mv3_spheroids",
+                cell_line=series.cell_line if series is not None else "MV3",
+                matrix_type=series.matrix_type if series is not None else "collagen",
+                matrix_concentration_mg_ml=(
+                    series.matrix_concentration_mg_ml if series is not None else 2.4
+                ),
+                treatment=series.condition if series is not None else "",
+                experiment_id=series.experiment_id if series is not None else "unknown",
+                spheroid_id=series.spheroid if series is not None else "",
+                pixel_size_um=series.pixel_size_um if series is not None else None,
+            )
+        )
+    return obs_list, qc
