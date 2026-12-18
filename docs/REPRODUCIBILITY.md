@@ -48,6 +48,12 @@ Run times are wall-clock on that machine, often with another job sharing the two
 | 7 | offline + nested correction from sparse observations | `3faec82` | same + protocol v2 | masks/noise 0–2; sampling 0 | `python scripts/phase7_limited_obs.py --part corrected --cache-dir ~/.cache/adt_phase7` | 3 552 s | `phase7/corrected/` |
 | 7 | tables, figure | later commits (no computation changed) | — | — | `… --part summary`; `python scripts/phase7_figures.py` | < 10 s | `phase7/tables.md`, `reports/figures/phase7_limited_obs.png` |
 
+| 10 | synthetic recovery (620 fits) | `bc050de` (shard 0), `e50219f` (shard 1) | `configs/phase10_parameter_estimation.yaml` | 0–3 | `PYTHONPATH=src python scripts/phase10_synthetic_recovery.py --part main --shard i/2` | 820 s, 864 s | `phase10/synthetic/` |
+| 10 | amendment A1 check | `7d109b4` | same | 0–3 | `… --part ic --shard 0/1` | 2 915 s | `phase10/synthetic/ic_shard0of1.jsonl.gz` |
+| 10 | real identifiability | `e50219f` | same | bootstrap 0 | `PYTHONPATH=src python scripts/phase10_identifiability.py --part {windows,loo_fits,bootstrap,profiles}` | 245–650 s each | `phase10/real/` |
+| 10 | leave-one-out, 152 records | `7d109b4` | same + `phase7_limited_obs.yaml` | masks/noise 0–2 | `PYTHONPATH=src python scripts/phase10_loo.py --part main --settings …` | 5 562 s + 5 043 s (2 processes) | `phase10/loo/` |
+| 10 | tables, figures | later commits (no computation changed) | — | — | `phase10_summary.py all`; `phase10_figures.py` | < 1 min | `phase10/*/tables.md`, `reports/figures/phase10/` |
+
 `$C` is the cache directory. Checkpoints (`checkpoints/*.pkl`) are not committed; the
 training records hold the configuration, seed, losses, gradient norms and validation curve
 needed to retrain them.

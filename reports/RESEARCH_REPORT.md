@@ -253,6 +253,15 @@ is evidence of model inadequacy (e.g. an early lag phase or
 density-dependent motility), not of time-varying biology, which this study
 does not test.
 
+Phase 10 (`reports/PHASE10_PARAMETER_ESTIMATION.md`) revisits this with a windowed
+estimator and cluster-robust uncertainty. The independent-pixel standard errors above are
+9–24× too small. Within a window, all three parameters are determined; across windows they
+drift in the same direction in all 8 experiments (constant r and K rejected in 8/8), and
+the between-experiment spread is small next to the drift. A leakage-free leave-one-out
+test of a hierarchical, gated parameter-adaptive twin found no setting where adaptation
+improves forecasts by the pre-registered rule. The step-rule fix of Phase 10 does not
+change the numbers in this section by more than rounding.
+
 ![Online parameter estimates](figures/parameter_trajectories.png)
 
 Ensemble mean and approximate 90 % band of each physical parameter after each

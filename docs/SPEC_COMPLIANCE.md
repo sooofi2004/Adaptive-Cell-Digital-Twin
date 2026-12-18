@@ -143,7 +143,7 @@ separately.
 | 3 Data-driven DeepONet without PDE loss | Done (one fold, 3 seeds; report §4.14, Phase 5) |
 | 4 Physics without assimilation | Done (offline Fisher–KPP) |
 | 5 State assimilation | Done (`enkf_state`) |
-| 6 State + parameter assimilation | Done (`enkf_state_params`, `twin_param`) |
+| 6 State + parameter assimilation | Done (`enkf_state_params`, `twin_param`); Phase 10 adds a gated, hierarchical parameter-adaptive twin with a leave-one-out test (not promoted) |
 | 7 Full twin without active sensing | Done |
 | 8 Full twin with active sensing | Done |
 
@@ -156,7 +156,7 @@ reimplementation of the coverage metric; the official pipeline was not run.
 
 ## §16A Code quality
 
-Done: ruff clean; 102 tests pass; no placeholders, dead code or AI branding; seeds
+Done: ruff clean; 155 tests pass (1 skipped; 142 pass and 14 skip without data, Phase 10); no placeholders, dead code or AI branding; seeds
 explicit; CPU-sized defaults; raw data, checkpoints and caches ignored. Continuous
 integration (`.github/workflows/ci.yml`) runs ruff and pytest on Python 3.12 and 3.13
 without downloading datasets; dataset-dependent tests skip. Per-experiment commits,

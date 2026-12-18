@@ -381,3 +381,27 @@ open and unmerged). Report: `reports/PHASE7_ADAPTIVE_TWIN.md`.
 | `… --part summary` | first attempt failed (module path inside the sandboxed interpreter); fixed, exit 0 |
 | `pytest -q` | 102 passed (data present); 91 passed, 11 skipped without data |
 | `ruff check .` | clean |
+
+
+## Phase 10 — parameter estimation (`research/phase-10-parameter-estimation`)
+
+Based on `research/hybrid-identifiability-twin` at `0959575`. Report:
+`reports/PHASE10_PARAMETER_ESTIMATION.md`.
+
+- Step-rule bug fixed (maximum principle), 15 numerical tests; ≤ 0.3 % change in forecasts.
+- Windowed estimator with cluster-robust + initial-state uncertainty and prior/data
+  gating; 13 tests.
+- Synthetic benchmark (620 fits + A1 check): exact-state recovery works; initial-state
+  error biases D and r in opposite directions; c is robust; intervals under-cover.
+- Real identifiability: locally determined, globally drifting parameters.
+- Leave-one-out (152 records): adaptive twin promoted in 0 of 7 settings.
+- Phase 8 and Phase 9 artifacts preserved unchanged.
+
+| Command | Result |
+|---|---|
+| `phase10_synthetic_recovery.py --part main` (2 shards) | exit 0, 820 s and 864 s |
+| `… --part ic --shard 0/1` | exit 0, 2 915 s |
+| `phase10_identifiability.py` windows / loo_fits / bootstrap / profiles | exit 0, 245 / 413 / 209 / 650 s |
+| `phase10_loo.py --part main` (2 processes) | exit 0, 5 562 s and 5 043 s |
+| `pytest -q` | 155 passed, 1 skipped (data present); 142 passed, 14 skipped without data |
+| `ruff check .` | clean |
