@@ -1,0 +1,21 @@
+# Phase 12 Progress Report
+
+- **Branch:** `research/phase12-csidt-validation` (branched from `research/cancer-spheroid-digital-twin`).
+- **Implemented:**
+  - Reconciled QC classifier (`classify_series_qc`) separating frame-0 illumination/segmentation failures (`mmp_inhibitor` S1, S3 excluded) from genuine late biological disintegration (`tgf_beta` S2–S5 retained) and fixing stray-noise false edge clipping.
+  - Downloaded & MD5-verified the 485 raw MV3 2.4 mg/mL collagen files from 4TU (`doi:10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c`) and extracted raw threshold-perturbation uncertainties.
+  - Added `hybrid_regime` (expanding-decelerating + post-peak contraction), 3-parameter condition priors (`log_v0`, `t0_h`, `log_tau_dec`), data-only Fisher identifiability checks, posterior median forecasts with `2 * sigma_meas^2` anchor variance, and training-only inner-LOO uncertainty calibration (`calibrate_spheroid_uncertainty`).
+  - Added automated report generator (`scripts/generate_phase12_report.py`), updated Track B lab (`app/track_b_lab.py`), and added consistency/leakage/app tests (`tests/test_cancer_spheroid_twin.py`).
+- **Experimentally validated:**
+  - Synthetic suite (`30` records + 5 image QC regimes): `0` QC FP/FN exclusions, `100%` censoring/disintegration/unidentifiable flagging, `future_leakage_free = True`.
+  - Real MV3 outer LOO (`15` usable = 5 control + 5 MMP inhibitor + 5 TGF-beta; `2` excluded MMP inhibitor S1, S3) across 10 baselines.
+- **What improved:**
+  - Reconciled all JSON, CSV, and Markdown QC counts (`15` usable / `2` excluded).
+  - `sequential_csidt` improved from Phase 11 (`1.0419` pooled -> `0.5750` pooled / `0.4122` spheroid-mean; `control` `0.1674`, `mmp_inhibitor` `0.1468`).
+  - Empirical 90% interval coverage improved from `39.6%` raw to `94.2%` via training-only inner-LOO calibration.
+- **What did not improve / unsupported claims:**
+  - `sequential_csidt` (`0.4122`) still trails `repo_decelerating` (`0.2885`) and `repo_diffusive` (`0.3002`), especially in `tgf_beta` pre-collapse frames.
+  - Calibration relies on only `4` same-condition training spheroids per fold (`sufficient_for_90_conformal = False`).
+  - No causal treatment effects (no batch IDs), no physical `µm` units, no `A549`/`GelMA` raw-image validation, and no clinical claims.
+- **Tests & skips:** `ruff check .` clean; `pytest -q -rs` ran with MV3 raw data present (`14` skipped: `4` in `tests/test_app.py` and `10` in `tests/test_mdck_loader.py`, all gated on `data/raw/mdck/U_total_1.mat`).
+- **Promotion status:** `promoted = False` — **`repo_decelerating`** remains the default forecast engine.

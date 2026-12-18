@@ -1,0 +1,2408 @@
+{
+  "phase": 12,
+  "data_source": "raw_images_verified_mv3_2.4mg_ml",
+  "total_series_audited": 17,
+  "n_spheroids_usable": 15,
+  "n_spheroids_excluded": 2,
+  "usable_by_condition": {
+    "control": 5,
+    "mmp_inhibitor": 5,
+    "tgf_beta": 5
+  },
+  "excluded_by_condition": {
+    "mmp_inhibitor": 2
+  },
+  "qc_counts_by_category": {
+    "out_of_field_or_edge_clipping": 2,
+    "possible_biological_disintegration": 4,
+    "segmentation_failure": 2,
+    "valid": 9
+  },
+  "spheroid_qc": {
+    "control/S1": {
+      "category": "out_of_field_or_edge_clipping",
+      "usable_for_twin": true,
+      "reason": "extent reaches field-of-view margin in 21/26 frames",
+      "core_drop_fraction": 0.06926747088109445,
+      "max_drop_frame": 25,
+      "edge_clipped_frames": 21
+    },
+    "control/S2": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.009166741229521245,
+      "max_drop_frame": 21,
+      "edge_clipped_frames": 0
+    },
+    "control/S3": {
+      "category": "out_of_field_or_edge_clipping",
+      "usable_for_twin": true,
+      "reason": "extent reaches field-of-view margin in 26/26 frames",
+      "core_drop_fraction": 0.03869010218976047,
+      "max_drop_frame": 23,
+      "edge_clipped_frames": 26
+    },
+    "control/S4": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.040783735991176795,
+      "max_drop_frame": 23,
+      "edge_clipped_frames": 4
+    },
+    "control/S5": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.030884380351569457,
+      "max_drop_frame": 22,
+      "edge_clipped_frames": 6
+    },
+    "mmp_inhibitor/S1": {
+      "category": "segmentation_failure",
+      "usable_for_twin": false,
+      "reason": "abrupt 46% core drop at frame 1 (frame-0 segmentation/illumination artefact)",
+      "core_drop_fraction": 0.4597939225878066,
+      "max_drop_frame": 1,
+      "edge_clipped_frames": 26
+    },
+    "mmp_inhibitor/S2": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.02881723850753066,
+      "max_drop_frame": 25,
+      "edge_clipped_frames": 11
+    },
+    "mmp_inhibitor/S3": {
+      "category": "segmentation_failure",
+      "usable_for_twin": false,
+      "reason": "abrupt 48% core drop at frame 1 (frame-0 segmentation/illumination artefact)",
+      "core_drop_fraction": 0.4801151046273736,
+      "max_drop_frame": 1,
+      "edge_clipped_frames": 26
+    },
+    "mmp_inhibitor/S4": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.04312085751147842,
+      "max_drop_frame": 20,
+      "edge_clipped_frames": 8
+    },
+    "mmp_inhibitor/S5": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.029036653791241016,
+      "max_drop_frame": 24,
+      "edge_clipped_frames": 1
+    },
+    "mmp_inhibitor/S6": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.01357176642787924,
+      "max_drop_frame": 1,
+      "edge_clipped_frames": 8
+    },
+    "mmp_inhibitor/S7": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.04593249451900142,
+      "max_drop_frame": 23,
+      "edge_clipped_frames": 0
+    },
+    "tgf_beta/S1": {
+      "category": "valid",
+      "usable_for_twin": true,
+      "reason": "ok",
+      "core_drop_fraction": 0.1386902203921213,
+      "max_drop_frame": 24,
+      "edge_clipped_frames": 1
+    },
+    "tgf_beta/S2": {
+      "category": "possible_biological_disintegration",
+      "usable_for_twin": true,
+      "reason": "core drops 50% at frame 16 while extent ratio is 1.31 (retained dispersal)",
+      "core_drop_fraction": 0.504886882087679,
+      "max_drop_frame": 16,
+      "edge_clipped_frames": 0
+    },
+    "tgf_beta/S3": {
+      "category": "possible_biological_disintegration",
+      "usable_for_twin": true,
+      "reason": "core drops 50% at frame 11 while extent ratio is 1.73 (retained dispersal)",
+      "core_drop_fraction": 0.4982735978461877,
+      "max_drop_frame": 11,
+      "edge_clipped_frames": 0
+    },
+    "tgf_beta/S4": {
+      "category": "possible_biological_disintegration",
+      "usable_for_twin": true,
+      "reason": "core drops 61% at frame 13 while extent ratio is 0.87 (retained dispersal)",
+      "core_drop_fraction": 0.6139033413426884,
+      "max_drop_frame": 13,
+      "edge_clipped_frames": 3
+    },
+    "tgf_beta/S5": {
+      "category": "possible_biological_disintegration",
+      "usable_for_twin": true,
+      "reason": "core drops 43% at frame 13 while extent ratio is 2.13 (retained dispersal)",
+      "core_drop_fraction": 0.4266229660010778,
+      "max_drop_frame": 13,
+      "edge_clipped_frames": 10
+    }
+  },
+  "by_method": {
+    "persistence": {
+      "spheroid_mean_rmse_rho": 0.41607183221849037,
+      "spheroid_rmse_ci95": [
+        0.28234726857017356,
+        0.5629206706899212
+      ],
+      "spheroid_mean_mae_rho": 0.3377925086315759,
+      "pooled_rmse_rho": 0.5073659333055236,
+      "pooled_mae_rho": 0.33779250863157584,
+      "short_rmse_rho": 0.21135225694199306,
+      "long_rmse_rho": 0.4175643742635083
+    },
+    "linear_last_window": {
+      "spheroid_mean_rmse_rho": 0.8139678336706422,
+      "spheroid_rmse_ci95": [
+        0.47392420087255505,
+        1.179958498743526
+      ],
+      "spheroid_mean_mae_rho": 0.589705511482561,
+      "pooled_rmse_rho": 1.0784978021340448,
+      "pooled_mae_rho": 0.5897055114825609,
+      "short_rmse_rho": 0.2782565324314554,
+      "long_rmse_rho": 0.7332277747355209
+    },
+    "repo_constant": {
+      "spheroid_mean_rmse_rho": 0.34663708187507997,
+      "spheroid_rmse_ci95": [
+        0.19384478938220517,
+        0.5220199924672319
+      ],
+      "spheroid_mean_mae_rho": 0.2795586315366244,
+      "pooled_rmse_rho": 0.475463475252531,
+      "pooled_mae_rho": 0.2795586315366244,
+      "short_rmse_rho": 0.2000443205845548,
+      "long_rmse_rho": 0.399226218686926
+    },
+    "repo_decelerating": {
+      "spheroid_mean_rmse_rho": 0.2885217630314148,
+      "spheroid_rmse_ci95": [
+        0.12414335125419873,
+        0.4790932453341122
+      ],
+      "spheroid_mean_mae_rho": 0.23266365921890325,
+      "pooled_rmse_rho": 0.45946936910480557,
+      "pooled_mae_rho": 0.2326636592189033,
+      "short_rmse_rho": 0.19664163526104986,
+      "long_rmse_rho": 0.38515142758213683
+    },
+    "repo_diffusive": {
+      "spheroid_mean_rmse_rho": 0.30017928384424825,
+      "spheroid_rmse_ci95": [
+        0.13857467608300691,
+        0.487290427787273
+      ],
+      "spheroid_mean_mae_rho": 0.24181824234076696,
+      "pooled_rmse_rho": 0.46232751390950166,
+      "pooled_mae_rho": 0.24181824234076693,
+      "short_rmse_rho": 0.19785187258701067,
+      "long_rmse_rho": 0.3885525922324376
+    },
+    "onset_linear": {
+      "spheroid_mean_rmse_rho": 0.9273002398344442,
+      "spheroid_rmse_ci95": [
+        0.5625902868238026,
+        1.336702445466214
+      ],
+      "spheroid_mean_mae_rho": 0.7432219297778686,
+      "pooled_rmse_rho": 1.2020618393898888,
+      "pooled_mae_rho": 0.7432219297778685,
+      "short_rmse_rho": 0.3123468573831817,
+      "long_rmse_rho": 0.7825517305464808
+    },
+    "onset_decelerating": {
+      "spheroid_mean_rmse_rho": 0.7845006746640999,
+      "spheroid_rmse_ci95": [
+        0.46998113355554444,
+        1.1463302897205103
+      ],
+      "spheroid_mean_mae_rho": 0.5445078418775179,
+      "pooled_rmse_rho": 1.0295760948981572,
+      "pooled_mae_rho": 0.5445078418775179,
+      "short_rmse_rho": 0.24001464537911818,
+      "long_rmse_rho": 0.5870663567118212
+    },
+    "hybrid_regime": {
+      "spheroid_mean_rmse_rho": 0.7986791298443637,
+      "spheroid_rmse_ci95": [
+        0.4830630026151244,
+        1.147295096225051
+      ],
+      "spheroid_mean_mae_rho": 0.5411187729522812,
+      "pooled_rmse_rho": 1.0357123466562377,
+      "pooled_mae_rho": 0.5411187729522812,
+      "short_rmse_rho": 0.22307196597689402,
+      "long_rmse_rho": 0.5730531817124747
+    },
+    "sequential_csidt": {
+      "spheroid_mean_rmse_rho": 0.41222710081670516,
+      "spheroid_rmse_ci95": [
+        0.22314814250175952,
+        0.6235144326600746
+      ],
+      "spheroid_mean_mae_rho": 0.3165698480574272,
+      "pooled_rmse_rho": 0.5750126935388548,
+      "pooled_mae_rho": 0.3165698480574272,
+      "short_rmse_rho": 0.19378893571012268,
+      "long_rmse_rho": 0.4282418851313674,
+      "raw_coverage90": 0.39555555555555555,
+      "raw_width90": 0.2782465237607467,
+      "cal_coverage90": 0.9422222222222222,
+      "cal_width90": 1.5949546182324963,
+      "short_cal_coverage90": 0.9166666666666666,
+      "long_cal_coverage90": 0.9933333333333333
+    },
+    "pooled_condition_prior": {
+      "spheroid_mean_rmse_rho": 0.40917600585770536,
+      "spheroid_rmse_ci95": [
+        0.2550488740083559,
+        0.5744060272143048
+      ],
+      "spheroid_mean_mae_rho": 0.3821698175246878,
+      "pooled_rmse_rho": 0.521919297421044,
+      "pooled_mae_rho": 0.3821698175246878,
+      "short_rmse_rho": 0.3959453676753617,
+      "long_rmse_rho": 0.5079609004029421
+    }
+  },
+  "by_condition_method": {
+    "control": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.2976109343768766,
+        "spheroid_rmse_ci95": [
+          0.22620060190001254,
+          0.36902126685374065
+        ],
+        "spheroid_mean_mae_rho": 0.23925280322781545,
+        "pooled_rmse_rho": 0.3090501873502481,
+        "pooled_mae_rho": 0.23925280322781542,
+        "short_rmse_rho": 0.1177593744501138,
+        "long_rmse_rho": 0.23742951822339353
+      },
+      "linear_last_window": {
+        "spheroid_mean_rmse_rho": 0.49517998700390586,
+        "spheroid_rmse_ci95": [
+          0.3468322126068351,
+          0.6529074670639702
+        ],
+        "spheroid_mean_mae_rho": 0.3450838076406606,
+        "pooled_rmse_rho": 0.5279914438507165,
+        "pooled_mae_rho": 0.3450838076406606,
+        "short_rmse_rho": 0.0760323300225062,
+        "long_rmse_rho": 0.23784310776151243
+      },
+      "repo_constant": {
+        "spheroid_mean_rmse_rho": 0.2056681475585747,
+        "spheroid_rmse_ci95": [
+          0.1800278708002422,
+          0.23130842431690715
+        ],
+        "spheroid_mean_mae_rho": 0.16428316767705434,
+        "pooled_rmse_rho": 0.20776411009222073,
+        "pooled_mae_rho": 0.1642831676770543,
+        "short_rmse_rho": 0.07262025865041244,
+        "long_rmse_rho": 0.18094738038665095
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.08288486171758075,
+        "spheroid_rmse_ci95": [
+          0.05130992046580881,
+          0.11533239185843365
+        ],
+        "spheroid_mean_mae_rho": 0.06513321412489805,
+        "pooled_rmse_rho": 0.09118589660523471,
+        "pooled_mae_rho": 0.06513321412489805,
+        "short_rmse_rho": 0.04354155077279853,
+        "long_rmse_rho": 0.0786958067984918
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.1105605520854869,
+        "spheroid_rmse_ci95": [
+          0.0854860000368147,
+          0.13510329012198835
+        ],
+        "spheroid_mean_mae_rho": 0.08717066442730056,
+        "pooled_rmse_rho": 0.11430051114837136,
+        "pooled_mae_rho": 0.08717066442730055,
+        "short_rmse_rho": 0.055332063896567626,
+        "long_rmse_rho": 0.11034296423634582
+      },
+      "onset_linear": {
+        "spheroid_mean_rmse_rho": 0.5540697875882836,
+        "spheroid_rmse_ci95": [
+          0.4083766917127507,
+          0.7118335038503257
+        ],
+        "spheroid_mean_mae_rho": 0.44074130069049655,
+        "pooled_rmse_rho": 0.5825396399845033,
+        "pooled_mae_rho": 0.4407413006904965,
+        "short_rmse_rho": 0.11815387419472287,
+        "long_rmse_rho": 0.3529113731964753
+      },
+      "onset_decelerating": {
+        "spheroid_mean_rmse_rho": 0.43669533320535764,
+        "spheroid_rmse_ci95": [
+          0.3026255239167845,
+          0.5686080651418657
+        ],
+        "spheroid_mean_mae_rho": 0.2742632774415248,
+        "pooled_rmse_rho": 0.4637981695481139,
+        "pooled_mae_rho": 0.2742632774415248,
+        "short_rmse_rho": 0.05931205954734238,
+        "long_rmse_rho": 0.18571805754528217
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.4568607599118849,
+        "spheroid_rmse_ci95": [
+          0.32768267876325935,
+          0.5768086293840156
+        ],
+        "spheroid_mean_mae_rho": 0.2891859765228108,
+        "pooled_rmse_rho": 0.4811096375324178,
+        "pooled_mae_rho": 0.2891859765228108,
+        "short_rmse_rho": 0.06180966652673565,
+        "long_rmse_rho": 0.19706098794465796
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.167353391680456,
+        "spheroid_rmse_ci95": [
+          0.12046830892069318,
+          0.20921826968058302
+        ],
+        "spheroid_mean_mae_rho": 0.12101327589990145,
+        "pooled_rmse_rho": 0.1750985584050332,
+        "pooled_mae_rho": 0.12101327589990143,
+        "short_rmse_rho": 0.04414649678213496,
+        "long_rmse_rho": 0.10976637899681219,
+        "raw_coverage90": 0.43333333333333335,
+        "raw_width90": 0.19631151772618952,
+        "cal_coverage90": 0.9466666666666667,
+        "cal_width90": 0.5709237389577487,
+        "short_cal_coverage90": 0.9125,
+        "long_cal_coverage90": 1.0
+      },
+      "pooled_condition_prior": {
+        "spheroid_mean_rmse_rho": 0.23767312793598677,
+        "spheroid_rmse_ci95": [
+          0.13053806930124903,
+          0.2998151472361067
+        ],
+        "spheroid_mean_mae_rho": 0.2320583504557304,
+        "pooled_rmse_rho": 0.26057548368007666,
+        "pooled_mae_rho": 0.23205835045573034,
+        "short_rmse_rho": 0.22975659280831015,
+        "long_rmse_rho": 0.2607110328094599
+      }
+    },
+    "mmp_inhibitor": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.22626544716829505,
+        "spheroid_rmse_ci95": [
+          0.1700184690932348,
+          0.2807568591563342
+        ],
+        "spheroid_mean_mae_rho": 0.18826995899149956,
+        "pooled_rmse_rho": 0.23592610417020143,
+        "pooled_mae_rho": 0.18826995899149956,
+        "short_rmse_rho": 0.08707623968569142,
+        "long_rmse_rho": 0.1785204237384735
+      },
+      "linear_last_window": {
+        "spheroid_mean_rmse_rho": 0.2754590559953506,
+        "spheroid_rmse_ci95": [
+          0.19010110395737004,
+          0.3509735456924149
+        ],
+        "spheroid_mean_mae_rho": 0.19705518863215202,
+        "pooled_rmse_rho": 0.2907031684275784,
+        "pooled_mae_rho": 0.197055188632152,
+        "short_rmse_rho": 0.06297393848607839,
+        "long_rmse_rho": 0.1563333144174387
+      },
+      "repo_constant": {
+        "spheroid_mean_rmse_rho": 0.10882518092565677,
+        "spheroid_rmse_ci95": [
+          0.09823912487155999,
+          0.12212337589081883
+        ],
+        "spheroid_mean_mae_rho": 0.0875573744213331,
+        "pooled_rmse_rho": 0.1096510904570599,
+        "pooled_mae_rho": 0.0875573744213331,
+        "short_rmse_rho": 0.045914135899642314,
+        "long_rmse_rho": 0.09852239081836203
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.0583393910627773,
+        "spheroid_rmse_ci95": [
+          0.03980900683499981,
+          0.07903496781874672
+        ],
+        "spheroid_mean_mae_rho": 0.04700171247873417,
+        "pooled_rmse_rho": 0.06269412043244657,
+        "pooled_mae_rho": 0.04700171247873418,
+        "short_rmse_rho": 0.03934877785319924,
+        "long_rmse_rho": 0.06319217492594112
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.06429433512190878,
+        "spheroid_rmse_ci95": [
+          0.04567121599381234,
+          0.08658966982752254
+        ],
+        "spheroid_mean_mae_rho": 0.05126988337364459,
+        "pooled_rmse_rho": 0.06883464328895013,
+        "pooled_mae_rho": 0.05126988337364458,
+        "short_rmse_rho": 0.04068754894395598,
+        "long_rmse_rho": 0.06895135690566474
+      },
+      "onset_linear": {
+        "spheroid_mean_rmse_rho": 0.3147029736708334,
+        "spheroid_rmse_ci95": [
+          0.22535760394705714,
+          0.38970255767754153
+        ],
+        "spheroid_mean_mae_rho": 0.24263849321652672,
+        "pooled_rmse_rho": 0.33078106147369873,
+        "pooled_mae_rho": 0.24263849321652675,
+        "short_rmse_rho": 0.06787052578018711,
+        "long_rmse_rho": 0.19491952297469797
+      },
+      "onset_decelerating": {
+        "spheroid_mean_rmse_rho": 0.27153978408479607,
+        "spheroid_rmse_ci95": [
+          0.20642072048851792,
+          0.34333268009849033
+        ],
+        "spheroid_mean_mae_rho": 0.19004911459025103,
+        "pooled_rmse_rho": 0.2831995445509372,
+        "pooled_mae_rho": 0.190049114590251,
+        "short_rmse_rho": 0.05569290540453121,
+        "long_rmse_rho": 0.1283473228620433
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.2897409381596652,
+        "spheroid_rmse_ci95": [
+          0.21486068034849695,
+          0.3538847100170759
+        ],
+        "spheroid_mean_mae_rho": 0.2021920447361094,
+        "pooled_rmse_rho": 0.30223859544968384,
+        "pooled_mae_rho": 0.20219204473610938,
+        "short_rmse_rho": 0.058381110645826705,
+        "long_rmse_rho": 0.1400498065996695
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.1468493579308306,
+        "spheroid_rmse_ci95": [
+          0.12469117467314576,
+          0.17374299446995176
+        ],
+        "spheroid_mean_mae_rho": 0.11350491470765756,
+        "pooled_rmse_rho": 0.1495632579088407,
+        "pooled_mae_rho": 0.11350491470765756,
+        "short_rmse_rho": 0.04880105669610726,
+        "long_rmse_rho": 0.10500686024521705,
+        "raw_coverage90": 0.4766666666666667,
+        "raw_width90": 0.20870107515886255,
+        "cal_coverage90": 0.9466666666666667,
+        "cal_width90": 0.5719936271902786,
+        "short_cal_coverage90": 0.9625,
+        "long_cal_coverage90": 1.0
+      },
+      "pooled_condition_prior": {
+        "spheroid_mean_rmse_rho": 0.1757535174980696,
+        "spheroid_rmse_ci95": [
+          0.09524139880524626,
+          0.26748363415783605
+        ],
+        "spheroid_mean_mae_rho": 0.17067225159068694,
+        "pooled_rmse_rho": 0.20150393413460055,
+        "pooled_mae_rho": 0.17067225159068694,
+        "short_rmse_rho": 0.1841022190604206,
+        "long_rmse_rho": 0.2045369334837512
+      }
+    },
+    "tgf_beta": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.7243391151102998,
+        "spheroid_rmse_ci95": [
+          0.4086394838602868,
+          0.9305700190309254
+        ],
+        "spheroid_mean_mae_rho": 0.5858547636754126,
+        "pooled_rmse_rho": 0.7880910010314819,
+        "pooled_mae_rho": 0.5858547636754124,
+        "short_rmse_rho": 0.3354993111091894,
+        "long_rmse_rho": 0.6594222487501228
+      },
+      "linear_last_window": {
+        "spheroid_mean_rmse_rho": 1.6712644580126708,
+        "spheroid_rmse_ci95": [
+          1.1531545293540697,
+          2.0570767930842306
+        ],
+        "spheroid_mean_mae_rho": 1.2269775381748702,
+        "pooled_rmse_rho": 1.7681032862111021,
+        "pooled_mae_rho": 1.22697753817487,
+        "short_rmse_rho": 0.4717345242668095,
+        "long_rmse_rho": 1.237683101534644
+      },
+      "repo_constant": {
+        "spheroid_mean_rmse_rho": 0.7254179171410083,
+        "spheroid_rmse_ci95": [
+          0.4090590633303252,
+          0.9322729517765845
+        ],
+        "spheroid_mean_mae_rho": 0.5868353525114858,
+        "pooled_rmse_rho": 0.7893080905557777,
+        "pooled_mae_rho": 0.5868353525114859,
+        "short_rmse_rho": 0.3356655787425109,
+        "long_rmse_rho": 0.6600728028784602
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.7243410363138862,
+        "spheroid_rmse_ci95": [
+          0.40864042337356193,
+          0.9305736668843904
+        ],
+        "spheroid_mean_mae_rho": 0.5858560510530777,
+        "pooled_rmse_rho": 0.7880931943369424,
+        "pooled_mae_rho": 0.5858560510530776,
+        "short_rmse_rho": 0.3354990390331673,
+        "long_rmse_rho": 0.6594229185629945
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.725682964325349,
+        "spheroid_rmse_ci95": [
+          0.4093738422805927,
+          0.9322787390591795
+        ],
+        "spheroid_mean_mae_rho": 0.5870141792213557,
+        "pooled_rmse_rho": 0.7895805059572618,
+        "pooled_mae_rho": 0.5870141792213557,
+        "short_rmse_rho": 0.33573646886276665,
+        "long_rmse_rho": 0.660295003325063
+      },
+      "onset_linear": {
+        "spheroid_mean_rmse_rho": 1.9131279582442158,
+        "spheroid_rmse_ci95": [
+          1.5169590917302596,
+          2.326015088294358
+        ],
+        "spheroid_mean_mae_rho": 1.5462859954265824,
+        "pooled_rmse_rho": 1.9713166803863014,
+        "pooled_mae_rho": 1.5462859954265824,
+        "short_rmse_rho": 0.5235598644802212,
+        "long_rmse_rho": 1.2940717040318013
+      },
+      "onset_decelerating": {
+        "spheroid_mean_rmse_rho": 1.6452669067021457,
+        "spheroid_rmse_ci95": [
+          1.286960465550741,
+          2.0035733478535507
+        ],
+        "spheroid_mean_mae_rho": 1.1692111336007778,
+        "pooled_rmse_rho": 1.698461092120505,
+        "pooled_mae_rho": 1.1692111336007778,
+        "short_rmse_rho": 0.4076781449492308,
+        "long_rmse_rho": 0.9914517080344496
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 1.649435691461541,
+        "spheroid_rmse_ci95": [
+          1.2973863195714697,
+          2.0014850633516126
+        ],
+        "spheroid_mean_mae_rho": 1.1319782975979233,
+        "pooled_rmse_rho": 1.701553861369819,
+        "pooled_mae_rho": 1.1319782975979233,
+        "short_rmse_rho": 0.37690120331195964,
+        "long_rmse_rho": 0.9626644617487664
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.9224785528388288,
+        "spheroid_rmse_ci95": [
+          0.6463152033325517,
+          1.14723942056408
+        ],
+        "spheroid_mean_mae_rho": 0.7151913535647225,
+        "pooled_rmse_rho": 0.9689634254813747,
+        "pooled_mae_rho": 0.7151913535647225,
+        "short_rmse_rho": 0.32913826653580475,
+        "long_rmse_rho": 0.726015315186926,
+        "raw_coverage90": 0.27666666666666667,
+        "raw_width90": 0.4297269783971881,
+        "cal_coverage90": 0.9333333333333333,
+        "cal_width90": 3.6419464885494617,
+        "short_cal_coverage90": 0.875,
+        "long_cal_coverage90": 0.98
+      },
+      "pooled_condition_prior": {
+        "spheroid_mean_rmse_rho": 0.8141013721390598,
+        "spheroid_rmse_ci95": [
+          0.6018164457851247,
+          0.9906234470181762
+        ],
+        "spheroid_mean_mae_rho": 0.743778850527646,
+        "pooled_rmse_rho": 0.8418407455656928,
+        "pooled_mae_rho": 0.743778850527646,
+        "short_rmse_rho": 0.6193839548687691,
+        "long_rmse_rho": 0.8150259070894562
+      }
+    }
+  },
+  "by_origin_method": {
+    "4": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.503037973882458,
+        "spheroid_rmse_ci95": [
+          0.3708950234291883,
+          0.6476168079237263
+        ],
+        "spheroid_mean_mae_rho": 0.44459949027819534,
+        "pooled_rmse_rho": 0.5754059566617149,
+        "pooled_mae_rho": 0.44459949027819534,
+        "short_rmse_rho": 0.14748084890991006,
+        "long_rmse_rho": 0.36749277329748203
+      },
+      "linear_last_window": {
+        "spheroid_mean_rmse_rho": 1.1625901790572475,
+        "spheroid_rmse_ci95": [
+          0.6818929485378725,
+          1.700525134911703
+        ],
+        "spheroid_mean_mae_rho": 0.972319334148058,
+        "pooled_rmse_rho": 1.548252956008327,
+        "pooled_mae_rho": 0.972319334148058,
+        "short_rmse_rho": 0.2095331640496104,
+        "long_rmse_rho": 0.7605095375873147
+      },
+      "repo_constant": {
+        "spheroid_mean_rmse_rho": 0.3462772393124226,
+        "spheroid_rmse_ci95": [
+          0.18731141050293013,
+          0.532456012154644
+        ],
+        "spheroid_mean_mae_rho": 0.2839551126345824,
+        "pooled_rmse_rho": 0.48897288422464197,
+        "pooled_mae_rho": 0.28395511263458234,
+        "short_rmse_rho": 0.09258646957927436,
+        "long_rmse_rho": 0.26306801799852525
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.3123664432631049,
+        "spheroid_rmse_ci95": [
+          0.14649096824941868,
+          0.5031414787693155
+        ],
+        "spheroid_mean_mae_rho": 0.2641795082810343,
+        "pooled_rmse_rho": 0.48063885210054547,
+        "pooled_mae_rho": 0.2641795082810343,
+        "short_rmse_rho": 0.08520135352184924,
+        "long_rmse_rho": 0.2604856503680803
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.31954856783337077,
+        "spheroid_rmse_ci95": [
+          0.15497382639854143,
+          0.5088420417094605
+        ],
+        "spheroid_mean_mae_rho": 0.2686159531318834,
+        "pooled_rmse_rho": 0.4833976692433334,
+        "pooled_mae_rho": 0.26861595313188347,
+        "short_rmse_rho": 0.09122730129694115,
+        "long_rmse_rho": 0.26733228339309256
+      },
+      "onset_linear": {
+        "spheroid_mean_rmse_rho": 1.1826534588485744,
+        "spheroid_rmse_ci95": [
+          0.6992820856787455,
+          1.7528338977776639
+        ],
+        "spheroid_mean_mae_rho": 0.9897342754338168,
+        "pooled_rmse_rho": 1.5628780316890722,
+        "pooled_mae_rho": 0.9897342754338166,
+        "short_rmse_rho": 0.23248545926675865,
+        "long_rmse_rho": 0.7942414609117027
+      },
+      "onset_decelerating": {
+        "spheroid_mean_rmse_rho": 1.1826534588485744,
+        "spheroid_rmse_ci95": [
+          0.6992820856787455,
+          1.7528338977776639
+        ],
+        "spheroid_mean_mae_rho": 0.9897342754338168,
+        "pooled_rmse_rho": 1.5628780316890722,
+        "pooled_mae_rho": 0.9897342754338166,
+        "short_rmse_rho": 0.23248545926675865,
+        "long_rmse_rho": 0.7942414609117027
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 1.1826534588485744,
+        "spheroid_rmse_ci95": [
+          0.6992820856787455,
+          1.7528338977776639
+        ],
+        "spheroid_mean_mae_rho": 0.9897342754338168,
+        "pooled_rmse_rho": 1.5628780316890722,
+        "pooled_mae_rho": 0.9897342754338166,
+        "short_rmse_rho": 0.23248545926675865,
+        "long_rmse_rho": 0.7942414609117027
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.4994500021240036,
+        "spheroid_rmse_ci95": [
+          0.2719905418525813,
+          0.7624273539949791
+        ],
+        "spheroid_mean_mae_rho": 0.42684539649040565,
+        "pooled_rmse_rho": 0.7121063404261653,
+        "pooled_mae_rho": 0.42684539649040554,
+        "short_rmse_rho": 0.11853586678367167,
+        "long_rmse_rho": 0.40659322637053713,
+        "raw_coverage90": 0.4603174603174603,
+        "raw_width90": 0.4678393975413677,
+        "cal_coverage90": 0.9714285714285714,
+        "cal_width90": 1.790960887748796,
+        "short_cal_coverage90": 0.95,
+        "long_cal_coverage90": 1.0
+      },
+      "pooled_condition_prior": {
+        "spheroid_mean_rmse_rho": 0.36959362308158117,
+        "spheroid_rmse_ci95": [
+          0.2367667169459176,
+          0.5115849831489808
+        ],
+        "spheroid_mean_mae_rho": 0.3301211188601137,
+        "pooled_rmse_rho": 0.463105165199251,
+        "pooled_mae_rho": 0.3301211188601137,
+        "short_rmse_rho": 0.19159366533179772,
+        "long_rmse_rho": 0.2562019749398645
+      }
+    },
+    "8": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.4301214835485133,
+        "spheroid_rmse_ci95": [
+          0.2502070127725982,
+          0.631821363949418
+        ],
+        "spheroid_mean_mae_rho": 0.38694311140245463,
+        "pooled_rmse_rho": 0.5770249838409773,
+        "pooled_mae_rho": 0.3869431114024547,
+        "short_rmse_rho": 0.18322161937389972,
+        "long_rmse_rho": 0.5582570908630831
+      },
+      "linear_last_window": {
+        "spheroid_mean_rmse_rho": 0.4734822432266912,
+        "spheroid_rmse_ci95": [
+          0.28593687618749536,
+          0.6880431717775749
+        ],
+        "spheroid_mean_mae_rho": 0.4041662279570637,
+        "pooled_rmse_rho": 0.6153256643875508,
+        "pooled_mae_rho": 0.4041662279570636,
+        "short_rmse_rho": 0.15007131920905895,
+        "long_rmse_rho": 0.5531709449165907
+      },
+      "repo_constant": {
+        "spheroid_mean_rmse_rho": 0.39078844199175616,
+        "spheroid_rmse_ci95": [
+          0.20286627033568594,
+          0.6196227881843779
+        ],
+        "spheroid_mean_mae_rho": 0.33556086564688525,
+        "pooled_rmse_rho": 0.5639699732293437,
+        "pooled_mae_rho": 0.3355608656468853,
+        "short_rmse_rho": 0.16303596468136142,
+        "long_rmse_rho": 0.5385301663907253
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.32089959797445256,
+        "spheroid_rmse_ci95": [
+          0.11579652032925418,
+          0.5662557998264045
+        ],
+        "spheroid_mean_mae_rho": 0.28297359125545235,
+        "pooled_rmse_rho": 0.5479370886861386,
+        "pooled_mae_rho": 0.28297359125545235,
+        "short_rmse_rho": 0.1635148945546642,
+        "long_rmse_rho": 0.5353868044413596
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.32986715170002845,
+        "spheroid_rmse_ci95": [
+          0.12761644546680076,
+          0.5753622705151884
+        ],
+        "spheroid_mean_mae_rho": 0.28907691997679635,
+        "pooled_rmse_rho": 0.549861120583156,
+        "pooled_mae_rho": 0.28907691997679635,
+        "short_rmse_rho": 0.16426970923961898,
+        "long_rmse_rho": 0.5360645666323303
+      },
+      "onset_linear": {
+        "spheroid_mean_rmse_rho": 0.9276692536545013,
+        "spheroid_rmse_ci95": [
+          0.5531356921994715,
+          1.3216306758013585
+        ],
+        "spheroid_mean_mae_rho": 0.8077155604073645,
+        "pooled_rmse_rho": 1.2158421586365342,
+        "pooled_mae_rho": 0.8077155604073644,
+        "short_rmse_rho": 0.31061254935106686,
+        "long_rmse_rho": 0.9816890557793985
+      },
+      "onset_decelerating": {
+        "spheroid_mean_rmse_rho": 0.49266992391021136,
+        "spheroid_rmse_ci95": [
+          0.2564316241704179,
+          0.8093854316373199
+        ],
+        "spheroid_mean_mae_rho": 0.43306279960893956,
+        "pooled_rmse_rho": 0.729078641478607,
+        "pooled_mae_rho": 0.43306279960893956,
+        "short_rmse_rho": 0.20101177091054903,
+        "long_rmse_rho": 0.6683181560453529
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.5340837413305917,
+        "spheroid_rmse_ci95": [
+          0.2837620753984767,
+          0.8848643892354235
+        ],
+        "spheroid_mean_mae_rho": 0.46518977993623545,
+        "pooled_rmse_rho": 0.7973923036601372,
+        "pooled_mae_rho": 0.46518977993623545,
+        "short_rmse_rho": 0.1961179514936043,
+        "long_rmse_rho": 0.6942035497460873
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.4220780634437152,
+        "spheroid_rmse_ci95": [
+          0.20748153669794914,
+          0.6806021709438366
+        ],
+        "spheroid_mean_mae_rho": 0.3711083683091467,
+        "pooled_rmse_rho": 0.6395142086199563,
+        "pooled_mae_rho": 0.37110836830914673,
+        "short_rmse_rho": 0.17060114786239103,
+        "long_rmse_rho": 0.6075098201150769,
+        "raw_coverage90": 0.2627450980392157,
+        "raw_width90": 0.19922577190253435,
+        "cal_coverage90": 0.8823529411764706,
+        "cal_width90": 1.5996381700570776,
+        "short_cal_coverage90": 0.9166666666666666,
+        "long_cal_coverage90": 0.9733333333333334
+      },
+      "pooled_condition_prior": {
+        "spheroid_mean_rmse_rho": 0.4000149174744644,
+        "spheroid_rmse_ci95": [
+          0.25332405051635604,
+          0.5582439258671118
+        ],
+        "spheroid_mean_mae_rho": 0.3708806806719505,
+        "pooled_rmse_rho": 0.5062527701790669,
+        "pooled_mae_rho": 0.3708806806719505,
+        "short_rmse_rho": 0.22850295467435774,
+        "long_rmse_rho": 0.4715121512937861
+      }
+    },
+    "12": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.30359271234756807,
+        "spheroid_rmse_ci95": [
+          0.14425832226037455,
+          0.4813355212260392
+        ],
+        "spheroid_mean_mae_rho": 0.28582637545788026,
+        "pooled_rmse_rho": 0.4607887324882465,
+        "pooled_mae_rho": 0.2858263754578803,
+        "short_rmse_rho": 0.3438080702662631,
+        "long_rmse_rho": 0.4904188677999881
+      },
+      "linear_last_window": {
+        "spheroid_mean_rmse_rho": 0.48914670863322124,
+        "spheroid_rmse_ci95": [
+          0.2129817063910835,
+          0.8868842420771329
+        ],
+        "spheroid_mean_mae_rho": 0.43485447744322436,
+        "pooled_rmse_rho": 0.8410533428240647,
+        "pooled_mae_rho": 0.4348544774432244,
+        "short_rmse_rho": 0.36793071710695113,
+        "long_rmse_rho": 0.7673415038290008
+      },
+      "repo_constant": {
+        "spheroid_mean_rmse_rho": 0.34204927511587346,
+        "spheroid_rmse_ci95": [
+          0.18761439861478357,
+          0.5092336468636923
+        ],
+        "spheroid_mean_mae_rho": 0.3137019295513307,
+        "pooled_rmse_rho": 0.4763211770749102,
+        "pooled_mae_rho": 0.3137019295513306,
+        "short_rmse_rho": 0.3446059433555621,
+        "long_rmse_rho": 0.4959367267579759
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.2553567726230343,
+        "spheroid_rmse_ci95": [
+          0.08369354212485369,
+          0.4500357213787397
+        ],
+        "spheroid_mean_mae_rho": 0.24085799983801684,
+        "pooled_rmse_rho": 0.4522154595153826,
+        "pooled_mae_rho": 0.24085799983801687,
+        "short_rmse_rho": 0.34176840983968326,
+        "long_rmse_rho": 0.4810186156840083
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.27494762958470836,
+        "spheroid_rmse_ci95": [
+          0.10279772163520046,
+          0.46109679573214857
+        ],
+        "spheroid_mean_mae_rho": 0.2570338421759372,
+        "pooled_rmse_rho": 0.45602802011996907,
+        "pooled_mae_rho": 0.25703384217593717,
+        "short_rmse_rho": 0.3422658976114558,
+        "long_rmse_rho": 0.48323013755491
+      },
+      "onset_linear": {
+        "spheroid_mean_rmse_rho": 0.6610649937231426,
+        "spheroid_rmse_ci95": [
+          0.4091738923339112,
+          0.9346833175932202
+        ],
+        "spheroid_mean_mae_rho": 0.5998906090145055,
+        "pooled_rmse_rho": 0.8469643690099607,
+        "pooled_mae_rho": 0.5998906090145055,
+        "short_rmse_rho": 0.46180946128856964,
+        "long_rmse_rho": 0.8287580820169957
+      },
+      "onset_decelerating": {
+        "spheroid_mean_rmse_rho": 0.30924435662840366,
+        "spheroid_rmse_ci95": [
+          0.13579011253418566,
+          0.5000486789817905
+        ],
+        "spheroid_mean_mae_rho": 0.290057871405437,
+        "pooled_rmse_rho": 0.48249661595101595,
+        "pooled_mae_rho": 0.290057871405437,
+        "short_rmse_rho": 0.3556233933250964,
+        "long_rmse_rho": 0.5097501444360966
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.2720276426830322,
+        "spheroid_rmse_ci95": [
+          0.13095920912104897,
+          0.4270113410027246
+        ],
+        "spheroid_mean_mae_rho": 0.2542294861667434,
+        "pooled_rmse_rho": 0.41262519494418826,
+        "pooled_mae_rho": 0.2542294861667434,
+        "short_rmse_rho": 0.32163135917473684,
+        "long_rmse_rho": 0.4407610478685365
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.2672711033363325,
+        "spheroid_rmse_ci95": [
+          0.12488298218606123,
+          0.4242640902018737
+        ],
+        "spheroid_mean_mae_rho": 0.25016549862951604,
+        "pooled_rmse_rho": 0.4106991956866351,
+        "pooled_mae_rho": 0.25016549862951604,
+        "short_rmse_rho": 0.3222541260770198,
+        "long_rmse_rho": 0.4392643743711137,
+        "raw_coverage90": 0.28205128205128205,
+        "raw_width90": 0.15623351949090386,
+        "cal_coverage90": 0.9384615384615385,
+        "cal_width90": 1.4796247494312218,
+        "short_cal_coverage90": 0.8166666666666667,
+        "long_cal_coverage90": 1.0
+      },
+      "pooled_condition_prior": {
+        "spheroid_mean_rmse_rho": 0.4372423216758394,
+        "spheroid_rmse_ci95": [
+          0.26880096055602937,
+          0.6198819339890183
+        ],
+        "spheroid_mean_mae_rho": 0.4263494855257507,
+        "pooled_rmse_rho": 0.5648762521499049,
+        "pooled_mae_rho": 0.42634948552575075,
+        "short_rmse_rho": 0.4508285494907689,
+        "long_rmse_rho": 0.5874077280863689
+      }
+    },
+    "16": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.0824242902186845,
+        "spheroid_rmse_ci95": [
+          0.0652896126566812,
+          0.09957531066133261
+        ],
+        "spheroid_mean_mae_rho": 0.07079838302869731,
+        "pooled_rmse_rho": 0.08929018304411963,
+        "pooled_mae_rho": 0.07079838302869731,
+        "short_rmse_rho": 0.07179383174412299,
+        "long_rmse_rho": 0.10113082021466821
+      },
+      "linear_last_window": {
+        "spheroid_mean_rmse_rho": 0.30787638405549583,
+        "spheroid_rmse_ci95": [
+          0.10637079722497367,
+          0.6209368204351524
+        ],
+        "spheroid_mean_mae_rho": 0.27107673220138145,
+        "pooled_rmse_rho": 0.651337354509878,
+        "pooled_mae_rho": 0.2710767322013815,
+        "short_rmse_rho": 0.32849388287529324,
+        "long_rmse_rho": 0.8229860533536872
+      },
+      "repo_constant": {
+        "spheroid_mean_rmse_rho": 0.13572906554788727,
+        "spheroid_rmse_ci95": [
+          0.11242469088567797,
+          0.16006944997720896
+        ],
+        "spheroid_mean_mae_rho": 0.11420008074520945,
+        "pooled_rmse_rho": 0.14392375135737,
+        "pooled_mae_rho": 0.11420008074520946,
+        "short_rmse_rho": 0.07851550463336275,
+        "long_rmse_rho": 0.1798708858996787
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.06449045812633276,
+        "spheroid_rmse_ci95": [
+          0.04429348375157235,
+          0.08573472155803293
+        ],
+        "spheroid_mean_mae_rho": 0.052260536666174244,
+        "pooled_rmse_rho": 0.076708432254465,
+        "pooled_mae_rho": 0.05226053666617424,
+        "short_rmse_rho": 0.06220686075534836,
+        "long_rmse_rho": 0.0865781474857246
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.08312969161613669,
+        "spheroid_rmse_ci95": [
+          0.06397487195999506,
+          0.10134842562836785
+        ],
+        "spheroid_mean_mae_rho": 0.06804577075374917,
+        "pooled_rmse_rho": 0.09083615793492422,
+        "pooled_mae_rho": 0.06804577075374917,
+        "short_rmse_rho": 0.06425380456735137,
+        "long_rmse_rho": 0.10746782094179534
+      },
+      "onset_linear": {
+        "spheroid_mean_rmse_rho": 0.28864937898057635,
+        "spheroid_rmse_ci95": [
+          0.2144163094543297,
+          0.3620498622467253
+        ],
+        "spheroid_mean_mae_rho": 0.25323928427202175,
+        "pooled_rmse_rho": 0.32432123672796936,
+        "pooled_mae_rho": 0.25323928427202175,
+        "short_rmse_rho": 0.16261800068908458,
+        "long_rmse_rho": 0.41009265410206397
+      },
+      "onset_decelerating": {
+        "spheroid_mean_rmse_rho": 0.09935614677775464,
+        "spheroid_rmse_ci95": [
+          0.05241104384240319,
+          0.17396905066569932
+        ],
+        "spheroid_mean_mae_rho": 0.08369231187980714,
+        "pooled_rmse_rho": 0.164785524041454,
+        "pooled_mae_rho": 0.08369231187980716,
+        "short_rmse_rho": 0.09749308329686,
+        "long_rmse_rho": 0.203159452273152
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.061103329278247055,
+        "spheroid_rmse_ci95": [
+          0.04344126969531214,
+          0.07875374180736816
+        ],
+        "spheroid_mean_mae_rho": 0.05216633488256141,
+        "pooled_rmse_rho": 0.07078990029433394,
+        "pooled_mae_rho": 0.0521663348825614,
+        "short_rmse_rho": 0.0555512119226417,
+        "long_rmse_rho": 0.08094089358147544
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.06161057798007498,
+        "spheroid_rmse_ci95": [
+          0.04538642964646476,
+          0.07819727709379368
+        ],
+        "spheroid_mean_mae_rho": 0.05216042374532345,
+        "pooled_rmse_rho": 0.0699036236743818,
+        "pooled_mae_rho": 0.05216042374532345,
+        "short_rmse_rho": 0.05668669398423844,
+        "long_rmse_rho": 0.07889882676673404,
+        "raw_coverage90": 0.6592592592592592,
+        "raw_width90": 0.16136557795013842,
+        "cal_coverage90": 0.9925925925925926,
+        "cal_width90": 1.2953475352943158,
+        "short_cal_coverage90": 0.9833333333333333,
+        "long_cal_coverage90": 1.0
+      },
+      "pooled_condition_prior": {
+        "spheroid_mean_rmse_rho": 0.4649434054683987,
+        "spheroid_rmse_ci95": [
+          0.2796632837971295,
+          0.6640192754750129
+        ],
+        "spheroid_mean_mae_rho": 0.4611256302401065,
+        "pooled_rmse_rho": 0.6087438632147165,
+        "pooled_mae_rho": 0.4611256302401065,
+        "short_rmse_rho": 0.5787251703599683,
+        "long_rmse_rho": 0.6317326218870605
+      }
+    }
+  },
+  "by_spheroid": {
+    "control/S1": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.405536071157406,
+        "spheroid_rmse_ci95": [
+          0.405536071157406,
+          0.405536071157406
+        ],
+        "spheroid_mean_mae_rho": 0.32583040533384017,
+        "pooled_rmse_rho": 0.405536071157406,
+        "pooled_mae_rho": 0.32583040533384017,
+        "short_rmse_rho": 0.1582511979895926,
+        "long_rmse_rho": 0.31143183918570444
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.14509393487582414,
+        "spheroid_rmse_ci95": [
+          0.14509393487582414,
+          0.14509393487582414
+        ],
+        "spheroid_mean_mae_rho": 0.11381557482456607,
+        "pooled_rmse_rho": 0.14509393487582414,
+        "pooled_mae_rho": 0.11381557482456607,
+        "short_rmse_rho": 0.08251835462412709,
+        "long_rmse_rho": 0.14606431922072435
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.13357156862297773,
+        "spheroid_rmse_ci95": [
+          0.13357156862297773,
+          0.13357156862297773
+        ],
+        "spheroid_mean_mae_rho": 0.10292735819897365,
+        "pooled_rmse_rho": 0.13357156862297773,
+        "pooled_mae_rho": 0.10292735819897365,
+        "short_rmse_rho": 0.06614008935591513,
+        "long_rmse_rho": 0.11476777834868492
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.5195664405967442,
+        "spheroid_rmse_ci95": [
+          0.5195664405967442,
+          0.5195664405967442
+        ],
+        "spheroid_mean_mae_rho": 0.36947729871086654,
+        "pooled_rmse_rho": 0.5195664405967442,
+        "pooled_mae_rho": 0.36947729871086654,
+        "short_rmse_rho": 0.06931651031371805,
+        "long_rmse_rho": 0.23617793674794274
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.20496052674943838,
+        "spheroid_rmse_ci95": [
+          0.20496052674943838,
+          0.20496052674943838
+        ],
+        "spheroid_mean_mae_rho": 0.14684994349649025,
+        "pooled_rmse_rho": 0.20496052674943838,
+        "pooled_mae_rho": 0.14684994349649025,
+        "short_rmse_rho": 0.05511322742063,
+        "long_rmse_rho": 0.14370397952349867,
+        "raw_coverage90": 0.31666666666666665,
+        "raw_width90": 0.2303392132751935,
+        "cal_coverage90": 0.8166666666666667,
+        "cal_width90": 0.510995138750282,
+        "short_cal_coverage90": 0.875,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "control/S2": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.23559961627821535,
+        "spheroid_rmse_ci95": [
+          0.23559961627821535,
+          0.23559961627821535
+        ],
+        "spheroid_mean_mae_rho": 0.19369525661069614,
+        "pooled_rmse_rho": 0.23559961627821535,
+        "pooled_mae_rho": 0.19369525661069614,
+        "short_rmse_rho": 0.08242443373592236,
+        "long_rmse_rho": 0.174960357584767
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.06263565437575333,
+        "spheroid_rmse_ci95": [
+          0.06263565437575333,
+          0.06263565437575333
+        ],
+        "spheroid_mean_mae_rho": 0.04937931471771657,
+        "pooled_rmse_rho": 0.06263565437575333,
+        "pooled_mae_rho": 0.04937931471771657,
+        "short_rmse_rho": 0.025615332123298935,
+        "long_rmse_rho": 0.05751055183738551
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.023977268085809147,
+        "spheroid_rmse_ci95": [
+          0.023977268085809147,
+          0.023977268085809147
+        ],
+        "spheroid_mean_mae_rho": 0.019896273737371906,
+        "pooled_rmse_rho": 0.023977268085809147,
+        "pooled_mae_rho": 0.019896273737371906,
+        "short_rmse_rho": 0.019110829057841238,
+        "long_rmse_rho": 0.018980067234399794
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.2174264630244673,
+        "spheroid_rmse_ci95": [
+          0.2174264630244673,
+          0.2174264630244673
+        ],
+        "spheroid_mean_mae_rho": 0.12144580835395193,
+        "pooled_rmse_rho": 0.2174264630244673,
+        "pooled_mae_rho": 0.12144580835395193,
+        "short_rmse_rho": 0.027716539276550663,
+        "long_rmse_rho": 0.06845957367479327
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.09030586550423415,
+        "spheroid_rmse_ci95": [
+          0.09030586550423415,
+          0.09030586550423415
+        ],
+        "spheroid_mean_mae_rho": 0.06682416938394305,
+        "pooled_rmse_rho": 0.09030586550423415,
+        "pooled_mae_rho": 0.06682416938394305,
+        "short_rmse_rho": 0.0289346152647443,
+        "long_rmse_rho": 0.057836199171469316,
+        "raw_coverage90": 0.7,
+        "raw_width90": 0.15180033367655124,
+        "cal_coverage90": 1.0,
+        "cal_width90": 0.5475348747790812,
+        "short_cal_coverage90": 1.0,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "control/S3": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.3887529978505904,
+        "spheroid_rmse_ci95": [
+          0.3887529978505904,
+          0.3887529978505904
+        ],
+        "spheroid_mean_mae_rho": 0.30893795478915925,
+        "pooled_rmse_rho": 0.3887529978505904,
+        "pooled_mae_rho": 0.30893795478915925,
+        "short_rmse_rho": 0.14865753655110617,
+        "long_rmse_rho": 0.3005330862958018
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.12844286028609786,
+        "spheroid_rmse_ci95": [
+          0.12844286028609786,
+          0.12844286028609786
+        ],
+        "spheroid_mean_mae_rho": 0.10671248943390882,
+        "pooled_rmse_rho": 0.12844286028609786,
+        "pooled_mae_rho": 0.10671248943390882,
+        "short_rmse_rho": 0.07513761916155198,
+        "long_rmse_rho": 0.13569040535389962
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.1084799646157698,
+        "spheroid_rmse_ci95": [
+          0.1084799646157698,
+          0.1084799646157698
+        ],
+        "spheroid_mean_mae_rho": 0.08763729413856894,
+        "pooled_rmse_rho": 0.1084799646157698,
+        "pooled_mae_rho": 0.08763729413856894,
+        "short_rmse_rho": 0.059463047788867296,
+        "long_rmse_rho": 0.09961335183824836
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.561176891195318,
+        "spheroid_rmse_ci95": [
+          0.561176891195318,
+          0.561176891195318
+        ],
+        "spheroid_mean_mae_rho": 0.3533883120844036,
+        "pooled_rmse_rho": 0.561176891195318,
+        "pooled_mae_rho": 0.3533883120844036,
+        "short_rmse_rho": 0.06852872161817869,
+        "long_rmse_rho": 0.20172613838922862
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.21007661805784406,
+        "spheroid_rmse_ci95": [
+          0.21007661805784406,
+          0.21007661805784406
+        ],
+        "spheroid_mean_mae_rho": 0.16125049215342316,
+        "pooled_rmse_rho": 0.21007661805784406,
+        "pooled_mae_rho": 0.16125049215342316,
+        "short_rmse_rho": 0.05233562988814059,
+        "long_rmse_rho": 0.11298366108254039,
+        "raw_coverage90": 0.4,
+        "raw_width90": 0.26106449371801155,
+        "cal_coverage90": 0.95,
+        "cal_width90": 0.6439999309283536,
+        "short_cal_coverage90": 0.8125,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "control/S4": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.25652819625271067,
+        "spheroid_rmse_ci95": [
+          0.25652819625271067,
+          0.25652819625271067
+        ],
+        "spheroid_mean_mae_rho": 0.20755861337781698,
+        "pooled_rmse_rho": 0.25652819625271067,
+        "pooled_mae_rho": 0.20755861337781698,
+        "short_rmse_rho": 0.08893133973151494,
+        "long_rmse_rho": 0.18361011541671424
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.09442910218098935,
+        "spheroid_rmse_ci95": [
+          0.09442910218098935,
+          0.09442910218098935
+        ],
+        "spheroid_mean_mae_rho": 0.07848336133388105,
+        "pooled_rmse_rho": 0.09442910218098935,
+        "pooled_mae_rho": 0.07848336133388105,
+        "short_rmse_rho": 0.03729880467060052,
+        "long_rmse_rho": 0.08219225458244227
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.06042188055172955,
+        "spheroid_rmse_ci95": [
+          0.06042188055172955,
+          0.06042188055172955
+        ],
+        "spheroid_mean_mae_rho": 0.05383744918326749,
+        "pooled_rmse_rho": 0.06042188055172955,
+        "pooled_mae_rho": 0.05383744918326749,
+        "short_rmse_rho": 0.029375450510966274,
+        "long_rmse_rho": 0.05290403439516315
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.6326363807257276,
+        "spheroid_rmse_ci95": [
+          0.6326363807257276,
+          0.6326363807257276
+        ],
+        "spheroid_mean_mae_rho": 0.3505286655126783,
+        "pooled_rmse_rho": 0.6326363807257276,
+        "pooled_mae_rho": 0.3505286655126783,
+        "short_rmse_rho": 0.08592964821861851,
+        "long_rmse_rho": 0.26497102715058246
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.21088086139647869,
+        "spheroid_rmse_ci95": [
+          0.21088086139647869,
+          0.21088086139647869
+        ],
+        "spheroid_mean_mae_rho": 0.14335387840950334,
+        "pooled_rmse_rho": 0.21088086139647869,
+        "pooled_mae_rho": 0.14335387840950334,
+        "short_rmse_rho": 0.05039638828129187,
+        "long_rmse_rho": 0.12783133951817346,
+        "raw_coverage90": 0.25,
+        "raw_width90": 0.18847883454207087,
+        "cal_coverage90": 0.9666666666666667,
+        "cal_width90": 0.6008784666695415,
+        "short_cal_coverage90": 0.875,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "control/S5": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.2016377903454606,
+        "spheroid_rmse_ci95": [
+          0.2016377903454606,
+          0.2016377903454606
+        ],
+        "spheroid_mean_mae_rho": 0.16024178602756475,
+        "pooled_rmse_rho": 0.2016377903454606,
+        "pooled_mae_rho": 0.16024178602756475,
+        "short_rmse_rho": 0.08655215798982889,
+        "long_rmse_rho": 0.17386820581223256
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.1222012087087698,
+        "spheroid_rmse_ci95": [
+          0.1222012087087698,
+          0.1222012087087698
+        ],
+        "spheroid_mean_mae_rho": 0.08746258182643028,
+        "pooled_rmse_rho": 0.1222012087087698,
+        "pooled_mae_rho": 0.08746258182643028,
+        "short_rmse_rho": 0.028388373368107407,
+        "long_rmse_rho": 0.10520526147399951
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.08797362671161751,
+        "spheroid_rmse_ci95": [
+          0.08797362671161751,
+          0.08797362671161751
+        ],
+        "spheroid_mean_mae_rho": 0.061367695366308185,
+        "pooled_rmse_rho": 0.08797362671161751,
+        "pooled_mae_rho": 0.061367695366308185,
+        "short_rmse_rho": 0.018461496855649434,
+        "long_rmse_rho": 0.06864114960632045
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.35349762401716717,
+        "spheroid_rmse_ci95": [
+          0.35349762401716717,
+          0.35349762401716717
+        ],
+        "spheroid_mean_mae_rho": 0.25108979795215375,
+        "pooled_rmse_rho": 0.35349762401716717,
+        "pooled_mae_rho": 0.25108979795215375,
+        "short_rmse_rho": 0.03806703428944283,
+        "long_rmse_rho": 0.15098130240433255
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.12054308669428472,
+        "spheroid_rmse_ci95": [
+          0.12054308669428472,
+          0.12054308669428472
+        ],
+        "spheroid_mean_mae_rho": 0.08678789605614744,
+        "pooled_rmse_rho": 0.12054308669428472,
+        "pooled_mae_rho": 0.08678789605614744,
+        "short_rmse_rho": 0.024311972068329576,
+        "long_rmse_rho": 0.08450604173810398,
+        "raw_coverage90": 0.5,
+        "raw_width90": 0.14987471341912037,
+        "cal_coverage90": 1.0,
+        "cal_width90": 0.5512102836614852,
+        "short_cal_coverage90": 1.0,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "mmp_inhibitor/S2": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.18697306485745152,
+        "spheroid_rmse_ci95": [
+          0.18697306485745152,
+          0.18697306485745152
+        ],
+        "spheroid_mean_mae_rho": 0.15933616014763194,
+        "pooled_rmse_rho": 0.18697306485745152,
+        "pooled_mae_rho": 0.15933616014763194,
+        "short_rmse_rho": 0.06184750379800555,
+        "long_rmse_rho": 0.13522549523986818
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.03628891992247291,
+        "spheroid_rmse_ci95": [
+          0.03628891992247291,
+          0.03628891992247291
+        ],
+        "spheroid_mean_mae_rho": 0.0282008189927871,
+        "pooled_rmse_rho": 0.03628891992247291,
+        "pooled_mae_rho": 0.0282008189927871,
+        "short_rmse_rho": 0.021543831367230305,
+        "long_rmse_rho": 0.0387102940176462
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.03487100073546369,
+        "spheroid_rmse_ci95": [
+          0.03487100073546369,
+          0.03487100073546369
+        ],
+        "spheroid_mean_mae_rho": 0.02862371878221117,
+        "pooled_rmse_rho": 0.03487100073546369,
+        "pooled_mae_rho": 0.02862371878221117,
+        "short_rmse_rho": 0.022650522912533447,
+        "long_rmse_rho": 0.03652816181368447
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.25101292250883733,
+        "spheroid_rmse_ci95": [
+          0.25101292250883733,
+          0.25101292250883733
+        ],
+        "spheroid_mean_mae_rho": 0.16844201637994197,
+        "pooled_rmse_rho": 0.25101292250883733,
+        "pooled_mae_rho": 0.16844201637994197,
+        "short_rmse_rho": 0.04914661384778479,
+        "long_rmse_rho": 0.12513164248250105
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.12058961457540601,
+        "spheroid_rmse_ci95": [
+          0.12058961457540601,
+          0.12058961457540601
+        ],
+        "spheroid_mean_mae_rho": 0.0993329884620243,
+        "pooled_rmse_rho": 0.12058961457540601,
+        "pooled_mae_rho": 0.0993329884620243,
+        "short_rmse_rho": 0.040620557558275816,
+        "long_rmse_rho": 0.08969274774039673,
+        "raw_coverage90": 0.4,
+        "raw_width90": 0.16048350522576363,
+        "cal_coverage90": 1.0,
+        "cal_width90": 0.5596741871833462,
+        "short_cal_coverage90": 1.0,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "mmp_inhibitor/S4": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.3124457246105785,
+        "spheroid_rmse_ci95": [
+          0.3124457246105785,
+          0.3124457246105785
+        ],
+        "spheroid_mean_mae_rho": 0.26500259635180634,
+        "pooled_rmse_rho": 0.3124457246105785,
+        "pooled_mae_rho": 0.26500259635180634,
+        "short_rmse_rho": 0.10895230033092049,
+        "long_rmse_rho": 0.23343764956982987
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.045101918390215386,
+        "spheroid_rmse_ci95": [
+          0.045101918390215386,
+          0.045101918390215386
+        ],
+        "spheroid_mean_mae_rho": 0.035183676730225814,
+        "pooled_rmse_rho": 0.045101918390215386,
+        "pooled_mae_rho": 0.035183676730225814,
+        "short_rmse_rho": 0.04346341092826353,
+        "long_rmse_rho": 0.047941489003191264
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.036201361572362284,
+        "spheroid_rmse_ci95": [
+          0.036201361572362284,
+          0.036201361572362284
+        ],
+        "spheroid_mean_mae_rho": 0.02931290828932209,
+        "pooled_rmse_rho": 0.036201361572362284,
+        "pooled_mae_rho": 0.02931290828932209,
+        "short_rmse_rho": 0.04220808732039325,
+        "long_rmse_rho": 0.03771265119886268
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.39262655636475835,
+        "spheroid_rmse_ci95": [
+          0.39262655636475835,
+          0.39262655636475835
+        ],
+        "spheroid_mean_mae_rho": 0.2657248902453393,
+        "pooled_rmse_rho": 0.39262655636475835,
+        "pooled_mae_rho": 0.2657248902453393,
+        "short_rmse_rho": 0.0869978256024796,
+        "long_rmse_rho": 0.16147838595226213
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.19743774703006142,
+        "spheroid_rmse_ci95": [
+          0.19743774703006142,
+          0.19743774703006142
+        ],
+        "spheroid_mean_mae_rho": 0.1581512462972129,
+        "pooled_rmse_rho": 0.19743774703006142,
+        "pooled_mae_rho": 0.1581512462972129,
+        "short_rmse_rho": 0.06762882624041153,
+        "long_rmse_rho": 0.124446173414513,
+        "raw_coverage90": 0.2,
+        "raw_width90": 0.1583697791691245,
+        "cal_coverage90": 0.7333333333333333,
+        "cal_width90": 0.44399537348859186,
+        "short_cal_coverage90": 0.8125,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "mmp_inhibitor/S5": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.22872256281065187,
+        "spheroid_rmse_ci95": [
+          0.22872256281065187,
+          0.22872256281065187
+        ],
+        "spheroid_mean_mae_rho": 0.18415453750834104,
+        "pooled_rmse_rho": 0.22872256281065187,
+        "pooled_mae_rho": 0.18415453750834104,
+        "short_rmse_rho": 0.08718917392109067,
+        "long_rmse_rho": 0.1750315873245322
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.06557440334368513,
+        "spheroid_rmse_ci95": [
+          0.06557440334368513,
+          0.06557440334368513
+        ],
+        "spheroid_mean_mae_rho": 0.0536528011485107,
+        "pooled_rmse_rho": 0.06557440334368513,
+        "pooled_mae_rho": 0.0536528011485107,
+        "short_rmse_rho": 0.03880306179087646,
+        "long_rmse_rho": 0.0720047083822454
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.055603207743370985,
+        "spheroid_rmse_ci95": [
+          0.055603207743370985,
+          0.055603207743370985
+        ],
+        "spheroid_mean_mae_rho": 0.04545705536752573,
+        "pooled_rmse_rho": 0.055603207743370985,
+        "pooled_mae_rho": 0.04545705536752573,
+        "short_rmse_rho": 0.035156764027190965,
+        "long_rmse_rho": 0.06152348315134937
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.3400843479241304,
+        "spheroid_rmse_ci95": [
+          0.3400843479241304,
+          0.3400843479241304
+        ],
+        "spheroid_mean_mae_rho": 0.24274156774045258,
+        "pooled_rmse_rho": 0.3400843479241304,
+        "pooled_mae_rho": 0.24274156774045258,
+        "short_rmse_rho": 0.05388361863489622,
+        "long_rmse_rho": 0.16465665941049695
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.15581211668416847,
+        "spheroid_rmse_ci95": [
+          0.15581211668416847,
+          0.15581211668416847
+        ],
+        "spheroid_mean_mae_rho": 0.11654697196252564,
+        "pooled_rmse_rho": 0.15581211668416847,
+        "pooled_mae_rho": 0.11654697196252564,
+        "short_rmse_rho": 0.04151679620281027,
+        "long_rmse_rho": 0.10678027849011193,
+        "raw_coverage90": 0.55,
+        "raw_width90": 0.23278380881247202,
+        "cal_coverage90": 1.0,
+        "cal_width90": 0.6011451408921442,
+        "short_cal_coverage90": 1.0,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "mmp_inhibitor/S6": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.12371182647030955,
+        "spheroid_rmse_ci95": [
+          0.12371182647030955,
+          0.12371182647030955
+        ],
+        "spheroid_mean_mae_rho": 0.10601204256372235,
+        "pooled_rmse_rho": 0.12371182647030955,
+        "pooled_mae_rho": 0.10601204256372235,
+        "short_rmse_rho": 0.04482555585175574,
+        "long_rmse_rho": 0.08923344968066452
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.06708242481859977,
+        "spheroid_rmse_ci95": [
+          0.06708242481859977,
+          0.06708242481859977
+        ],
+        "spheroid_mean_mae_rho": 0.0540048760309826,
+        "pooled_rmse_rho": 0.06708242481859977,
+        "pooled_mae_rho": 0.0540048760309826,
+        "short_rmse_rho": 0.029570339825459774,
+        "long_rmse_rho": 0.056792085065554894
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.06804533913334869,
+        "spheroid_rmse_ci95": [
+          0.06804533913334869,
+          0.06804533913334869
+        ],
+        "spheroid_mean_mae_rho": 0.055508549543376105,
+        "pooled_rmse_rho": 0.06804533913334869,
+        "pooled_mae_rho": 0.055508549543376105,
+        "short_rmse_rho": 0.03464057505290137,
+        "long_rmse_rho": 0.0665526458440758
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.14356131072566072,
+        "spheroid_rmse_ci95": [
+          0.14356131072566072,
+          0.14356131072566072
+        ],
+        "spheroid_mean_mae_rho": 0.12043629190918402,
+        "pooled_rmse_rho": 0.14356131072566072,
+        "pooled_mae_rho": 0.12043629190918402,
+        "short_rmse_rho": 0.04285876797344185,
+        "long_rmse_rho": 0.1009079160796418
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.1218693328503997,
+        "spheroid_rmse_ci95": [
+          0.1218693328503997,
+          0.1218693328503997
+        ],
+        "spheroid_mean_mae_rho": 0.10061990061565045,
+        "pooled_rmse_rho": 0.1218693328503997,
+        "pooled_mae_rho": 0.10061990061565045,
+        "short_rmse_rho": 0.04735461219481476,
+        "long_rmse_rho": 0.11367787902552301,
+        "raw_coverage90": 0.7,
+        "raw_width90": 0.25067638877558807,
+        "cal_coverage90": 1.0,
+        "cal_width90": 0.644732364412204,
+        "short_cal_coverage90": 1.0,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "mmp_inhibitor/S7": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.2794740570924838,
+        "spheroid_rmse_ci95": [
+          0.2794740570924838,
+          0.2794740570924838
+        ],
+        "spheroid_mean_mae_rho": 0.22684445838599615,
+        "pooled_rmse_rho": 0.2794740570924838,
+        "pooled_mae_rho": 0.22684445838599615,
+        "short_rmse_rho": 0.11226913025892482,
+        "long_rmse_rho": 0.21902048432968382
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.10742400913457074,
+        "spheroid_rmse_ci95": [
+          0.10742400913457074,
+          0.10742400913457074
+        ],
+        "spheroid_mean_mae_rho": 0.0853072439657167,
+        "pooled_rmse_rho": 0.10742400913457074,
+        "pooled_mae_rho": 0.0853072439657167,
+        "short_rmse_rho": 0.05953230916145924,
+        "long_rmse_rho": 0.10753862519848698
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.09697604612934088,
+        "spheroid_rmse_ci95": [
+          0.09697604612934088,
+          0.09697604612934088
+        ],
+        "spheroid_mean_mae_rho": 0.07610633041123578,
+        "pooled_rmse_rho": 0.09697604612934088,
+        "pooled_mae_rho": 0.07610633041123578,
+        "short_rmse_rho": 0.05487344779021717,
+        "long_rmse_rho": 0.0948436109893469
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 0.32141955327493876,
+        "spheroid_rmse_ci95": [
+          0.32141955327493876,
+          0.32141955327493876
+        ],
+        "spheroid_mean_mae_rho": 0.21361545740562912,
+        "pooled_rmse_rho": 0.32141955327493876,
+        "pooled_mae_rho": 0.21361545740562912,
+        "short_rmse_rho": 0.048139804107893036,
+        "long_rmse_rho": 0.1379939185150837
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.13853797851411745,
+        "spheroid_rmse_ci95": [
+          0.13853797851411745,
+          0.13853797851411745
+        ],
+        "spheroid_mean_mae_rho": 0.09287346620087447,
+        "pooled_rmse_rho": 0.13853797851411745,
+        "pooled_mae_rho": 0.09287346620087447,
+        "short_rmse_rho": 0.04144784886113416,
+        "long_rmse_rho": 0.08529874772754836,
+        "raw_coverage90": 0.5333333333333333,
+        "raw_width90": 0.24119189381136422,
+        "cal_coverage90": 1.0,
+        "cal_width90": 0.6104210699751066,
+        "short_cal_coverage90": 1.0,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "tgf_beta/S1": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.12114739085348541,
+        "spheroid_rmse_ci95": [
+          0.12114739085348541,
+          0.12114739085348541
+        ],
+        "spheroid_mean_mae_rho": 0.09953091495859344,
+        "pooled_rmse_rho": 0.12114739085348541,
+        "pooled_mae_rho": 0.09953091495859344,
+        "short_rmse_rho": 0.06964876855961007,
+        "long_rmse_rho": 0.13318581932756238
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.12116556538842234,
+        "spheroid_rmse_ci95": [
+          0.12116556538842234,
+          0.12116556538842234
+        ],
+        "spheroid_mean_mae_rho": 0.09953793324448447,
+        "pooled_rmse_rho": 0.12116556538842234,
+        "pooled_mae_rho": 0.09953793324448447,
+        "short_rmse_rho": 0.06963857840508356,
+        "long_rmse_rho": 0.1331920448945731
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.12114736044728835,
+        "spheroid_rmse_ci95": [
+          0.12114736044728835,
+          0.12114736044728835
+        ],
+        "spheroid_mean_mae_rho": 0.09953088720729353,
+        "pooled_rmse_rho": 0.12114736044728835,
+        "pooled_mae_rho": 0.09953088720729353,
+        "short_rmse_rho": 0.06964873668063239,
+        "long_rmse_rho": 0.13318578488673788
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 1.1062756058261687,
+        "spheroid_rmse_ci95": [
+          1.1062756058261687,
+          1.1062756058261687
+        ],
+        "spheroid_mean_mae_rho": 0.6147552884780438,
+        "pooled_rmse_rho": 1.1062756058261687,
+        "pooled_mae_rho": 0.6147552884780438,
+        "short_rmse_rho": 0.16778148914017366,
+        "long_rmse_rho": 0.46799334547596216
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.41033919805896046,
+        "spheroid_rmse_ci95": [
+          0.41033919805896046,
+          0.41033919805896046
+        ],
+        "spheroid_mean_mae_rho": 0.277458487315278,
+        "pooled_rmse_rho": 0.41033919805896046,
+        "pooled_mae_rho": 0.277458487315278,
+        "short_rmse_rho": 0.10217545957558052,
+        "long_rmse_rho": 0.23121803993833237,
+        "raw_coverage90": 0.45,
+        "raw_width90": 0.4878037070093781,
+        "cal_coverage90": 1.0,
+        "cal_width90": 4.233856940425865,
+        "short_cal_coverage90": 1.0,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "tgf_beta/S2": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.8117819745100423,
+        "spheroid_rmse_ci95": [
+          0.8117819745100423,
+          0.8117819745100423
+        ],
+        "spheroid_mean_mae_rho": 0.6337288273792262,
+        "pooled_rmse_rho": 0.8117819745100423,
+        "pooled_mae_rho": 0.6337288273792262,
+        "short_rmse_rho": 0.3341801434530204,
+        "long_rmse_rho": 0.6706331692596398
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.81318291034458,
+        "spheroid_rmse_ci95": [
+          0.81318291034458,
+          0.81318291034458
+        ],
+        "spheroid_mean_mae_rho": 0.6348577021356244,
+        "pooled_rmse_rho": 0.81318291034458,
+        "pooled_mae_rho": 0.6348577021356244,
+        "short_rmse_rho": 0.3343506640735592,
+        "long_rmse_rho": 0.671381176515374
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.8117840527456682,
+        "spheroid_rmse_ci95": [
+          0.8117840527456682,
+          0.8117840527456682
+        ],
+        "spheroid_mean_mae_rho": 0.6337296898890925,
+        "pooled_rmse_rho": 0.8117840527456682,
+        "pooled_mae_rho": 0.6337296898890925,
+        "short_rmse_rho": 0.3341795262510514,
+        "long_rmse_rho": 0.670632898702876
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 1.184588818281413,
+        "spheroid_rmse_ci95": [
+          1.184588818281413,
+          1.184588818281413
+        ],
+        "spheroid_mean_mae_rho": 0.9074719400164827,
+        "pooled_rmse_rho": 1.184588818281413,
+        "pooled_mae_rho": 0.9074719400164827,
+        "short_rmse_rho": 0.3446229518196482,
+        "long_rmse_rho": 0.7366962779691977
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.9028871747009269,
+        "spheroid_rmse_ci95": [
+          0.9028871747009269,
+          0.9028871747009269
+        ],
+        "spheroid_mean_mae_rho": 0.7029226645605748,
+        "pooled_rmse_rho": 0.9028871747009269,
+        "pooled_mae_rho": 0.7029226645605748,
+        "short_rmse_rho": 0.3354624053959541,
+        "long_rmse_rho": 0.7142593726541718,
+        "raw_coverage90": 0.25,
+        "raw_width90": 0.21688188346693124,
+        "cal_coverage90": 0.9833333333333333,
+        "cal_width90": 3.576566200693791,
+        "short_cal_coverage90": 0.9375,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "tgf_beta/S3": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.8778150471815194,
+        "spheroid_rmse_ci95": [
+          0.8778150471815194,
+          0.8778150471815194
+        ],
+        "spheroid_mean_mae_rho": 0.6986266892810664,
+        "pooled_rmse_rho": 0.8778150471815194,
+        "pooled_mae_rho": 0.6986266892810664,
+        "short_rmse_rho": 0.2958678211139882,
+        "long_rmse_rho": 0.6828603484789756
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.8795399573799875,
+        "spheroid_rmse_ci95": [
+          0.8795399573799875,
+          0.8795399573799875
+        ],
+        "spheroid_mean_mae_rho": 0.7001963510820508,
+        "pooled_rmse_rho": 0.8795399573799875,
+        "pooled_mae_rho": 0.7001963510820508,
+        "short_rmse_rho": 0.2962255156661302,
+        "long_rmse_rho": 0.6839367568846663
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.8778193246193093,
+        "spheroid_rmse_ci95": [
+          0.8778193246193093,
+          0.8778193246193093
+        ],
+        "spheroid_mean_mae_rho": 0.6986305425045087,
+        "pooled_rmse_rho": 0.8778193246193093,
+        "pooled_mae_rho": 0.6986305425045087,
+        "short_rmse_rho": 0.2958687602754612,
+        "long_rmse_rho": 0.6828632234523729
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 2.108569189287574,
+        "spheroid_rmse_ci95": [
+          2.108569189287574,
+          2.108569189287574
+        ],
+        "spheroid_mean_mae_rho": 1.322354677115233,
+        "pooled_rmse_rho": 2.108569189287574,
+        "pooled_mae_rho": 1.322354677115233,
+        "short_rmse_rho": 0.395344480050297,
+        "long_rmse_rho": 1.1487193015060357
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 0.8921879673929393,
+        "spheroid_rmse_ci95": [
+          0.8921879673929393,
+          0.8921879673929393
+        ],
+        "spheroid_mean_mae_rho": 0.6680567563123584,
+        "pooled_rmse_rho": 0.8921879673929393,
+        "pooled_mae_rho": 0.6680567563123584,
+        "short_rmse_rho": 0.26981494918420074,
+        "long_rmse_rho": 0.6596721417154333,
+        "raw_coverage90": 0.2833333333333333,
+        "raw_width90": 0.4454092296970794,
+        "cal_coverage90": 0.9833333333333333,
+        "cal_width90": 3.6384790708297725,
+        "short_cal_coverage90": 0.9375,
+        "long_cal_coverage90": 1.0
+      }
+    },
+    "tgf_beta/S4": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 1.0090109634469926,
+        "spheroid_rmse_ci95": [
+          1.0090109634469926,
+          1.0090109634469926
+        ],
+        "spheroid_mean_mae_rho": 0.8440056972575339,
+        "pooled_rmse_rho": 1.0090109634469926,
+        "pooled_mae_rho": 0.8440056972575339,
+        "short_rmse_rho": 0.4549076722968616,
+        "long_rmse_rho": 0.8643594756655338
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 1.0106938306560458,
+        "spheroid_rmse_ci95": [
+          1.0106938306560458,
+          1.0106938306560458
+        ],
+        "spheroid_mean_mae_rho": 0.8453997045780198,
+        "pooled_rmse_rho": 1.0106938306560458,
+        "pooled_mae_rho": 0.8453997045780198,
+        "short_rmse_rho": 0.4551508450897736,
+        "long_rmse_rho": 0.8653633002404019
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 1.0090137328505304,
+        "spheroid_rmse_ci95": [
+          1.0090137328505304,
+          1.0090137328505304
+        ],
+        "spheroid_mean_mae_rho": 0.8440070799999669,
+        "pooled_rmse_rho": 1.0090137328505304,
+        "pooled_mae_rho": 0.8440070799999669,
+        "short_rmse_rho": 0.45490656147425323,
+        "long_rmse_rho": 0.8643599089887978
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 1.9425420942703646,
+        "spheroid_rmse_ci95": [
+          1.9425420942703646,
+          1.9425420942703646
+        ],
+        "spheroid_mean_mae_rho": 1.4779453592665288,
+        "pooled_rmse_rho": 1.9425420942703646,
+        "pooled_mae_rho": 1.4779453592665288,
+        "short_rmse_rho": 0.4727062000899364,
+        "long_rmse_rho": 1.2586221740664376
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 1.2986079689483794,
+        "spheroid_rmse_ci95": [
+          1.2986079689483794,
+          1.2986079689483794
+        ],
+        "spheroid_mean_mae_rho": 1.0309437564593276,
+        "pooled_rmse_rho": 1.2986079689483794,
+        "pooled_mae_rho": 1.0309437564593276,
+        "short_rmse_rho": 0.4403890327473416,
+        "long_rmse_rho": 1.0141680499844097,
+        "raw_coverage90": 0.23333333333333334,
+        "raw_width90": 0.49051814670835986,
+        "cal_coverage90": 0.75,
+        "cal_width90": 3.075392083899736,
+        "short_cal_coverage90": 0.6875,
+        "long_cal_coverage90": 0.9
+      }
+    },
+    "tgf_beta/S5": {
+      "persistence": {
+        "spheroid_mean_rmse_rho": 0.8019401995594587,
+        "spheroid_rmse_ci95": [
+          0.8019401995594587,
+          0.8019401995594587
+        ],
+        "spheroid_mean_mae_rho": 0.6533816895006427,
+        "pooled_rmse_rho": 0.8019401995594587,
+        "pooled_mae_rho": 0.6533816895006427,
+        "short_rmse_rho": 0.3896060338961196,
+        "long_rmse_rho": 0.7023429659749834
+      },
+      "repo_diffusive": {
+        "spheroid_mean_rmse_rho": 0.8038325578577094,
+        "spheroid_rmse_ci95": [
+          0.8038325578577094,
+          0.8038325578577094
+        ],
+        "spheroid_mean_mae_rho": 0.655079205066599,
+        "pooled_rmse_rho": 0.8038325578577094,
+        "pooled_mae_rho": 0.655079205066599,
+        "short_rmse_rho": 0.3899270913079603,
+        "long_rmse_rho": 0.7034426225762725
+      },
+      "repo_decelerating": {
+        "spheroid_mean_rmse_rho": 0.8019407109066351,
+        "spheroid_rmse_ci95": [
+          0.8019407109066351,
+          0.8019407109066351
+        ],
+        "spheroid_mean_mae_rho": 0.6533820556645267,
+        "pooled_rmse_rho": 0.8019407109066351,
+        "pooled_mae_rho": 0.6533820556645267,
+        "short_rmse_rho": 0.38960598133889246,
+        "long_rmse_rho": 0.7023430467380464
+      },
+      "hybrid_regime": {
+        "spheroid_mean_rmse_rho": 1.9052027496421848,
+        "spheroid_rmse_ci95": [
+          1.9052027496421848,
+          1.9052027496421848
+        ],
+        "spheroid_mean_mae_rho": 1.3373642231133287,
+        "pooled_rmse_rho": 1.9052027496421848,
+        "pooled_mae_rho": 1.3373642231133287,
+        "short_rmse_rho": 0.42849570448410246,
+        "long_rmse_rho": 0.9839661282191159
+      },
+      "sequential_csidt": {
+        "spheroid_mean_rmse_rho": 1.1083704550929379,
+        "spheroid_rmse_ci95": [
+          1.1083704550929379,
+          1.1083704550929379
+        ],
+        "spheroid_mean_mae_rho": 0.8965751031760739,
+        "pooled_rmse_rho": 1.1083704550929379,
+        "pooled_mae_rho": 0.8965751031760739,
+        "short_rmse_rho": 0.3897980702235963,
+        "long_rmse_rho": 0.7798453614967485,
+        "raw_coverage90": 0.16666666666666666,
+        "raw_width90": 0.5080219251041919,
+        "cal_coverage90": 0.95,
+        "cal_width90": 3.6854381468981408,
+        "short_cal_coverage90": 0.8125,
+        "long_cal_coverage90": 1.0
+      }
+    }
+  },
+  "identifiability_summary": {
+    "n_origin_evals": 60,
+    "v0_identifiable_rate": 0.9833333333333333,
+    "tau_identifiable_rate": 0.8,
+    "prior_supported_tau_rate": 0.2,
+    "dis_identifiable_rate": 0.0,
+    "t10_censored_rate": 0.0,
+    "disintegrating_regime_rate": 0.13333333333333333
+  },
+  "calibration_summary": {
+    "mean_conformal_scale": 1.2529329611587972,
+    "mean_disc_short": 0.13404287494474934,
+    "mean_disc_long": 0.4753383814847327,
+    "min_n_calibration_spheroids": 4,
+    "sufficient_for_90_conformal": false
+  },
+  "promotion_decision": {
+    "strongest_existing_baseline": "repo_decelerating",
+    "strongest_baseline_spheroid_rmse": 0.2885217630314148,
+    "sequential_csidt_spheroid_rmse": 0.41222710081670516,
+    "sequential_csidt_raw_coverage90": 0.39555555555555555,
+    "sequential_csidt_cal_coverage90": 0.9422222222222222,
+    "promoted": false,
+    "default_forecast_engine": "repo_decelerating"
+  },
+  "counterfactual_summary": {
+    "scope": "retrospective_in_vitro_counterfactual_not_clinical",
+    "cell_line": "MV3",
+    "matrix_type": "collagen",
+    "causal_claim_allowed": false,
+    "batch_confounded": true,
+    "limitation_note": "Only 0 known independent batch(es) present; between-batch variance is unidentifiable and treatment effects are confounded with batch.",
+    "baseline": {
+      "treatment": "control",
+      "v0_per_h": 0.10676067355304183,
+      "t0_h": 0.8790061955746129,
+      "t10_h": 1.8156806907042926,
+      "t10_censored": false,
+      "t10_status": "detected_within_horizon",
+      "rho_core_pred": [
+        1.0,
+        1.0129173800561992,
+        1.1196780536092412,
+        1.226438727162283,
+        1.333199400715325,
+        1.4399600742683667,
+        1.5467207478214084,
+        1.6534814213744502,
+        1.7602420949274922,
+        1.8670027684805341,
+        1.973763442033576,
+        2.0805241155866177,
+        2.1872847891396594,
+        2.2940454626927016,
+        2.400806136245743,
+        2.507566809798785,
+        2.614327483351827,
+        2.7210881569048686,
+        2.827848830457911,
+        2.9346095040109526,
+        3.0413701775639943,
+        3.148130851117036,
+        3.2548915246700783,
+        3.36165219822312,
+        3.4684128717761618,
+        3.5751735453292035
+      ]
+    },
+    "comparisons": {
+      "mmp_inhibitor": {
+        "v0_per_h": 0.057180360431456675,
+        "v0_ratio_vs_baseline": 0.5355938523846778,
+        "t0_h": 0.8985423442606395,
+        "t10_h": 2.647394559347184,
+        "t10_censored": false,
+        "t10_status": "detected_within_horizon",
+        "rho_core_pred": [
+          1.0,
+          1.0058013853237073,
+          1.062981745755164,
+          1.1201621061866207,
+          1.1773424666180774,
+          1.2345228270495339,
+          1.2917031874809908,
+          1.3488835479124472,
+          1.406063908343904,
+          1.4632442687753606,
+          1.5204246292068173,
+          1.577604989638274,
+          1.6347853500697307,
+          1.6919657105011874,
+          1.7491460709326438,
+          1.8063264313641008,
+          1.8635067917955572,
+          1.9206871522270141,
+          1.9778675126584706,
+          2.035047873089927,
+          2.092228233521384,
+          2.149408593952841,
+          2.2065889543842974,
+          2.263769314815754,
+          2.3209496752472107,
+          2.3781300356786677
+        ],
+        "delta_rho_vs_baseline": [
+          0.0,
+          -0.007115994732491915,
+          -0.0566963078540772,
+          -0.10627662097566226,
+          -0.15585693409724755,
+          -0.20543724721883283,
+          -0.25501756034041767,
+          -0.30459787346200295,
+          -0.35417818658358824,
+          -0.4037584997051735,
+          -0.4533388128267586,
+          -0.5029191259483436,
+          -0.5524994390699287,
+          -0.6020797521915142,
+          -0.6516600653130991,
+          -0.7012403784346843,
+          -0.7508206915562696,
+          -0.8004010046778545,
+          -0.8499813177994402,
+          -0.8995616309210255,
+          -0.9491419440426103,
+          -0.9987222571641952,
+          -1.0483025702857809,
+          -1.0978828834073662,
+          -1.147463196528951,
+          -1.1970435096505359
+        ]
+      },
+      "tgf_beta": {
+        "v0_per_h": 0.14971178077369887,
+        "v0_ratio_vs_baseline": 1.4023120667116964,
+        "t0_h": 0.5133442618635625,
+        "t10_h": 1.181294368950712,
+        "t10_censored": false,
+        "t10_status": "detected_within_horizon",
+        "rho_core_pred": [
+          1.0,
+          1.072858097180145,
+          1.2225698779538439,
+          1.3722816587275428,
+          1.5219934395012416,
+          1.6717052202749403,
+          1.8214170010486392,
+          1.9711287818223382,
+          2.1208405625960367,
+          2.2705523433697357,
+          2.4202641241434346,
+          2.5699759049171336,
+          2.7196876856908325,
+          2.8693994664645315,
+          3.0191112472382304,
+          3.1688230280119294,
+          3.318534808785628,
+          3.468246589559327,
+          3.617958370333026,
+          3.7676701511067248,
+          3.9173819318804237,
+          4.067093712654122,
+          4.216805493427821,
+          4.36651727420152,
+          4.516229054975219,
+          4.665940835748918
+        ],
+        "delta_rho_vs_baseline": [
+          0.0,
+          0.059940717123945664,
+          0.10289182434460264,
+          0.14584293156525985,
+          0.1887940387859166,
+          0.2317451460065736,
+          0.2746962532272308,
+          0.317647360447888,
+          0.36059846766854453,
+          0.4035495748892015,
+          0.4465006821098587,
+          0.4894517893305159,
+          0.5324028965511731,
+          0.5753540037718299,
+          0.6183051109924875,
+          0.6612562182131443,
+          0.704207325433801,
+          0.7471584326544582,
+          0.790109539875115,
+          0.8330606470957722,
+          0.8760117543164294,
+          0.9189628615370862,
+          0.9619139687577429,
+          1.0048650759784001,
+          1.0478161831990573,
+          1.0907672904197145
+        ]
+      }
+    }
+  }
+}

@@ -35,11 +35,38 @@ def _load_frames(root: str, condition: str, spheroid: str):
 
 
 @st.cache_data(show_spinner=False)
+def _extract_observations(root: str, condition: str, spheroid: str):
+    cache_file = ROOT / "data/processed/mv3_raw_observations.json"
+    key = f"{condition}/{spheroid}"
+    if cache_file.is_file():
+        cached = json.loads(cache_file.read_text())
+        if key in cached:
+            qc_d = cached[key]["qc"]
+            qc = sp.SeriesQC(
+                category=qc_d["category"],
+                usable_for_twin=bool(qc_d["usable_for_twin"]),
+                reason=str(qc_d["reason"]),
+                core_drop_fraction=float(qc_d["core_drop_fraction"]),
+                max_drop_frame=qc_d["max_drop_frame"],
+                extent_retained_at_drop=None,
+                edge_clipped_frames=int(qc_d["edge_clipped_frames"]),
+            )
+            obs = [sp.FrameObservation(**row) for row in cached[key]["obs"]]
+            return obs, qc
+    series = sp.load_series(root, condition, spheroid)
+    return sp.extract_frame_observations(series.frames, series.t_h, series=series)
+
+
+@st.cache_data(show_spinner=False)
 def _radius_series(root: str, condition: str, spheroid: str, observable: str):
     frames, t_h = _load_frames(root, condition, spheroid)
-    radius = sp.effective_radius(frames) if observable == "effective" else sp.extent_radius(frames)
-    accepted, reason = sp.quality_check(radius)
-    return radius, t_h, accepted, reason
+    obs_list, qc = _extract_observations(root, condition, spheroid)
+    radius = (
+        np.array([o.r_core_px for o in obs_list], dtype=float)
+        if observable == "effective"
+        else np.array([o.r_extent90_px for o in obs_list], dtype=float)
+    )
+    return radius, t_h, qc.usable_for_twin, f"{qc.category}: {qc.reason}"
 
 
 def _fit_prior(root: str, condition: str, target: str, observable: str, model: str):
@@ -323,13 +350,16 @@ def render_track_b_lab() -> None:
         "treatment-response predictions."
     )
 
-    with st.expander("Phase 11 · CSIDT Phenotype Posterior, QC & JSON Export", expanded=False):
+    with st.expander(
+        "Phase 12 · CSIDT Hybrid Phenotype, QC, Baselines & JSON Export", expanded=False
+    ):
         st.caption(
-            "In-vitro spheroid invasion estimates (MV3, 2.4 mg/mL collagen); "
-            "units are px, h, and h⁻¹ (not clinical predictions)."
+            "Retrospective in-vitro spheroid invasion research (MV3, 2.4 mg/mL collagen, "
+            "doi:10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c); units are px, h, and h⁻¹. "
+            "Not clinical or patient-specific."
         )
         frames, t_h = _load_frames(str(DATA_ROOT), condition, spheroid)
-        obs_list, qc_info = sp.extract_frame_observations(frames, t_h)
+        obs_list, qc_info = _extract_observations(str(DATA_ROOT), condition, spheroid)
         k_sel = int(origin)
         occ_mask = sp.occupied_mask(frames[k_sel])
         tex_mask = sp.textured(frames[k_sel])
@@ -344,7 +374,7 @@ def render_track_b_lab() -> None:
             overlay,
             caption=(
                 f"Frame {k_sel} ({t_h[k_sel]:.0f} h) — red: core mask, "
-                f"green: texture extent | QC: {qc_info.category}"
+                f"green: texture extent | QC: {qc_info.category} ({qc_info.reason})"
             ),
             use_container_width=True,
         )
@@ -353,6 +383,18 @@ def render_track_b_lab() -> None:
         sc_arr = np.array([o.sigma_core_px for o in obs_list])
         se_arr = np.array([o.sigma_extent_px for o in obs_list])
         cens_arr = np.array([o.extent_censored for o in obs_list])
+        obs_df = pd.DataFrame(
+            {
+                "Core R_core (px)": rc_arr[: k_sel + 1],
+                "Extent R_extent90 (px)": re_arr[: k_sel + 1],
+                "DispersionGap log(rho_ext/rho_core)": [
+                    o.dispersion_gap for o in obs_list[: k_sel + 1]
+                ],
+            },
+            index=pd.Index(t_h[: k_sel + 1], name="time_h"),
+        )
+        st.line_chart(obs_df)
+
         csidt = CancerSpheroidTwin(
             t_h,
             rc_arr,
@@ -360,42 +402,94 @@ def render_track_b_lab() -> None:
             sigma_core_px=sc_arr,
             sigma_extent_px=se_arr,
             extent_censored=cens_arr,
+            use_hybrid_regime=True,
             seed=int(seed),
         )
         csidt_rec = csidt.step(k_sel)
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric(
+        m1.metric("Phenotype regime", csidt_rec["regime"])
+        m2.metric(
             "v0 (h⁻¹)",
             f"{csidt_rec['v0_per_h']:.4f}" if csidt_rec["v0_identifiable"] else "unidentifiable",
         )
-        m2.metric("t0_h (h)", f"{csidt_rec['t0_h']:.2f}")
         m3.metric(
             "t10_h (h)", "censored" if csidt_rec["t10_censored"] else f"{csidt_rec['t10_h']:.2f}"
         )
         m4.metric(
             "tau_dec_h (h)",
-            f"{csidt_rec['tau_dec_h']:.1f}" if csidt_rec["tau_identifiable"] else "not identified",
+            f"{csidt_rec['tau_dec_h']:.1f}"
+            if csidt_rec["tau_identifiable"]
+            else ("prior-supported" if csidt_rec["prior_supported_tau"] else "not identified"),
         )
+        st.caption(
+            f"Identifiability flags — v0: {csidt_rec['v0_identifiable']}, "
+            f"tau: {csidt_rec['tau_identifiable']}, "
+            f"disintegration: {csidt_rec['dis_identifiable']} | "
+            f"Intervals: raw uncalibrated (conformal_scale={csidt_rec['conformal_scale']:.2f})."
+        )
+        if csidt_rec["future_t_h"]:
+            fc_df = pd.DataFrame(
+                {
+                    "Core rho_core mean": csidt_rec["rho_core_mean"],
+                    "Raw 90% lo": csidt_rec["raw_rho_core_lo90"],
+                    "Raw 90% hi": csidt_rec["raw_rho_core_hi90"],
+                    "Extent rho_extent mean": csidt_rec["rho_extent_mean"],
+                },
+                index=pd.Index(csidt_rec["future_t_h"], name="future_time_h"),
+            )
+            st.line_chart(fc_df)
+
+        eval_path = ROOT / "reports/experiments/phase12/real_evaluation.json"
+        if eval_path.is_file():
+            ev = json.loads(eval_path.read_text())
+            promo = ev["promotion_decision"]
+            st.markdown(
+                f"**Phase 12 held-out benchmark (`{ev['data_source']}`):** "
+                f"strongest baseline `{promo['strongest_existing_baseline']}` "
+                f"(spheroid RMSE `{promo['strongest_baseline_spheroid_rmse']:.4f}`) vs "
+                f"`sequential_csidt` (`{promo['sequential_csidt_spheroid_rmse']:.4f}`, "
+                f"raw 90% cov `{promo['sequential_csidt_raw_coverage90']:.1%}`, "
+                f"training-calibrated 90% cov `{promo['sequential_csidt_cal_coverage90']:.1%}`). "
+                f"**Promoted:** `{promo['promoted']}` "
+                f"(default engine: `{promo['default_forecast_engine']}`)."
+            )
+            bench_rows = [
+                {
+                    "Method": m,
+                    "Spheroid Mean RMSE": round(v["spheroid_mean_rmse_rho"], 4),
+                    "Short RMSE (1-4h)": round(v["short_rmse_rho"], 4),
+                    "Long RMSE (5-9h)": round(v["long_rmse_rho"], 4),
+                }
+                for m, v in ev["by_method"].items()
+            ]
+            st.dataframe(pd.DataFrame(bench_rows), use_container_width=True, hide_index=True)
+
         export_payload = {
-            "model_version": "phase11_csidt_v1",
+            "model_version": "phase12_csidt_v2",
+            "scope": "retrospective_in_vitro_research_not_clinical",
             "provenance": {
+                "dataset_id": "a549_mv3_spheroids",
+                "source_doi": "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c",
+                "data_source": "raw_images_verified_mv3_2.4mg_ml",
                 "cell_line": "MV3",
                 "matrix": "collagen 2.4 mg/mL",
                 "treatment": condition,
                 "spheroid": spheroid,
+                "pixel_size_um": None,
             },
             "qc": {
                 "category": qc_info.category,
                 "usable_for_twin": qc_info.usable_for_twin,
                 "reason": qc_info.reason,
+                "edge_clipped_frames": qc_info.edge_clipped_frames,
             },
             "posterior_and_forecast": csidt_rec,
             "observations_up_to_origin": [o.to_dict() for o in obs_list[: k_sel + 1]],
         }
         st.download_button(
-            "Export CSIDT JSON record",
+            "Export Phase 12 CSIDT JSON record",
             data=json.dumps(export_payload, indent=2),
-            file_name=f"csidt_{condition}_{spheroid}_t{k_sel}h.json",
+            file_name=f"csidt_phase12_{condition}_{spheroid}_t{k_sel}h.json",
             mime="application/json",
             key="track_b_csidt_export",
         )
