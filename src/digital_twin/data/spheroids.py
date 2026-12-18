@@ -29,8 +29,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-CONDITIONS = {"control": "MV3_Ctrl", "mmp_inhibitor": "MV3_MMP",
-              "tgf_beta": "TGF-beta full stack"}
+CONDITIONS = {"control": "MV3_Ctrl", "mmp_inhibitor": "MV3_MMP", "tgf_beta": "TGF-beta full stack"}
 FRAME_H = 1.0
 QC_CATEGORIES = (
     "valid",
@@ -60,18 +59,28 @@ class SpheroidSeries:
     licence: str = "CC BY 4.0"
 
     def __post_init__(self):
-        if self.condition not in CONDITIONS or not isinstance(self.spheroid, str) \
-                or not self.spheroid.strip():
+        if (
+            self.condition not in CONDITIONS
+            or not isinstance(self.spheroid, str)
+            or not self.spheroid.strip()
+        ):
             raise ValueError("series must have a known condition and non-empty spheroid ID")
         frames = np.asarray(self.frames)
         times = np.asarray(self.t_h, dtype=float)
         if frames.ndim != 3 or frames.shape[0] < 2 or min(frames.shape[1:]) < 16:
             raise ValueError("frames must have shape (T>=2, height>=16, width>=16)")
-        if not np.issubdtype(frames.dtype, np.number) or not np.all(np.isfinite(frames)) \
-                or np.any(frames < 0) or np.any(frames > 255):
+        if (
+            not np.issubdtype(frames.dtype, np.number)
+            or not np.all(np.isfinite(frames))
+            or np.any(frames < 0)
+            or np.any(frames > 255)
+        ):
             raise ValueError("bright-field frames must contain finite values in [0, 255]")
-        if times.shape != (frames.shape[0],) or not np.all(np.isfinite(times)) \
-                or np.any(np.diff(times) <= 0):
+        if (
+            times.shape != (frames.shape[0],)
+            or not np.all(np.isfinite(times))
+            or np.any(np.diff(times) <= 0)
+        ):
             raise ValueError("frame times must be finite, strictly increasing and match frames")
         object.__setattr__(self, "frames", frames.astype(np.uint8, copy=True))
         object.__setattr__(self, "t_h", times.copy())
@@ -168,11 +177,19 @@ def textured(gray: np.ndarray, window: int = 7, k: float = 3.0) -> np.ndarray:
     3. Threshold at median + k·MAD of that map (robust to the background level).
     """
     gray = np.asarray(gray)
-    if gray.ndim != 2 or min(gray.shape) < 16 or not np.issubdtype(gray.dtype, np.number) \
-            or not np.all(np.isfinite(gray)):
+    if (
+        gray.ndim != 2
+        or min(gray.shape) < 16
+        or not np.issubdtype(gray.dtype, np.number)
+        or not np.all(np.isfinite(gray))
+    ):
         raise ValueError("textured expects a finite 2-D grayscale image of at least 16x16")
-    if isinstance(window, (bool, np.bool_)) or not isinstance(window, (int, np.integer)) \
-            or window < 1 or window % 2 == 0:
+    if (
+        isinstance(window, (bool, np.bool_))
+        or not isinstance(window, (int, np.integer))
+        or window < 1
+        or window % 2 == 0
+    ):
         raise ValueError("texture window must be a positive odd integer")
     if not np.isfinite(k) or k < 0:
         raise ValueError("texture threshold multiplier k must be finite and non-negative")
@@ -220,8 +237,11 @@ def extent_radius(frames: np.ndarray, q: float = 0.9, margin: int = 10, **kw) ->
         raise ValueError("extent_radius expects finite frames shaped (time, height, width)")
     if not np.isfinite(q) or not 0.0 < q <= 1.0:
         raise ValueError("extent quantile q must lie in (0, 1]")
-    if isinstance(margin, (bool, np.bool_)) or not isinstance(margin, (int, np.integer)) \
-            or margin < 0:
+    if (
+        isinstance(margin, (bool, np.bool_))
+        or not isinstance(margin, (int, np.integer))
+        or margin < 0
+    ):
         raise ValueError("margin must be a non-negative integer")
     ny, nx = frames.shape[1:]
     if 2 * margin >= min(ny, nx):
@@ -279,9 +299,7 @@ def quality_check(radius: np.ndarray, max_drop: float = 0.15) -> tuple[bool, str
 
 def _focus_laplacian_var(gray: np.ndarray) -> float:
     g = np.asarray(gray, dtype=float)
-    lap = (
-        g[2:, 1:-1] + g[:-2, 1:-1] + g[1:-1, 2:] + g[1:-1, :-2] - 4.0 * g[1:-1, 1:-1]
-    )
+    lap = g[2:, 1:-1] + g[:-2, 1:-1] + g[1:-1, 2:] + g[1:-1, :-2] - 4.0 * g[1:-1, 1:-1]
     return float(np.var(lap))
 
 
@@ -341,8 +359,8 @@ def classify_series_qc(
                 edge_clipped_frames=n_clipped,
             )
         # Real biological disintegration: core shrinks while dispersed extent remains high
-        comp_increase = (
-            n_components is not None and int(n_components[drop_frame]) > int(n_components[0])
+        comp_increase = n_components is not None and int(n_components[drop_frame]) > int(
+            n_components[0]
         )
         if ext_ratio >= extent_retain_ratio or comp_increase:
             return SeriesQC(
@@ -465,7 +483,9 @@ def extract_frame_observations(
         sig_core[i] = max(float(np.std(c_samples)), min_sigma_px)
         sig_ext[i] = max(float(np.std(e_samples)), min_sigma_px)
 
-    qc = classify_series_qc(r_core, r_ext, n_components=n_comps, edge_clipped=clipped, focus_scores=focus)
+    qc = classify_series_qc(
+        r_core, r_ext, n_components=n_comps, edge_clipped=clipped, focus_scores=focus
+    )
     r0_c = max(r_core[0], 1e-6)
     r0_e = max(r_ext[0], 1e-6)
     rho_c = r_core / r0_c
