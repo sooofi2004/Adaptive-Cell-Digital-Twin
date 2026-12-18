@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import subprocess
 import sys
@@ -138,7 +139,8 @@ def run_record(k, sname, seed, ctx):
     t_twin = time.time() - t0
     ph = cfg["physics"]
     bounds = (np.log(ph["fit_lower"]), np.log(ph["fit_upper"]))
-    rec = {"commit": commit(), "experiment": k, "geometry": exps[k].geometry,
+    rec = {"commit": commit(), "config_hash": ctx[-1], "experiment": k,
+           "geometry": exps[k].geometry,
            "setting": sname, "seed": seed, "train": train, "twin_seconds": t_twin,
            "methods": {m: {} for m in METHODS}, "params": {}, "runtime_s": {}}
     runtime = dict.fromkeys(METHODS, 0.0)
@@ -244,25 +246,38 @@ def main() -> None:
     p.add_argument("--folds", type=int, nargs="*")
     p.add_argument("--settings", nargs="*")
     p.add_argument("--seeds", type=int, nargs="*")
+    p.add_argument("--overwrite", action="store_true",
+                   help="Overwrite existing cached fold records instead of validating them")
     args = p.parse_args()
     p10 = yaml.safe_load(args.config.read_text())
     p7 = yaml.safe_load((ROOT / p10["observation_config"]).read_text())
     cfg = dtc.load_config(ROOT / p10["model_config"])
     proto = yaml.safe_load((ROOT / p10["protocol_config"]).read_text())
+    cfg_payload = json.dumps({"p10": p10, "p7": p7, "cfg": cfg, "proto": proto},
+                             sort_keys=True, default=str)
+    cfg_hash = hashlib.sha256(cfg_payload.encode()).hexdigest()
+    cur_commit = commit()
     exps, sim = dtc.setup(cfg, ROOT)
     fits = {int(k): np.array(v) for k, v in json.loads(
         (ROOT / "reports/experiments/phase7/fits.json").read_text()).items()}
     ident = json.loads((ROOT / "reports/experiments/phase10/real/loo_window_fits.json")
                        .read_text())
     settings = {s.name: s for s in settings_from_config(p7["settings"])}
-    ctx = (p10, p7, cfg, proto, exps, sim, fits, ident, settings)
+    ctx = (p10, p7, cfg, proto, exps, sim, fits, ident, settings, cfg_hash)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for sname in args.settings or list(settings):
         seeds = [0] if settings[sname].pattern == "all" else (args.seeds or p7["seeds"])
         for seed in seeds:
             for k in args.folds or sorted(exps):
                 path = args.out_dir / f"{sname}_s{seed}_fold_{k}.json.gz"
-                if path.exists():
+                if path.exists() and not args.overwrite:
+                    with gzip.open(path, "rt") as f:
+                        cached = json.load(f)
+                    if cached.get("commit") != cur_commit or cached.get("config_hash") != cfg_hash:
+                        raise RuntimeError(
+                            f"Cached record {path} does not match current commit/config "
+                            f"(use --overwrite or a fresh --out-dir)"
+                        )
                     continue
                 t0 = time.time()
                 rec = run_record(k, sname, seed, ctx)
