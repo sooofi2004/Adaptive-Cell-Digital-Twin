@@ -309,6 +309,7 @@ def classify_series_qc(
     n_components: np.ndarray | None = None,
     edge_clipped: np.ndarray | None = None,
     focus_scores: np.ndarray | None = None,
+    mean_intensities: np.ndarray | None = None,
     max_drop: float = 0.15,
     extent_retain_ratio: float = 0.85,
 ) -> SeriesQC:
@@ -341,18 +342,40 @@ def classify_series_qc(
                 extent_retained_at_drop=None,
                 edge_clipped_frames=n_clipped,
             )
+    if mean_intensities is not None:
+        mi = np.asarray(mean_intensities, dtype=float)
+        med_i = float(np.median(mi))
+        if np.any(np.abs(mi[1:] - med_i) > 60.0):
+            return SeriesQC(
+                category="focus_or_illumination_failure",
+                usable_for_twin=False,
+                reason="abrupt illumination shift (>60 intensity units) after frame 0",
+                core_drop_fraction=0.0,
+                max_drop_frame=None,
+                extent_retained_at_drop=None,
+                edge_clipped_frames=n_clipped,
+            )
 
     drops = -np.diff(rc) / rc[0]
     max_drop_val = float(np.max(drops))
     drop_frame = int(np.argmax(drops)) + 1
     if max_drop_val > max_drop:
         ext_ratio = float(re[drop_frame] / re[0])
-        # Frame-1 large drop without extent retention usually indicates t=0 artefact
-        if drop_frame == 1 and ext_ratio < extent_retain_ratio:
+        rebounded = float(rc[-1]) > 1.15 * float(rc[drop_frame])
+        illum_spike0 = (
+            mean_intensities is not None
+            and drop_frame == 1
+            and abs(float(mean_intensities[0]) - float(np.median(mean_intensities))) > 20.0
+        )
+        # Frame-1 large drop followed by recovery or illumination spike is a t=0 artefact
+        if drop_frame == 1 and (ext_ratio < extent_retain_ratio or rebounded or illum_spike0):
             return SeriesQC(
                 category="segmentation_failure",
                 usable_for_twin=False,
-                reason=f"abrupt {max_drop_val:.0%} core drop at frame 1 without extent retention",
+                reason=(
+                    f"abrupt {max_drop_val:.0%} core drop at frame 1 "
+                    f"(frame-0 segmentation/illumination artefact)"
+                ),
                 core_drop_fraction=max_drop_val,
                 max_drop_frame=drop_frame,
                 extent_retained_at_drop=ext_ratio,
@@ -362,7 +385,11 @@ def classify_series_qc(
         comp_increase = n_components is not None and int(n_components[drop_frame]) > int(
             n_components[0]
         )
-        if ext_ratio >= extent_retain_ratio or comp_increase:
+        if (
+            ext_ratio >= extent_retain_ratio
+            or float(re[-1] / re[0]) >= extent_retain_ratio
+            or comp_increase
+        ):
             return SeriesQC(
                 category="possible_biological_disintegration",
                 usable_for_twin=True,
@@ -457,6 +484,7 @@ def extract_frame_observations(
     ring_w = max(margin + 2, 2)
     border_ring[:ring_w, :] = border_ring[-ring_w:, :] = True
     border_ring[:, :ring_w] = border_ring[:, -ring_w:] = True
+    max_in_r = max(float(min(cy, ny - 1 - cy, cx, nx - 1 - cx) - margin), 1.0)
 
     for i, f in enumerate(frames):
         tex = textured(f, window=window, k=k)
@@ -467,7 +495,11 @@ def extract_frame_observations(
         r_core[i] = float(np.sqrt(occ.sum() / np.pi))
         d_in = dist[tex & inner]
         r_ext[i] = float(np.quantile(d_in, q)) if d_in.size else 0.0
-        clipped[i] = bool(np.any(tex & border_ring))
+        clipped[i] = bool(
+            np.any(occ & border_ring)
+            or (float(np.mean(tex[border_ring])) > 0.05)
+            or (r_ext[i] >= 0.95 * max_in_r)
+        )
         focus[i] = _focus_laplacian_var(f)
         means[i] = float(np.mean(f))
 
@@ -484,7 +516,12 @@ def extract_frame_observations(
         sig_ext[i] = max(float(np.std(e_samples)), min_sigma_px)
 
     qc = classify_series_qc(
-        r_core, r_ext, n_components=n_comps, edge_clipped=clipped, focus_scores=focus
+        r_core,
+        r_ext,
+        n_components=n_comps,
+        edge_clipped=clipped,
+        focus_scores=focus,
+        mean_intensities=means,
     )
     r0_c = max(r_core[0], 1e-6)
     r0_e = max(r_ext[0], 1e-6)

@@ -5,7 +5,7 @@
   "archive_md5": "2eb521e1c24563650d8e588c68fb797a",
   "archive_bytes": 851860211,
   "raw_root": "/home/atsushi/Downloads/researchS/data/raw/a549_mv3/MV3_collagen_2.4",
-  "raw_root_exists": false,
+  "raw_root_exists": true,
   "extracted_radius_csv": {
     "exists": true,
     "rows": 34
@@ -20,15 +20,15 @@
       "matrix_concentration_mg_ml": 2.4,
       "treatment": "control",
       "experiment_id": "unknown_batch_folder_only",
-      "data_availability": "raw_images_not_downloaded",
+      "data_availability": "raw_images",
       "file_format": ".tif",
-      "image_dimensions": "512x512 (manifest)",
+      "image_dimensions": "512x512:RGB",
       "n_spheroids": 5,
       "n_frames": 26,
       "timestamp_interval_h": 1.0,
       "pixel_calibration_um": "unknown",
-      "qc_status": "verified_in_manifest_and_csv",
-      "notes": "Only raw time-lapse subset in 4TU archive; no batch ID or pixel scale in files."
+      "qc_status": "verified_on_disk",
+      "notes": "Only raw subset in 4TU archive; no batch ID or pixel scale in files."
     },
     {
       "dataset_id": "a549_mv3_spheroids",
@@ -39,15 +39,15 @@
       "matrix_concentration_mg_ml": 2.4,
       "treatment": "mmp_inhibitor",
       "experiment_id": "unknown_batch_folder_only",
-      "data_availability": "raw_images_not_downloaded",
+      "data_availability": "raw_images",
       "file_format": ".tif",
-      "image_dimensions": "512x512 (manifest)",
+      "image_dimensions": "512x512:RGB",
       "n_spheroids": 7,
       "n_frames": 26,
       "timestamp_interval_h": 1.0,
       "pixel_calibration_um": "unknown",
-      "qc_status": "verified_in_manifest_and_csv",
-      "notes": "Only raw time-lapse subset in 4TU archive; no batch ID or pixel scale in files."
+      "qc_status": "verified_on_disk",
+      "notes": "Only raw subset in 4TU archive; no batch ID or pixel scale in files."
     },
     {
       "dataset_id": "a549_mv3_spheroids",
@@ -58,15 +58,15 @@
       "matrix_concentration_mg_ml": 2.4,
       "treatment": "tgf_beta",
       "experiment_id": "unknown_batch_folder_only",
-      "data_availability": "raw_images_not_downloaded",
+      "data_availability": "raw_images",
       "file_format": ".jpg",
-      "image_dimensions": "512x512 (manifest)",
+      "image_dimensions": "512x512:RGB",
       "n_spheroids": 5,
       "n_frames": 26,
       "timestamp_interval_h": 1.0,
       "pixel_calibration_um": "unknown",
-      "qc_status": "verified_in_manifest_and_csv",
-      "notes": "Only raw time-lapse subset in 4TU archive; no batch ID or pixel scale in files."
+      "qc_status": "verified_on_disk",
+      "notes": "Only raw subset in 4TU archive; no batch ID or pixel scale in files."
     },
     {
       "dataset_id": "a549_mv3_spheroids",
@@ -77,15 +77,15 @@
       "matrix_concentration_mg_ml": 2.4,
       "treatment": "tgf_beta",
       "experiment_id": "unknown_batch_folder_only",
-      "data_availability": "raw_images_not_downloaded",
+      "data_availability": "raw_images",
       "file_format": ".tif",
-      "image_dimensions": "512x512 (manifest)",
+      "image_dimensions": "512x512:RGB",
       "n_spheroids": 4,
       "n_frames": 10,
       "timestamp_interval_h": 1.0,
       "pixel_calibration_um": "unknown",
       "qc_status": "truncated_10_frames_excluded_from_26h_eval",
-      "notes": "Truncated 10-frame TIFF stack; superseded by TGF-beta full stack (26 JPG frames)."
+      "notes": "Truncated 10-frame TIFF stack; superseded by TGF-beta full stack (26 JPG)."
     },
     {
       "dataset_id": "a549_mv3_spheroids",

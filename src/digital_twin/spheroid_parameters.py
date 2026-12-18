@@ -29,6 +29,8 @@ class SpheroidSummaryRecord:
     tau_identifiable: bool = False
     v0_identifiable: bool = True
     qc_category: str = "valid"
+    log_k_dis: float | None = None
+    rho_floor: float | None = None
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,9 @@ class ConditionResponseModel:
     beta_t0_h: dict[str, float]
     prior_mean_by_treatment: dict[str, tuple[float, float]]
     prior_sd_by_treatment: dict[str, tuple[float, float]]
+    prior_tau_by_treatment: dict[str, tuple[float, float, bool]]
+    disintegration_rate_by_treatment: dict[str, float]
+    prior_disintegration_by_treatment: dict[str, tuple[float, float, float, float, bool]]
 
     def prior_for_treatment(
         self,
@@ -57,6 +62,27 @@ class ConditionResponseModel:
         mean = self.prior_mean_by_treatment.get(treatment, default_mean)
         sd = self.prior_sd_by_treatment.get(treatment, default_sd)
         return np.asarray(mean, dtype=float), np.asarray(sd, dtype=float)
+
+    def prior_tau_for_treatment(
+        self,
+        treatment: str,
+        default_mean: float = float(np.log(12.0)),
+        default_sd: float = 1.5,
+    ) -> tuple[float, float, bool]:
+        return self.prior_tau_by_treatment.get(treatment, (default_mean, default_sd, False))
+
+    def prior_disintegration_for_treatment(
+        self,
+        treatment: str,
+        default_log_k: float = float(np.log(0.25)),
+        default_log_k_sd: float = 1.0,
+        default_floor: float = 0.25,
+        default_floor_sd: float = 0.25,
+    ) -> tuple[float, float, float, float, bool]:
+        return self.prior_disintegration_by_treatment.get(
+            treatment,
+            (default_log_k, default_log_k_sd, default_floor, default_floor_sd, False),
+        )
 
 
 def _check_batch_confounding(records: list[SpheroidSummaryRecord]) -> tuple[int, bool, str]:
@@ -154,8 +180,15 @@ def fit_condition_response(
     # Per-treatment prior mean and SD (with floor for unrepresented/small arms)
     all_lv_sd = float(np.std(y_lv, ddof=1)) if len(y_lv) > 1 else min_prior_sd[0]
     all_t0_sd = float(np.std(y_t0, ddof=1)) if len(y_t0) > 1 else min_prior_sd[1]
+    all_tau = [r.log_tau_dec for r in usable if r.log_tau_dec is not None and r.tau_identifiable]
+    global_tau_mean = float(np.mean(all_tau)) if all_tau else float(np.log(12.0))
+    global_tau_sd = max(float(np.std(all_tau, ddof=1)), 0.5) if len(all_tau) > 1 else 1.5
+
     prior_mean: dict[str, tuple[float, float]] = {}
     prior_sd: dict[str, tuple[float, float]] = {}
+    prior_tau: dict[str, tuple[float, float, bool]] = {}
+    dis_rate: dict[str, float] = {}
+    prior_dis: dict[str, tuple[float, float, float, float, bool]] = {}
     for tr in treatments:
         sub = [r for r in usable if r.treatment == tr]
         pred_lv = beta_lv["intercept"] + (0.0 if tr == ref else beta_lv.get(tr, 0.0))
@@ -172,6 +205,42 @@ def fit_condition_response(
         prior_mean[tr] = (m_lv, m_t0)
         prior_sd[tr] = (s_lv, s_t0)
 
+        sub_tau = [r.log_tau_dec for r in sub if r.log_tau_dec is not None and r.tau_identifiable]
+        if len(sub_tau) >= 2:
+            prior_tau[tr] = (
+                float(np.mean(sub_tau)),
+                max(float(np.std(sub_tau, ddof=1)), 0.45),
+                True,
+            )
+        elif len(sub_tau) == 1:
+            prior_tau[tr] = (float(sub_tau[0]), max(global_tau_sd, 0.75), True)
+        else:
+            prior_tau[tr] = (global_tau_mean, global_tau_sd, bool(all_tau))
+
+        all_tr = [r for r in records if r.treatment == tr]
+        dis_recs = [r for r in all_tr if r.log_k_dis is not None and r.rho_floor is not None]
+        dis_rate[tr] = (
+            float(np.mean([r.qc_category == "possible_biological_disintegration" for r in all_tr]))
+            if all_tr
+            else 0.0
+        )
+        if len(dis_recs) >= 2:
+            prior_dis[tr] = (
+                float(np.mean([r.log_k_dis for r in dis_recs])),
+                max(float(np.std([r.log_k_dis for r in dis_recs], ddof=1)), 0.5),
+                float(np.mean([r.rho_floor for r in dis_recs])),
+                max(float(np.std([r.rho_floor for r in dis_recs], ddof=1)), 0.15),
+                True,
+            )
+        elif len(dis_recs) == 1:
+            prior_dis[tr] = (
+                float(dis_recs[0].log_k_dis),
+                0.9,
+                float(dis_recs[0].rho_floor),
+                0.25,
+                True,
+            )
+
     n_batches, confounded, note = _check_batch_confounding(usable)
     return ConditionResponseModel(
         cell_line=cell_line,
@@ -186,4 +255,7 @@ def fit_condition_response(
         beta_t0_h=beta_t0,
         prior_mean_by_treatment=prior_mean,
         prior_sd_by_treatment=prior_sd,
+        prior_tau_by_treatment=prior_tau,
+        disintegration_rate_by_treatment=dis_rate,
+        prior_disintegration_by_treatment=prior_dis,
     )
