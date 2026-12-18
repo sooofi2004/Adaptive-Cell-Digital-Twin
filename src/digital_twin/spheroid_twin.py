@@ -81,8 +81,9 @@ def curve(r0: float, phi: np.ndarray, t, model: str = "constant") -> np.ndarray:
     return r0 + displacement(phi, t, model)
 
 
-def anchored_forecast(r_now: float, t_now: float, phi: np.ndarray, t_future,
-                      model: str = "constant") -> np.ndarray:
+def anchored_forecast(
+    r_now: float, t_now: float, phi: np.ndarray, t_future, model: str = "constant"
+) -> np.ndarray:
     if not np.isfinite(r_now) or r_now < 0 or not np.isfinite(t_now) or t_now < 0:
         raise ValueError("anchor radius and time must be finite and non-negative")
     t_future = np.atleast_1d(np.asarray(t_future, dtype=float))
@@ -141,9 +142,18 @@ def _reflect_bounds(values, lo, hi):
     return lo + np.where(phase <= width, phase, 2.0 * width - phase)
 
 
-def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean: np.ndarray,
-               prior_sd: np.ndarray, obs_sd: float, n_members: int = 200,
-               inflation: float = 1.0, seed: int = 0, model: str = "constant") -> dict:
+def run_replay(
+    r: np.ndarray,
+    t: np.ndarray,
+    origins: Sequence[int],
+    prior_mean: np.ndarray,
+    prior_sd: np.ndarray,
+    obs_sd: float,
+    n_members: int = 200,
+    inflation: float = 1.0,
+    seed: int = 0,
+    model: str = "constant",
+) -> dict:
     """Forecast from each validated origin using only sequentially revealed radii.
 
     Comparators are persistence, a linear extrapolation of the last three
@@ -159,16 +169,23 @@ def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean:
         raise ValueError("radius must be positive and both series finite")
     if np.any(t < 0) or np.any(np.diff(t) <= 0):
         raise ValueError("times must be non-negative and strictly increasing")
-    if prior_mean.shape != (2,) or prior_sd.shape != (2,) or not np.all(
-        np.isfinite(prior_mean)
-    ) or not np.all(np.isfinite(prior_sd)) or np.any(prior_sd < 0):
+    if (
+        prior_mean.shape != (2,)
+        or prior_sd.shape != (2,)
+        or not np.all(np.isfinite(prior_mean))
+        or not np.all(np.isfinite(prior_sd))
+        or np.any(prior_sd < 0)
+    ):
         raise ValueError("prior mean and SD must be finite two-vectors with non-negative SD")
     if np.any(prior_mean < lo) or np.any(prior_mean > hi):
         raise ValueError("prior mean must lie inside the configured parameter bounds")
     if not np.isfinite(obs_sd) or obs_sd <= 0:
         raise ValueError("observation SD must be finite and positive")
-    if isinstance(n_members, (bool, np.bool_)) or not isinstance(n_members, (int, np.integer)) \
-            or n_members < 2:
+    if (
+        isinstance(n_members, (bool, np.bool_))
+        or not isinstance(n_members, (int, np.integer))
+        or n_members < 2
+    ):
         raise ValueError("n_members must be an integer of at least two")
     if not np.isfinite(inflation) or inflation < 1:
         raise ValueError("inflation must be finite and at least one")
@@ -178,8 +195,7 @@ def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean:
     if not origins:
         raise ValueError("at least one forecast origin is required")
     if any(
-        isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer))
-        for k in origins
+        isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer)) for k in origins
     ):
         raise TypeError("forecast origins must be integer frame indices")
     origins = sorted(set(int(k) for k in origins))
@@ -201,13 +217,13 @@ def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean:
             traj.append({"frame": k, "mean": phi.mean(0).tolist(), "sd": phi.std(0).tolist()})
         last = k0
         r_now = float(stream.get(k0)[0])
-        tf = t_rel[k0 + 1:]
+        tf = t_rel[k0 + 1 :]
         hist_start = max(0, k0 - 2)
         hist = np.array([float(stream.get(j)[0]) for j in range(hist_start, k0 + 1)])
-        hist_t = t_rel[hist_start:k0 + 1]
+        hist_t = t_rel[hist_start : k0 + 1]
         slope = np.polyfit(hist_t, hist, 1)[0] if len(hist) > 1 else 0.0
         ens = anchored_forecast(r_now, t_rel[k0], phi, tf, model)
-        truth = r[k0 + 1:]  # used for scoring only, never for assimilation
+        truth = r[k0 + 1 :]  # used for scoring only, never for assimilation
         noisy_ensemble = ens + rng.normal(0.0, obs_sd, ens.shape)
         lo_q, hi_q = np.quantile(noisy_ensemble, [0.05, 0.95], axis=0)
         forecasts = {
@@ -216,18 +232,23 @@ def run_replay(r: np.ndarray, t: np.ndarray, origins: Sequence[int], prior_mean:
             "offline": anchored_forecast(r_now, t_rel[k0], prior_mean, tf, model)[0],
             "twin": ens.mean(0),
         }
-        out[int(k0)] = {name: (np.abs(prediction - truth) / r0).tolist()
-                        for name, prediction in forecasts.items()}
-        out[int(k0)].update({
-            "future_hours": tf.tolist(),
-            "truth_px": truth.tolist(),
-            "forecast_px": {name: np.asarray(value).tolist()
-                            for name, value in forecasts.items()},
-            "history_hours": t[: k0 + 1].tolist(),
-            "history_radius_px": r[: k0 + 1].tolist(),
-            "twin_lower90_px": lo_q.tolist(),
-            "twin_upper90_px": hi_q.tolist(),
-        })
+        out[int(k0)] = {
+            name: (np.abs(prediction - truth) / r0).tolist()
+            for name, prediction in forecasts.items()
+        }
+        out[int(k0)].update(
+            {
+                "future_hours": tf.tolist(),
+                "truth_px": truth.tolist(),
+                "forecast_px": {
+                    name: np.asarray(value).tolist() for name, value in forecasts.items()
+                },
+                "history_hours": t[: k0 + 1].tolist(),
+                "history_radius_px": r[: k0 + 1].tolist(),
+                "twin_lower90_px": lo_q.tolist(),
+                "twin_upper90_px": hi_q.tolist(),
+            }
+        )
         out[int(k0)]["twin_coverage90"] = (
             float(np.mean((truth >= lo_q) & (truth <= hi_q))) if truth.size else float("nan")
         )
@@ -277,7 +298,7 @@ def compute_t10_h(
     else:
         tau = float(np.exp(log_tau_dec))
         if v0 * tau <= 0.10:
-            return None, True, f"t10_h censored (asymptote 1 + v0*tau <= 1.10)"
+            return None, True, "t10_h censored (asymptote 1 + v0*tau <= 1.10)"
         t10 = float(t0_h - tau * np.log1p(-0.10 / (v0 * tau)))
     if not np.isfinite(t10) or t10 > horizon_h:
         return None, True, f"t10_h > {horizon_h:.1f}h (right-censored)"
@@ -349,8 +370,16 @@ def fit_onset_model(
     lo_lin = ONSET_LINEAR_BOUNDS[0].copy()
     hi_lin = np.array([ONSET_LINEAR_BOUNDS[1][0], max(t_max + 5.0, 2.0)], dtype=float)
 
-    p_mean = np.array([-3.5, min(3.0, 0.25 * t_max)], dtype=float) if prior_mean is None else np.asarray(prior_mean, dtype=float)
-    p_sd = np.array([2.5, 10.0], dtype=float) if prior_sd is None else np.maximum(np.asarray(prior_sd, dtype=float), 1e-3)
+    p_mean = (
+        np.array([-3.5, min(3.0, 0.25 * t_max)], dtype=float)
+        if prior_mean is None
+        else np.asarray(prior_mean, dtype=float)
+    )
+    p_sd = (
+        np.array([2.5, 10.0], dtype=float)
+        if prior_sd is None
+        else np.maximum(np.asarray(prior_sd, dtype=float), 1e-3)
+    )
 
     def _res_lin(p: np.ndarray) -> np.ndarray:
         data_r = (onset_linear_rho(tt, p[0], p[1]) - yy) / sig
@@ -384,18 +413,26 @@ def fit_onset_model(
     cond_dec = float("inf")
     if allow_deceleration and n_obs >= 6:
         lo_dec = ONSET_DECEL_BOUNDS[0].copy()
-        hi_dec = np.array([ONSET_DECEL_BOUNDS[1][0], hi_lin[1], ONSET_DECEL_BOUNDS[1][2]], dtype=float)
+        hi_dec = np.array(
+            [ONSET_DECEL_BOUNDS[1][0], hi_lin[1], ONSET_DECEL_BOUNDS[1][2]], dtype=float
+        )
         tau_prior_mean = np.log(15.0)
         tau_prior_sd = 1.5
 
         def _res_dec(p: np.ndarray) -> np.ndarray:
             data_r = (onset_decelerating_rho(tt, p[0], p[1], p[2]) - yy) / sig
-            prior_r = np.concatenate([(p[:2] - p_mean) / p_sd, [(p[2] - tau_prior_mean) / tau_prior_sd]])
+            prior_r = np.concatenate(
+                [(p[:2] - p_mean) / p_sd, [(p[2] - tau_prior_mean) / tau_prior_sd]]
+            )
             return np.concatenate([data_r, prior_r])
 
         starts_dec = [
-            np.clip([best_lin.x[0] + 0.3, best_lin.x[1], np.log(10.0)], lo_dec + 1e-4, hi_dec - 1e-4),
-            np.clip([best_lin.x[0] + 0.5, best_lin.x[1], np.log(30.0)], lo_dec + 1e-4, hi_dec - 1e-4),
+            np.clip(
+                [best_lin.x[0] + 0.3, best_lin.x[1], np.log(10.0)], lo_dec + 1e-4, hi_dec - 1e-4
+            ),
+            np.clip(
+                [best_lin.x[0] + 0.5, best_lin.x[1], np.log(30.0)], lo_dec + 1e-4, hi_dec - 1e-4
+            ),
         ]
         for x0 in starts_dec:
             sol = least_squares(_res_dec, x0, bounds=(lo_dec, hi_dec))
@@ -403,16 +440,20 @@ def fit_onset_model(
                 best_dec = sol
         assert best_dec is not None
         chi2_dec = float(
-            np.sum(((onset_decelerating_rho(tt, best_dec.x[0], best_dec.x[1], best_dec.x[2]) - yy) / sig) ** 2)
+            np.sum(
+                (
+                    (onset_decelerating_rho(tt, best_dec.x[0], best_dec.x[1], best_dec.x[2]) - yy)
+                    / sig
+                )
+                ** 2
+            )
         )
         bic_dec = chi2_dec + 3.0 * np.log(max(n_obs, 3))
         info_dec = best_dec.jac.T @ best_dec.jac
         cov_dec, corr_dec, cond_dec = _safe_cov_and_corr(info_dec)
         sd_dec = np.sqrt(np.maximum(np.diag(cov_dec), 1e-12))
 
-        tau_at_bound = bool(
-            best_dec.x[2] <= lo_dec[2] + 0.05 or best_dec.x[2] >= hi_dec[2] - 0.05
-        )
+        tau_at_bound = bool(best_dec.x[2] <= lo_dec[2] + 0.05 or best_dec.x[2] >= hi_dec[2] - 0.05)
         if (
             best_dec.success
             and (bic_lin - bic_dec) >= min_bic_improvement
@@ -421,10 +462,19 @@ def fit_onset_model(
         ):
             use_decel = True
 
-    if use_decel and best_dec is not None and cov_dec is not None and corr_dec is not None and sd_dec is not None:
+    if (
+        use_decel
+        and best_dec is not None
+        and cov_dec is not None
+        and corr_dec is not None
+        and sd_dec is not None
+    ):
         p_sel = best_dec.x
         cov_sel, corr_sel, sd_sel, cond_sel = cov_dec, corr_dec, sd_dec, cond_dec
-        lo_sel, hi_sel = ONSET_DECEL_BOUNDS[0], np.array([ONSET_DECEL_BOUNDS[1][0], hi_lin[1], ONSET_DECEL_BOUNDS[1][2]])
+        lo_sel, hi_sel = (
+            ONSET_DECEL_BOUNDS[0],
+            np.array([ONSET_DECEL_BOUNDS[1][0], hi_lin[1], ONSET_DECEL_BOUNDS[1][2]]),
+        )
         log_tau = float(p_sel[2])
         tau_id = True
         model_name = "onset_decelerating"
@@ -440,10 +490,12 @@ def fit_onset_model(
 
     at_bound = bool(np.any(p_sel <= lo_sel + 1e-3) or np.any(p_sel >= hi_sel - 1e-3))
     active_window = t_max - float(p_sel[1])
+    net_signal = float(np.max(yy) - np.min(yy))
     v0_id = bool(
         active_window >= min_active_window_h
         and sd_sel[0] <= max_log_v0_sd
         and p_sel[0] > lo_sel[0] + 0.05
+        and net_signal >= 2.0 * float(np.median(sig))
     )
     t10_h, t10_cens, t10_status = compute_t10_h(
         float(p_sel[0]), float(p_sel[1]), log_tau_dec=log_tau, horizon_h=h_ref
@@ -482,8 +534,8 @@ class CancerSpheroidTwin:
         sigma_core_px: np.ndarray | None = None,
         sigma_extent_px: np.ndarray | None = None,
         extent_censored: np.ndarray | None = None,
-        prior_mean: np.ndarray = np.array([-3.5, 3.0]),
-        prior_sd: np.ndarray = np.array([1.5, 6.0]),
+        prior_mean: np.ndarray | None = None,
+        prior_sd: np.ndarray | None = None,
         conformal_scale: float = 1.0,
         allow_deceleration: bool = True,
         n_posterior_draws: int = 200,
@@ -493,7 +545,9 @@ class CancerSpheroidTwin:
         rc = np.asarray(r_core_px, dtype=float)
         re = np.asarray(r_extent_px, dtype=float)
         if t_arr.ndim != 1 or rc.shape != t_arr.shape or re.shape != t_arr.shape or t_arr.size < 2:
-            raise ValueError("t_h, r_core_px, and r_extent_px must be matching 1-D arrays (len >= 2)")
+            raise ValueError(
+                "t_h, r_core_px, and r_extent_px must be matching 1-D arrays (len >= 2)"
+            )
         if np.any(rc <= 0) or np.any(re <= 0) or np.any(~np.isfinite(t_arr)):
             raise ValueError("radii must be positive and times finite")
         if np.any(np.diff(t_arr) <= 0):
@@ -522,8 +576,16 @@ class CancerSpheroidTwin:
             else np.asarray(extent_censored, dtype=bool)
         )
 
-        self.prior_mean = np.asarray(prior_mean, dtype=float)
-        self.prior_sd = np.asarray(prior_sd, dtype=float)
+        self.prior_mean = (
+            np.array([-3.5, 3.0], dtype=float)
+            if prior_mean is None
+            else np.asarray(prior_mean, dtype=float)
+        )
+        self.prior_sd = (
+            np.array([1.5, 6.0], dtype=float)
+            if prior_sd is None
+            else np.asarray(prior_sd, dtype=float)
+        )
         self.conformal_scale = float(max(conformal_scale, 1.0))
         self.allow_deceleration = bool(allow_deceleration)
         self.n_posterior_draws = int(n_posterior_draws)
@@ -609,9 +671,7 @@ class CancerSpheroidTwin:
 
         t_future = self.t_h[k + 1 :]
         if t_future.size > 0:
-            draws = self._rng.multivariate_normal(
-                fit.params, fit.cov, size=self.n_posterior_draws
-            )
+            draws = self._rng.multivariate_normal(fit.params, fit.cov, size=self.n_posterior_draws)
             obs_noise_sd = float(np.median(sig_c_obs)) * self.conformal_scale
             traj_c = np.empty((self.n_posterior_draws, t_future.size), dtype=float)
             for m in range(self.n_posterior_draws):
@@ -620,11 +680,17 @@ class CancerSpheroidTwin:
                     lv = float(np.clip(dm[0], ONSET_DECEL_BOUNDS[0][0], ONSET_DECEL_BOUNDS[1][0]))
                     t0 = float(np.clip(dm[1], 0.0, float(self.t_h[-1]) + 5.0))
                     lt = float(np.clip(dm[2], ONSET_DECEL_BOUNDS[0][2], ONSET_DECEL_BOUNDS[1][2]))
-                    mu = onset_decelerating_rho(t_future, lv, t0, lt)
+                    mu = rho_c_obs[-1] + (
+                        onset_decelerating_rho(t_future, lv, t0, lt)
+                        - onset_decelerating_rho(np.array([t_obs[-1]]), lv, t0, lt)[0]
+                    )
                 else:
                     lv = float(np.clip(dm[0], ONSET_LINEAR_BOUNDS[0][0], ONSET_LINEAR_BOUNDS[1][0]))
                     t0 = float(np.clip(dm[1], 0.0, float(self.t_h[-1]) + 5.0))
-                    mu = onset_linear_rho(t_future, lv, t0)
+                    mu = rho_c_obs[-1] + (
+                        onset_linear_rho(t_future, lv, t0)
+                        - onset_linear_rho(np.array([t_obs[-1]]), lv, t0)[0]
+                    )
                 traj_c[m] = mu + self._rng.normal(0.0, obs_noise_sd, size=t_future.size)
 
             # Anchor mean to current observation continuity while preserving uncertainty width
@@ -683,7 +749,9 @@ def counterfactual_compare(
 ) -> dict:
     """Retrospective in-vitro condition counterfactuals within one verified stratum."""
     if baseline_treatment not in condition_model.treatments:
-        raise ValueError(f"baseline treatment {baseline_treatment!r} not in {condition_model.treatments}")
+        raise ValueError(
+            f"baseline treatment {baseline_treatment!r} not in {condition_model.treatments}"
+        )
     targets = (
         [t for t in condition_model.treatments if t != baseline_treatment]
         if target_treatments is None

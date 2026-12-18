@@ -33,9 +33,7 @@ def build_inventory(raw_root: Path = DEFAULT_RAW) -> dict:
     a549_mv3_cat = catalog["a549_mv3_spheroids"]
     doi = a549_mv3_cat["doi"]
     licence = a549_mv3_cat["licence"]
-    archive_meta = checksums.get("a549_mv3", {}).get(
-        "Rahman_Anouk_ECM_spheroids_2024.zip", {}
-    )
+    archive_meta = checksums.get("a549_mv3", {}).get("Rahman_Anouk_ECM_spheroids_2024.zip", {})
 
     rows: list[dict] = []
 
@@ -75,7 +73,9 @@ def build_inventory(raw_root: Path = DEFAULT_RAW) -> dict:
                 "image_dimensions": ", ".join(sorted(dims)) if dims else "512x512 (manifest)",
                 "n_spheroids": len(spheroid_dirs)
                 if raw_present
-                else (4 if is_trunc else {"control": 5, "mmp_inhibitor": 7, "tgf_beta": 5}[treatment]),
+                else (
+                    4 if is_trunc else {"control": 5, "mmp_inhibitor": 7, "tgf_beta": 5}[treatment]
+                ),
                 "n_frames": (
                     f"{min(frame_counts)}-{max(frame_counts)}"
                     if frame_counts and min(frame_counts) != max(frame_counts)
@@ -87,9 +87,9 @@ def build_inventory(raw_root: Path = DEFAULT_RAW) -> dict:
                 if is_trunc
                 else ("verified_on_disk" if raw_present else "verified_in_manifest_and_csv"),
                 "notes": (
-                    "Truncated 10-frame TIFF stack; superseded by TGF-beta full stack (26 JPG frames)."
+                    "Truncated 10-frame TIFF stack; superseded by TGF-beta full stack (26 JPG)."
                     if is_trunc
-                    else "Only raw time-lapse subset in 4TU archive; no batch ID or pixel scale in files."
+                    else "Only raw subset in 4TU archive; no batch ID or pixel scale in files."
                 ),
             }
         )

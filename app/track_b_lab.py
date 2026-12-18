@@ -7,6 +7,7 @@ experimental condition only.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +15,13 @@ import pandas as pd
 import streamlit as st
 
 from digital_twin.data import spheroids as sp
-from digital_twin.spheroid_twin import MODELS, curve, fit_curve, run_replay
+from digital_twin.spheroid_twin import (
+    MODELS,
+    CancerSpheroidTwin,
+    curve,
+    fit_curve,
+    run_replay,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "data/raw/a549_mv3/MV3_collagen_2.4"
@@ -30,11 +37,7 @@ def _load_frames(root: str, condition: str, spheroid: str):
 @st.cache_data(show_spinner=False)
 def _radius_series(root: str, condition: str, spheroid: str, observable: str):
     frames, t_h = _load_frames(root, condition, spheroid)
-    radius = (
-        sp.effective_radius(frames)
-        if observable == "effective"
-        else sp.extent_radius(frames)
-    )
+    radius = sp.effective_radius(frames) if observable == "effective" else sp.extent_radius(frames)
     accepted, reason = sp.quality_check(radius)
     return radius, t_h, accepted, reason
 
@@ -55,10 +58,12 @@ def _fit_prior(root: str, condition: str, target: str, observable: str, model: s
             "at least two are required for a same-condition prior."
         )
     fits = np.stack([fit_curve(r, t, model=model) for _, r, t in accepted])
-    residuals = np.concatenate([
-        r - curve(float(r[0]), phi, t, model=model)[0]
-        for (_, r, t), phi in zip(accepted, fits, strict=True)
-    ])
+    residuals = np.concatenate(
+        [
+            r - curve(float(r[0]), phi, t, model=model)[0]
+            for (_, r, t), phi in zip(accepted, fits, strict=True)
+        ]
+    )
     prior_mean = fits.mean(axis=0)
     prior_sd = np.maximum(fits.std(axis=0, ddof=1), np.array([0.2, 0.5]))
     obs_sd = max(float(np.std(residuals)), 0.25)
@@ -109,8 +114,7 @@ def render_track_b_lab() -> None:
         "Image-derived observable",
         ["effective", "extent"],
         format_func=lambda value: (
-            "Connected effective radius" if value == "effective"
-            else "90% texture extent radius"
+            "Connected effective radius" if value == "effective" else "90% texture extent radius"
         ),
         key="track_b_observable",
     )
@@ -127,12 +131,18 @@ def render_track_b_lab() -> None:
     )
     c1, c2 = st.columns(2)
     members = c1.select_slider(
-        "EnKF ensemble size", options=[100, 200, 300, 500],
-        value=200, key="track_b_members",
+        "EnKF ensemble size",
+        options=[100, 200, 300, 500],
+        value=200,
+        key="track_b_members",
     )
     seed = c2.number_input(
-        "Replay seed", min_value=0, max_value=9999, value=7,
-        step=1, key="track_b_seed",
+        "Replay seed",
+        min_value=0,
+        max_value=9999,
+        value=7,
+        step=1,
+        key="track_b_seed",
     )
 
     radius, hours, accepted, reason = _radius_series(
@@ -164,9 +174,7 @@ def render_track_b_lab() -> None:
         format_func=lambda index: f"{hours[index]:.0f} h ({index} hourly frames)",
         key="track_b_origin",
     )
-    signature = (
-        condition, spheroid, observable, model, int(origin), int(members), int(seed)
-    )
+    signature = (condition, spheroid, observable, model, int(origin), int(members), int(seed))
     run = st.button("Run MV3 front Twin", type="primary", key="track_b_run")
     if run:
         with st.spinner("Assimilating revealed spheroid radii and forecasting..."):
@@ -211,26 +219,38 @@ def render_track_b_lab() -> None:
     n_history = int(origin) + 1
     full_horizon = len(future_hours)
     chart = {
-        "Observed history": np.concatenate([
-            saved["radius"][:n_history],
-            np.full(full_horizon, np.nan),
-        ]),
-        "Actual future · retrospective score only": np.concatenate([
-            np.full(n_history, np.nan), truth,
-        ]),
+        "Observed history": np.concatenate(
+            [
+                saved["radius"][:n_history],
+                np.full(full_horizon, np.nan),
+            ]
+        ),
+        "Actual future · retrospective score only": np.concatenate(
+            [
+                np.full(n_history, np.nan),
+                truth,
+            ]
+        ),
     }
     for method, prediction in forecasts.items():
-        chart[method.capitalize()] = np.concatenate([
-            np.full(n_history, np.nan), np.asarray(prediction, dtype=float),
-        ])
-    chart["Twin lower 90%"] = np.concatenate([
-        np.full(n_history, np.nan),
-        np.asarray(origin_result["twin_lower90_px"], dtype=float),
-    ])
-    chart["Twin upper 90%"] = np.concatenate([
-        np.full(n_history, np.nan),
-        np.asarray(origin_result["twin_upper90_px"], dtype=float),
-    ])
+        chart[method.capitalize()] = np.concatenate(
+            [
+                np.full(n_history, np.nan),
+                np.asarray(prediction, dtype=float),
+            ]
+        )
+    chart["Twin lower 90%"] = np.concatenate(
+        [
+            np.full(n_history, np.nan),
+            np.asarray(origin_result["twin_lower90_px"], dtype=float),
+        ]
+    )
+    chart["Twin upper 90%"] = np.concatenate(
+        [
+            np.full(n_history, np.nan),
+            np.asarray(origin_result["twin_upper90_px"], dtype=float),
+        ]
+    )
     index = np.concatenate([saved["hours"][:n_history], future_hours])
     forecast_df = pd.DataFrame(chart, index=pd.Index(index, name="time_h"))
 
@@ -250,9 +270,7 @@ def render_track_b_lab() -> None:
     st.bar_chart(pd.DataFrame.from_dict(errors, orient="index", columns=["MAE / R₀"]))
 
     st.subheader("EnKF parameter trajectory")
-    parameter_records = [
-        item for item in result["params"] if int(item["frame"]) <= int(origin)
-    ]
+    parameter_records = [item for item in result["params"] if int(item["frame"]) <= int(origin)]
     phi_mean = np.asarray([item["mean"] for item in parameter_records], dtype=float)
     phi_sd = np.asarray([item["sd"] for item in parameter_records], dtype=float)
     frame_index = np.asarray([item["frame"] for item in parameter_records], dtype=int)
@@ -283,9 +301,7 @@ def render_track_b_lab() -> None:
             "Scale lower 90%": np.exp(phi_mean[:, 1] - 1.6448536 * phi_sd[:, 1]),
             "Scale upper 90%": np.exp(phi_mean[:, 1] + 1.6448536 * phi_sd[:, 1]),
         }
-    parameter_df = pd.DataFrame(
-        values, index=pd.Index(hours[frame_index], name="time_h")
-    )
+    parameter_df = pd.DataFrame(values, index=pd.Index(hours[frame_index], name="time_h"))
     st.line_chart(parameter_df)
     st.caption(
         "The parameter bounds are approximate 90% ensemble intervals in the model's "
@@ -306,6 +322,83 @@ def render_track_b_lab() -> None:
         "MMP-inhibitor and TGF-β conditions are experimental labels, not clinical "
         "treatment-response predictions."
     )
+
+    with st.expander("Phase 11 · CSIDT Phenotype Posterior, QC & JSON Export", expanded=False):
+        st.caption(
+            "In-vitro spheroid invasion estimates (MV3, 2.4 mg/mL collagen); "
+            "units are px, h, and h⁻¹ (not clinical predictions)."
+        )
+        frames, t_h = _load_frames(str(DATA_ROOT), condition, spheroid)
+        obs_list, qc_info = sp.extract_frame_observations(frames, t_h)
+        k_sel = int(origin)
+        occ_mask = sp.occupied_mask(frames[k_sel])
+        tex_mask = sp.textured(frames[k_sel])
+        overlay = np.stack([frames[k_sel]] * 3, axis=-1)
+        overlay[tex_mask, 1] = np.clip(overlay[tex_mask, 1].astype(int) + 45, 0, 255).astype(
+            np.uint8
+        )
+        overlay[occ_mask, 0] = np.clip(overlay[occ_mask, 0].astype(int) + 60, 0, 255).astype(
+            np.uint8
+        )
+        st.image(
+            overlay,
+            caption=(
+                f"Frame {k_sel} ({t_h[k_sel]:.0f} h) — red: core mask, "
+                f"green: texture extent | QC: {qc_info.category}"
+            ),
+            use_container_width=True,
+        )
+        rc_arr = np.array([o.r_core_px for o in obs_list])
+        re_arr = np.array([o.r_extent90_px for o in obs_list])
+        sc_arr = np.array([o.sigma_core_px for o in obs_list])
+        se_arr = np.array([o.sigma_extent_px for o in obs_list])
+        cens_arr = np.array([o.extent_censored for o in obs_list])
+        csidt = CancerSpheroidTwin(
+            t_h,
+            rc_arr,
+            re_arr,
+            sigma_core_px=sc_arr,
+            sigma_extent_px=se_arr,
+            extent_censored=cens_arr,
+            seed=int(seed),
+        )
+        csidt_rec = csidt.step(k_sel)
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric(
+            "v0 (h⁻¹)",
+            f"{csidt_rec['v0_per_h']:.4f}" if csidt_rec["v0_identifiable"] else "unidentifiable",
+        )
+        m2.metric("t0_h (h)", f"{csidt_rec['t0_h']:.2f}")
+        m3.metric(
+            "t10_h (h)", "censored" if csidt_rec["t10_censored"] else f"{csidt_rec['t10_h']:.2f}"
+        )
+        m4.metric(
+            "tau_dec_h (h)",
+            f"{csidt_rec['tau_dec_h']:.1f}" if csidt_rec["tau_identifiable"] else "not identified",
+        )
+        export_payload = {
+            "model_version": "phase11_csidt_v1",
+            "provenance": {
+                "cell_line": "MV3",
+                "matrix": "collagen 2.4 mg/mL",
+                "treatment": condition,
+                "spheroid": spheroid,
+            },
+            "qc": {
+                "category": qc_info.category,
+                "usable_for_twin": qc_info.usable_for_twin,
+                "reason": qc_info.reason,
+            },
+            "posterior_and_forecast": csidt_rec,
+            "observations_up_to_origin": [o.to_dict() for o in obs_list[: k_sel + 1]],
+        }
+        st.download_button(
+            "Export CSIDT JSON record",
+            data=json.dumps(export_payload, indent=2),
+            file_name=f"csidt_{condition}_{spheroid}_t{k_sel}h.json",
+            mime="application/json",
+            key="track_b_csidt_export",
+        )
 
 
 def render_track_c_benchmark() -> None:

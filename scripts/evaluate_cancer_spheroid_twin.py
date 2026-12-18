@@ -17,7 +17,6 @@ from digital_twin.spheroid_twin import (
     anchored_forecast,
     compute_t10_h,
     counterfactual_compare,
-    curve,
     fit_curve,
     fit_onset_model,
     onset_decelerating_rho,
@@ -54,7 +53,7 @@ def _synthetic_disc_series(
         else:
             mask = dist <= min(rad, 58.0)
         if edge_clip_from is not None and i >= edge_clip_from:
-            mask[:8, :] = True
+            mask[:6, 60:68] = True
         tex = rng.integers(50, 210, size=(ny, nx), dtype=np.uint8)
         frames[i, mask] = tex[mask]
     return frames, np.full(t.size, r0_px), np.full(t.size, r0_px)
@@ -68,12 +67,60 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
     noise_levels = cfg["synthetic"]["noise_levels_rho"]
 
     cases = [
-        {"name": "onset_linear_medium", "model": "linear", "v0": 0.035, "t0": 3.0, "tau": None, "noise": noise_levels["medium"], "irregular": False},
-        {"name": "onset_decel_low", "model": "decel", "v0": 0.08, "t0": 2.0, "tau": 8.0, "noise": noise_levels["low"], "irregular": False},
-        {"name": "onset_decel_high_noise", "model": "decel", "v0": 0.06, "t0": 4.0, "tau": 10.0, "noise": noise_levels["high"], "irregular": False},
-        {"name": "irregular_missing_frames", "model": "linear", "v0": 0.04, "t0": 2.5, "tau": None, "noise": noise_levels["medium"], "irregular": True},
-        {"name": "no_invasion_censored", "model": "linear", "v0": 0.001, "t0": 15.0, "tau": None, "noise": noise_levels["low"], "irregular": False},
-        {"name": "deliberately_unidentifiable", "model": "linear", "v0": 0.04, "t0": 24.5, "tau": None, "noise": noise_levels["medium"], "irregular": False},
+        {
+            "name": "onset_linear_medium",
+            "model": "linear",
+            "v0": 0.035,
+            "t0": 3.0,
+            "tau": None,
+            "noise": noise_levels["medium"],
+            "irregular": False,
+        },
+        {
+            "name": "onset_decel_low",
+            "model": "decel",
+            "v0": 0.08,
+            "t0": 2.0,
+            "tau": 8.0,
+            "noise": noise_levels["low"],
+            "irregular": False,
+        },
+        {
+            "name": "onset_decel_high_noise",
+            "model": "decel",
+            "v0": 0.06,
+            "t0": 4.0,
+            "tau": 10.0,
+            "noise": noise_levels["high"],
+            "irregular": False,
+        },
+        {
+            "name": "irregular_missing_frames",
+            "model": "linear",
+            "v0": 0.04,
+            "t0": 2.5,
+            "tau": None,
+            "noise": noise_levels["medium"],
+            "irregular": True,
+        },
+        {
+            "name": "no_invasion_censored",
+            "model": "linear",
+            "v0": 0.001,
+            "t0": 15.0,
+            "tau": None,
+            "noise": noise_levels["low"],
+            "irregular": False,
+        },
+        {
+            "name": "deliberately_unidentifiable",
+            "model": "linear",
+            "v0": 0.04,
+            "t0": 24.5,
+            "tau": None,
+            "noise": noise_levels["medium"],
+            "irregular": False,
+        },
     ]
 
     records = []
@@ -81,11 +128,13 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
         rng = np.random.default_rng(seed)
         for case in cases:
             t = np.delete(t_full, [5, 11, 17]) if case["irregular"] else t_full.copy()
-            r0 = float(rng.uniform(70.0, 105.0))
+            _ = float(rng.uniform(70.0, 105.0))
             if case["model"] == "linear":
                 rho_true = onset_linear_rho(t, np.log(case["v0"]), case["t0"])
             else:
-                rho_true = onset_decelerating_rho(t, np.log(case["v0"]), case["t0"], np.log(case["tau"]))
+                rho_true = onset_decelerating_rho(
+                    t, np.log(case["v0"]), case["t0"], np.log(case["tau"])
+                )
             sig = np.full_like(t, case["noise"])
             rho_obs = np.maximum(rho_true + rng.normal(0.0, case["noise"], size=t.size), 0.2)
             fit = fit_onset_model(
@@ -98,9 +147,7 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
                 horizon_h=float(t_full[-1]),
             )
             v0_est = float(np.exp(fit.log_v0))
-            v0_covered = bool(
-                abs(fit.log_v0 - np.log(case["v0"])) <= 1.96 * fit.sd[0]
-            )
+            v0_covered = bool(abs(fit.log_v0 - np.log(case["v0"])) <= 1.96 * fit.sd[0])
             records.append(
                 {
                     "seed": int(seed),
@@ -146,7 +193,9 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
     summary = {
         "n_records": len(records),
         "identifiable_linear_v0_rmse": float(
-            np.sqrt(np.mean([r["v0_err"] ** 2 for r in records if r["case"] == "onset_linear_medium"]))
+            np.sqrt(
+                np.mean([r["v0_err"] ** 2 for r in records if r["case"] == "onset_linear_medium"])
+            )
         ),
         "identifiable_linear_coverage95": float(
             np.mean([r["v0_covered_95"] for r in records if r["case"] == "onset_linear_medium"])
@@ -155,7 +204,13 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
             np.mean([r["t10_censored_est"] for r in records if r["case"] == "no_invasion_censored"])
         ),
         "unidentifiable_case_flagged_rate": float(
-            np.mean([not r["v0_identifiable"] for r in records if r["case"] == "deliberately_unidentifiable"])
+            np.mean(
+                [
+                    not r["v0_identifiable"]
+                    for r in records
+                    if r["case"] == "deliberately_unidentifiable"
+                ]
+            )
         ),
         "qc_disintegration_category": qc_dis.category,
         "qc_disintegration_usable": qc_dis.usable_for_twin,
@@ -271,7 +326,10 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         for mname in ("constant", "decelerating", "diffusive"):
             if len(same_cond_keys) >= 2:
                 phis = np.stack(
-                    [fit_curve(series_map[k]["r_core_px"], series_map[k]["t_h"], model=mname) for k in same_cond_keys]
+                    [
+                        fit_curve(series_map[k]["r_core_px"], series_map[k]["t_h"], model=mname)
+                        for k in same_cond_keys
+                    ]
                 )
                 repo_priors[mname] = phis.mean(axis=0)
             else:
@@ -306,14 +364,27 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             p_lin_win = rho_c[k0] + slope * (t_fut - t[k0])
             # 3-5. repo baselines (normalized by r0)
             p_repo = {
-                f"repo_{mname}": anchored_forecast(rc[k0], t[k0], repo_priors[mname], t_fut, model=mname)[0] / rc[0]
+                f"repo_{mname}": anchored_forecast(
+                    rc[k0], t[k0], repo_priors[mname], t_fut, model=mname
+                )[0]
+                / rc[0]
                 for mname in ("constant", "decelerating", "diffusive")
             }
             # 6-7. onset_linear and onset_decelerating (origin-only, no prior)
-            sig_c_obs = None if dat["sigma_core_px"] is None else dat["sigma_core_px"][: k0 + 1] / rc[0]
-            f_ol = fit_onset_model(t[: k0 + 1], rho_c[: k0 + 1], sig_c_obs, allow_deceleration=False)
+            sig_c_obs = (
+                None if dat["sigma_core_px"] is None else dat["sigma_core_px"][: k0 + 1] / rc[0]
+            )
+            f_ol = fit_onset_model(
+                t[: k0 + 1], rho_c[: k0 + 1], sig_c_obs, allow_deceleration=False
+            )
             p_ol = onset_linear_rho(t_fut, f_ol.log_v0, f_ol.t0_h)
-            f_od = fit_onset_model(t[: k0 + 1], rho_c[: k0 + 1], sig_c_obs, allow_deceleration=True, min_bic_improvement=-1e9)
+            f_od = fit_onset_model(
+                t[: k0 + 1],
+                rho_c[: k0 + 1],
+                sig_c_obs,
+                allow_deceleration=True,
+                min_bic_improvement=-1e9,
+            )
             if f_od.log_tau_dec is not None:
                 p_od = onset_decelerating_rho(t_fut, f_od.log_v0, f_od.t0_h, f_od.log_tau_dec)
             else:
@@ -338,7 +409,11 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                 bucket = "short" if h in short_h else ("long" if h in long_h else "extended")
                 for mname, pred_arr in preds.items():
                     err = float(pred_arr[idx_h] - rho_fut[idx_h])
-                    covered = bool(lo_twin[idx_h] <= rho_fut[idx_h] <= hi_twin[idx_h]) if mname == "sequential_csidt" else None
+                    covered = (
+                        bool(lo_twin[idx_h] <= rho_fut[idx_h] <= hi_twin[idx_h])
+                        if mname == "sequential_csidt"
+                        else None
+                    )
                     per_eval_rows.append(
                         {
                             "condition": cond,
@@ -362,11 +437,29 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         by_method[m] = {
             "rmse_rho": float(np.sqrt(np.mean([r["sq_err_rho"] for r in sub]))),
             "mae_rho": float(np.mean([r["abs_err_rho"] for r in sub])),
-            "short_rmse_rho": float(np.sqrt(np.mean([r["sq_err_rho"] for r in sub if r["horizon_bucket"] == "short"]))),
-            "long_rmse_rho": float(np.sqrt(np.mean([r["sq_err_rho"] for r in sub if r["horizon_bucket"] == "long"]))),
+            "short_rmse_rho": float(
+                np.sqrt(np.mean([r["sq_err_rho"] for r in sub if r["horizon_bucket"] == "short"]))
+            ),
+            "long_rmse_rho": float(
+                np.sqrt(np.mean([r["sq_err_rho"] for r in sub if r["horizon_bucket"] == "long"]))
+            ),
         }
         if m == "sequential_csidt":
             by_method[m]["coverage90"] = float(np.mean([r["covered_90"] for r in sub]))
+
+    by_condition_method: dict[str, dict[str, dict]] = {}
+    for cond in sorted({r["condition"] for r in per_eval_rows}):
+        by_condition_method[cond] = {}
+        for m in methods:
+            sub = [r for r in per_eval_rows if r["condition"] == cond and r["method"] == m]
+            by_condition_method[cond][m] = {
+                "rmse_rho": float(np.sqrt(np.mean([r["sq_err_rho"] for r in sub]))),
+                "mae_rho": float(np.mean([r["abs_err_rho"] for r in sub])),
+            }
+            if m == "sequential_csidt":
+                by_condition_method[cond][m]["coverage90"] = float(
+                    np.mean([r["covered_90"] for r in sub])
+                )
 
     # Counterfactual check on full MV3 stratum
     full_cond_model = fit_condition_response(
@@ -380,6 +473,7 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         "n_spheroids_evaluated": len(series_map),
         "spheroid_qc": {f"{k[0]}/{k[1]}": v["qc_category"] for k, v in sorted(series_map.items())},
         "by_method": by_method,
+        "by_condition_method": by_condition_method,
         "counterfactual_summary": cf,
     }
     out_dir.mkdir(parents=True, exist_ok=True)
