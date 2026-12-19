@@ -19,8 +19,8 @@ import yaml
 
 from digital_twin.functional_front import (
     functional_population_delta_forecast,
-    functional_support_diagnostics,
     functional_scenario_envelope,
+    functional_support_diagnostics,
     select_functional_front_blend_weight,
 )
 from digital_twin.spheroid_twin import anchored_forecast, fit_curve
@@ -250,9 +250,15 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                             "training_loo_distance_threshold": support[
                                 "training_loo_distance_threshold"
                             ],
-                            "scenario_lower_rho": float(scenario_envelope["scenario_lower"][index]),
-                            "scenario_upper_rho": float(scenario_envelope["scenario_upper"][index]),
-                            "functional_baseline_abs_gap_rho": float(scenario_envelope["absolute_model_disagreement"][index]),
+                            "scenario_lower_rho": float(
+                                scenario_envelope["scenario_lower"][index]
+                            ),
+                            "scenario_upper_rho": float(
+                                scenario_envelope["scenario_upper"][index]
+                            ),
+                            "functional_baseline_abs_gap_rho": float(
+                                scenario_envelope["absolute_model_disagreement"][index]
+                            ),
                         }
                     )
 
@@ -298,9 +304,14 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         key = "{}/{}".format(row["condition"], row["spheroid"])
         envelope_by_spheroid[key].append(bool(covered))
     scenario_envelope_metrics = {
-        "definition": "min/max of same-condition training trajectories plus the decelerating baseline",
+        "definition": (
+            "min/max of same-condition training trajectories plus "
+            "the decelerating baseline"
+        ),
         "n_outer_forecast_points": len(envelope_rows),
-        "descriptive_point_coverage": float(np.mean(envelope_covered)) if envelope_covered else None,
+        "descriptive_point_coverage": (
+            float(np.mean(envelope_covered)) if envelope_covered else None
+        ),
         "descriptive_coverage_by_spheroid": {
             key: float(np.mean(values)) for key, values in sorted(envelope_by_spheroid.items())
         },
@@ -345,7 +356,8 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         "limitations": [
             "The sample contains only five usable spheroids per condition.",
             "The model uses normalized image-derived radii; pixel calibration is unavailable.",
-            "The member/model-disagreement envelope is descriptive only, not a calibrated predictive interval.",
+            "The member/model-disagreement envelope is descriptive only, "
+            "not a calibrated predictive interval.",
             "Prefix OOD similarity cannot foresee an unseen future regime change.",
             "Treatment comparisons are observational and cannot establish causal effects.",
         ],
