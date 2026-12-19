@@ -63,6 +63,7 @@ def fit_adaptive_decelerating_parameters(
     prior_sd_log: np.ndarray,
     *,
     prior_cov_log: np.ndarray | None = None,
+    prior_temperature: float = 1.0,
     min_sigma_rho: float = 0.01,
     speed_identifiability_limit: float = 1.5,
     tau_identifiability_limit: float = 1.2,
@@ -100,6 +101,8 @@ def fit_adaptive_decelerating_parameters(
         raise ValueError("prior parameters and SDs must be finite; SDs must be positive")
     if not np.isfinite(min_sigma_rho) or min_sigma_rho <= 0:
         raise ValueError("min_sigma_rho must be finite and positive")
+    if not np.isfinite(prior_temperature) or prior_temperature <= 0:
+        raise ValueError("prior_temperature must be finite and positive")
 
     if sigma_core_px is None:
         sigma = np.full_like(radius, 0.02 * radius[0], dtype=float)
@@ -155,6 +158,10 @@ def fit_adaptive_decelerating_parameters(
         prior_cov[0, 0] = max(prior_cov[0, 0], prior_sd[0] ** 2)
         prior_cov[1, 1] = max(prior_cov[1, 1], prior_sd[1] ** 2)
         prior_cov = 0.5 * (prior_cov + prior_cov.T)
+    # Temperature scales the complete population covariance without changing
+    # its mean: <1 strengthens the training prior, >1 lets target data move it
+    # more. This is selected only by inner training-fold validation.
+    prior_cov *= float(prior_temperature) ** 2
     prior_jitter = 0.0
     for _ in range(8):
         try:
@@ -297,6 +304,7 @@ class AdaptiveDeceleratingTwin:
         prior_log_parameters_px: np.ndarray,
         prior_sd_log: np.ndarray,
         prior_cov_log: np.ndarray | None = None,
+        prior_temperature: float = 1.0,
         n_posterior_draws: int = 500,
         min_sigma_rho: float = 0.01,
         seed: int = 0,
@@ -338,6 +346,9 @@ class AdaptiveDeceleratingTwin:
         self.prior_cov_log = (
             None if prior_cov_log is None else np.asarray(prior_cov_log, dtype=float).copy()
         )
+        self.prior_temperature = float(prior_temperature)
+        if not np.isfinite(self.prior_temperature) or self.prior_temperature <= 0:
+            raise ValueError("prior_temperature must be finite and positive")
         if (
             self.prior_log_parameters_px.shape != (2,)
             or self.prior_sd_log.shape != (2,)
@@ -386,6 +397,7 @@ class AdaptiveDeceleratingTwin:
             self.prior_log_parameters_px,
             self.prior_sd_log,
             prior_cov_log=self.prior_cov_log,
+            prior_temperature=self.prior_temperature,
             min_sigma_rho=self.min_sigma_rho,
         )
 
@@ -463,6 +475,7 @@ class AdaptiveDeceleratingTwin:
             "at_bound": fit.at_bound,
             "converged": fit.converged,
             "objective": fit.objective,
+            "prior_temperature": self.prior_temperature,
             "n_observations": fit.n_observations,
             "future_t_h": future_t.tolist(),
             "rho_core_mean": mean.tolist(),
