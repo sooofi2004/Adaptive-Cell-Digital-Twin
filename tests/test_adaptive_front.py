@@ -132,3 +132,47 @@ def test_uncertain_initial_radius_creates_correlated_observation_model():
     assert fit.converged
     assert np.all(np.isfinite(fit.data_sd_log))
     assert fit.data_rank == 2
+
+
+def test_prior_temperature_controls_how_far_observations_move_population_prior():
+    t = np.arange(26, dtype=float)
+    r0 = 85.0
+    true_r = r0 * decelerating_radius(t, np.log(3.2 / r0), np.log(9.5))
+    sigma = np.full(t.size, 0.6)
+    prior = np.array([np.log(6.0), np.log(16.0)])
+    prior_sd = np.array([0.30, 0.40])
+    strong = fit_adaptive_decelerating_parameters(
+        t,
+        true_r,
+        sigma,
+        prior,
+        prior_sd,
+        prior_temperature=0.25,
+    )
+    weak = fit_adaptive_decelerating_parameters(
+        t,
+        true_r,
+        sigma,
+        prior,
+        prior_sd,
+        prior_temperature=2.0,
+    )
+    prior_norm = np.array([prior[0] - np.log(r0), prior[1]])
+    strong_distance = np.linalg.norm(strong.parameters - prior_norm)
+    weak_distance = np.linalg.norm(weak.parameters - prior_norm)
+    assert strong_distance < weak_distance
+    assert np.all(np.isfinite(strong.parameters))
+    assert np.all(np.isfinite(weak.parameters))
+
+
+def test_prior_temperature_must_be_positive():
+    t, radius, sigma = _series()
+    with pytest.raises(ValueError, match="prior_temperature"):
+        fit_adaptive_decelerating_parameters(
+            t,
+            radius,
+            sigma,
+            np.array([np.log(3.2), np.log(9.5)]),
+            np.array([0.8, 0.8]),
+            prior_temperature=0.0,
+        )
