@@ -351,6 +351,16 @@ def render_track_b_lab() -> None:
         st.error(str(exc))
         return
 
+    try:
+        (
+            adaptive_settings,
+            adaptive_cv_training_ids,
+            adaptive_cv_rejected,
+        ) = _select_adaptive_front_settings(str(DATA_ROOT), condition, spheroid)
+    except ValueError as exc:
+        st.error(f"Nested adaptive forecast selection failed: {exc}")
+        return
+
     signature = ("phase13_csidt", condition, spheroid, int(origin), seed)
     if st.button("Run sequential CSIDT", type="primary", key="track_b_run"):
         with st.spinner("Updating the phenotype posterior from revealed images..."):
@@ -419,6 +429,7 @@ def render_track_b_lab() -> None:
                 prior_log_parameters_px=adaptive_prior_mean,
                 prior_sd_log=adaptive_prior_sd,
                 prior_cov_log=adaptive_prior_cov,
+                prior_temperature=adaptive_settings["selected_prior_temperature"],
                 n_posterior_draws=500,
                 seed=seed,
             )
@@ -431,6 +442,9 @@ def render_track_b_lab() -> None:
                 "record": adaptive_record,
                 "history": list(adaptive_twin.history),
                 "training_ids": adaptive_training_ids,
+                "settings": adaptive_settings,
+                "cv_training_ids": adaptive_cv_training_ids,
+                "cv_rejected": adaptive_cv_rejected,
             }
 
     adaptive_saved = st.session_state.get("track_b_adaptive_result")
