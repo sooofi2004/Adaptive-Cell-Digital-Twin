@@ -69,6 +69,18 @@ evaluation:
       min_non_identifiable_flagged_rate: 0.95
       min_disintegration_detection_rate: 0.90
 
+adaptive_front:
+  min_sigma_rho: 0.01
+  posterior_draws: 500
+  prior_covariance_diagonal_shrinkage: 0.50
+  minimum_prior_sd_log: [0.20, 0.35]
+
+synthetic_adaptive:
+  repetitions: 100
+  n_training_spheroids: 4
+  noise_sd_px: 0.8
+  seed: 20261219
+
 synthetic:
   n_frames: 26
   dt_h: 1.0
