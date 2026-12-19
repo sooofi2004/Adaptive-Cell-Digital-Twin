@@ -12,7 +12,9 @@ from digital_twin.spatial_phenotype import (
 )
 
 
-def _synthetic_series(n_frames: int = 12, *, elongated: bool = False) -> tuple[np.ndarray, np.ndarray]:
+def _synthetic_series(
+    n_frames: int = 12, *, elongated: bool = False
+) -> tuple[np.ndarray, np.ndarray]:
     rng = np.random.default_rng(2026)
     height = width = 128
     yy, xx = np.mgrid[:height, :width]
