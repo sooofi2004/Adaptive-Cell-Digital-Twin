@@ -257,6 +257,8 @@ def test_cancer_spheroid_twin_no_future_leakage_and_calibration():
     assert cal["calibration_status"] == (
         "cross_fitted_discrepancy_only_insufficient_spheroids"
     )
+    assert cal["priors_cross_fitted"] is False
+    assert cal["discrepancy_scores_cross_fitted"] is True
 
 
 def test_reconciled_phase11_and_phase12_report_consistency():
