@@ -19,6 +19,7 @@ from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_conditio
 from digital_twin.spheroid_twin import (
     MODELS,
     CancerSpheroidTwin,
+    anchored_forecast,
     curve,
     fit_curve,
     fit_hybrid_phenotype,
@@ -104,6 +105,7 @@ def _fit_prior(root: str, condition: str, target: str, observable: str, model: s
 def _fit_csidt_population_prior(root: str, condition: str, target: str):
     """Fit a same-condition population prior using other spheroids only."""
     records = []
+    repo_decelerating_fits = []
     rejected = {}
     for name in sp.list_spheroids(root, condition):
         if name == target:
@@ -121,6 +123,9 @@ def _fit_csidt_population_prior(root: str, condition: str, target: str):
             t_h, rho_core, sigma_rho, horizon_h=float(t_h[-1])
         )
         fit = phenotype.expansion_fit
+        repo_decelerating_fits.append(
+            fit_curve(r_core, t_h, model="decelerating")
+        )
         records.append(
             SpheroidSummaryRecord(
                 spheroid_id=name,
@@ -159,6 +164,7 @@ def _fit_csidt_population_prior(root: str, condition: str, target: str):
         tau_sd,
         has_tau,
         dis_prior,
+        np.mean(np.stack(repo_decelerating_fits), axis=0),
         [record.spheroid_id for record in records],
         rejected,
         population.batch_confounded,
@@ -249,6 +255,7 @@ def render_track_b_lab() -> None:
             tau_prior_sd,
             has_tau,
             dis_prior,
+            repo_decelerating_prior,
             training_ids,
             rejected,
             batch_confounded,
@@ -289,6 +296,7 @@ def render_track_b_lab() -> None:
                 "feedback_scores": list(twin.feedback_scores),
                 "prior_mean": prior_mean.tolist(),
                 "prior_sd": prior_sd.tolist(),
+                "repo_decelerating_prior": repo_decelerating_prior.tolist(),
                 "tau_prior_mean": tau_prior_mean,
                 "tau_prior_sd": tau_prior_sd,
                 "has_tau": has_tau,
@@ -462,20 +470,35 @@ def render_track_b_lab() -> None:
 
     st.subheader("Front-radius forecast")
     if record["future_t_h"]:
+        future_t = np.asarray(record["future_t_h"], dtype=float)
+        repo_forecast_px = anchored_forecast(
+            float(r_core[k_sel]),
+            float(t_h[k_sel]),
+            np.asarray(saved["repo_decelerating_prior"], dtype=float),
+            future_t,
+            model="decelerating",
+        )
+        repo_forecast_rho = repo_forecast_px / float(r_core[0])
         forecast_df = pd.DataFrame(
             {
-                "Core normalized forecast": record["rho_core_mean"],
-                "Raw interval lower": record["raw_rho_core_lo90"],
-                "Raw interval upper": record["raw_rho_core_hi90"],
+                "CSIDT posterior forecast": record["rho_core_mean"],
+                "CSIDT raw interval lower": record["raw_rho_core_lo90"],
+                "CSIDT raw interval upper": record["raw_rho_core_hi90"],
+                "Best validated forecast (repo_decelerating)": repo_forecast_rho,
                 "Extent normalized forecast": record["rho_extent_mean"],
             },
-            index=pd.Index(record["future_t_h"], name="future_time_h"),
+            index=pd.Index(future_t, name="future_time_h"),
         )
         st.line_chart(forecast_df)
+        st.info(
+            "Deployment choice: repo_decelerating is the primary forecast because it "
+            "currently has lower held-out RMSE than sequential CSIDT. CSIDT remains the "
+            "state and parameter estimator; its posterior forecast is shown for comparison."
+        )
         st.caption(
-            "Intervals are raw model-based uncertainty intervals, not calibrated "
-            "90% coverage guarantees. Independent calibration spheroids are insufficient "
-            "for a distribution-free 90% conformal claim in the current dataset."
+            "CSIDT intervals are raw model-based uncertainty intervals, not calibrated "
+            "90% coverage guarantees. The current independent calibration sample is too "
+            "small for a distribution-free 90% conformal claim."
         )
     else:
         st.info("No unrevealed frames remain after this observation origin.")
@@ -552,6 +575,7 @@ def render_track_b_lab() -> None:
         "prior": {
             "mean": saved["prior_mean"],
             "sd": saved["prior_sd"],
+            "repo_decelerating_parameters": saved["repo_decelerating_prior"],
             "tau_prior_mean": saved["tau_prior_mean"],
             "tau_prior_sd": saved["tau_prior_sd"],
             "has_tau_prior": saved["has_tau"],
@@ -559,6 +583,8 @@ def render_track_b_lab() -> None:
             "batch_confounded": saved["batch_confounded"],
         },
         "posterior_and_forecast": record,
+        "deployment_forecast_engine": "repo_decelerating",
+        "deployment_forecast_parameters": saved["repo_decelerating_prior"],
         "sequential_history": saved["history"],
         "feedback_scores": saved["feedback_scores"],
         "observations_up_to_origin": saved["observations"],
