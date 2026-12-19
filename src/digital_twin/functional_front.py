@@ -177,6 +177,88 @@ def functional_support_diagnostics(
         "n_training_spheroids": len(items),
     }
 
+
+def functional_scenario_envelope(
+    training_items: Sequence[dict],
+    observed_t_h: np.ndarray,
+    observed_r_core_px: np.ndarray,
+    future_t_h: np.ndarray,
+    baseline_prediction: np.ndarray,
+) -> dict:
+    """Return a training-member/model-disagreement envelope, not a calibrated interval.
+
+    Each same-condition training spheroid supplies one normalized future-change
+    scenario, re-anchored at the target's latest revealed normalized radius. The
+    pre-registered decelerating baseline is added as an explicit competing model
+    scenario. The returned lower/upper curves are the pointwise min/max across
+    these scenarios. They describe model and cohort disagreement only; they do
+    not provide a finite-sample coverage guarantee or bound unseen future regimes.
+    """
+    items = list(training_items)
+    if len(items) < 2:
+        raise ValueError("at least two same-condition training spheroids are required")
+
+    observed_t = np.asarray(observed_t_h, dtype=float)
+    observed_r = np.asarray(observed_r_core_px, dtype=float)
+    future_t = np.asarray(future_t_h, dtype=float)
+    baseline = np.asarray(baseline_prediction, dtype=float)
+    if (
+        observed_t.ndim != 1
+        or observed_r.shape != observed_t.shape
+        or observed_t.size < 1
+        or not np.all(np.isfinite(observed_t))
+        or not np.all(np.isfinite(observed_r))
+        or np.any(observed_r <= 0)
+        or np.any(np.diff(observed_t) <= 0)
+    ):
+        raise ValueError("observed target prefix must contain matching finite positive radii")
+    if (
+        future_t.ndim != 1
+        or not np.all(np.isfinite(future_t))
+        or np.any(np.diff(future_t) <= 0)
+        or (future_t.size and np.any(future_t <= observed_t[-1]))
+    ):
+        raise ValueError("future_t_h must be finite, increasing, and after the last observed time")
+    if baseline.shape != future_t.shape or not np.all(np.isfinite(baseline)):
+        raise ValueError("baseline_prediction must be finite and match future_t_h")
+
+    target_rho_now = float(observed_r[-1] / observed_r[0])
+    member_predictions = []
+    origin_t = float(observed_t[-1])
+    for index, item in enumerate(items):
+        train_t, train_r = _validated_series(item, name=f"training_items[{index}]")
+        if (
+            origin_t < train_t[0]
+            or np.any(future_t < train_t[0])
+            or np.any(future_t > train_t[-1])
+        ):
+            raise ValueError("training trajectories must cover the target origin and forecast times")
+        train_rho = train_r / float(train_r[0])
+        at_origin = float(np.interp(origin_t, train_t, train_rho))
+        at_future = np.interp(future_t, train_t, train_rho)
+        member_predictions.append(target_rho_now + at_future - at_origin)
+
+    members = np.stack(member_predictions, axis=0)
+    functional_mean = np.mean(members, axis=0)
+    # Include the baseline as a competing forecast scenario. This is intentionally
+    # called an envelope rather than an interval: the sample is too small to
+    # support calibrated predictive-coverage claims.
+    lower = np.minimum(np.min(members, axis=0), baseline)
+    upper = np.maximum(np.max(members, axis=0), baseline)
+    disagreement = np.abs(functional_mean - baseline)
+    return {
+        "scenario_lower": lower,
+        "scenario_upper": upper,
+        "member_predictions": members,
+        "functional_mean": functional_mean,
+        "baseline_prediction": baseline,
+        "absolute_model_disagreement": disagreement,
+        "maximum_model_disagreement": float(np.max(disagreement)) if disagreement.size else 0.0,
+        "mean_model_disagreement": float(np.mean(disagreement)) if disagreement.size else 0.0,
+        "n_training_spheroids": len(items),
+        "interpretation": "training_member_and_model_disagreement_envelope_not_calibrated",
+    }
+
 def _score_validation_spheroid(
     validation_item: dict,
     training_items: Sequence[dict],
