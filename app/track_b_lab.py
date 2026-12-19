@@ -300,6 +300,18 @@ def render_track_b_lab() -> None:
         st.error(str(exc))
         return
 
+    try:
+        (
+            adaptive_prior_mean,
+            adaptive_prior_sd,
+            adaptive_prior_cov,
+            adaptive_training_ids,
+            adaptive_rejected,
+        ) = _fit_adaptive_front_prior(str(DATA_ROOT), condition, spheroid)
+    except ValueError as exc:
+        st.error(str(exc))
+        return
+
     signature = ("phase13_csidt", condition, spheroid, int(origin), seed)
     if st.button("Run sequential CSIDT", type="primary", key="track_b_run"):
         with st.spinner("Updating the phenotype posterior from revealed images..."):
@@ -353,6 +365,137 @@ def render_track_b_lab() -> None:
                 },
                 "origin": int(origin),
             }
+
+    adaptive_signature = ("adaptive_front", condition, spheroid, int(origin), seed)
+    if st.button(
+        "Run data-adaptive decelerating Twin",
+        key="track_b_adaptive_run",
+        help="Estimate a decelerating-front parameter posterior using only revealed frames.",
+    ):
+        with st.spinner("Updating the decelerating-front parameter posterior..."):
+            adaptive_twin = AdaptiveDeceleratingTwin(
+                t_h,
+                r_core,
+                sigma_core_px=sigma_core,
+                prior_log_parameters_px=adaptive_prior_mean,
+                prior_sd_log=adaptive_prior_sd,
+                prior_cov_log=adaptive_prior_cov,
+                n_posterior_draws=500,
+                seed=seed,
+            )
+            adaptive_record = None
+            for frame in origins:
+                if frame <= int(origin):
+                    adaptive_record = adaptive_twin.step(int(frame))
+            st.session_state["track_b_adaptive_result"] = {
+                "signature": adaptive_signature,
+                "record": adaptive_record,
+                "history": list(adaptive_twin.history),
+                "training_ids": adaptive_training_ids,
+            }
+
+    adaptive_saved = st.session_state.get("track_b_adaptive_result")
+    if adaptive_saved is not None and adaptive_saved["signature"] == adaptive_signature:
+        adaptive_record = adaptive_saved["record"]
+        st.subheader("Data-adaptive decelerating parameter twin")
+        st.caption(
+            "This model uses the same decelerating front law as the best historical "
+            "Track B baseline, then updates its parameters using the revealed target frames. "
+            "All lengths are image pixels; intervals are parameter-posterior intervals only."
+        )
+        a1, a2, a3, a4 = st.columns(4)
+        a1.metric(
+            "Effective front rate (px/h)",
+            f"{adaptive_record['speed_px_per_h']:.3f}",
+        )
+        a2.metric("Deceleration time (h)", f"{adaptive_record['tau_dec_h']:.3f}")
+        a3.metric("Rate identifiability", adaptive_record["speed_status"])
+        a4.metric("Tau identifiability", adaptive_record["tau_status"])
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Parameter": "Effective front rate",
+                        "Estimate": adaptive_record["speed_px_per_h"],
+                        "Unit": "px/h",
+                        "Log-scale local SD": adaptive_record["parameter_sd_log"][0],
+                        "Status": adaptive_record["speed_status"],
+                    },
+                    {
+                        "Parameter": "Deceleration time",
+                        "Estimate": adaptive_record["tau_dec_h"],
+                        "Unit": "h",
+                        "Log-scale local SD": adaptive_record["parameter_sd_log"][1],
+                        "Status": adaptive_record["tau_status"],
+                    },
+                    {
+                        "Parameter": "t₁₀",
+                        "Estimate": (
+                            adaptive_record["t10_h"]
+                            if not adaptive_record["t10_censored"]
+                            else "right-censored"
+                        ),
+                        "Unit": "h",
+                        "Log-scale local SD": "derived",
+                        "Status": (
+                            "DERIVED"
+                            if not adaptive_record["t10_censored"]
+                            else "RIGHT_CENSORED"
+                        ),
+                    },
+                ]
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
+        if adaptive_record["future_t_h"]:
+            adaptive_future = np.asarray(adaptive_record["future_t_h"], dtype=float)
+            adaptive_df = pd.DataFrame(
+                {
+                    "Adaptive twin posterior median": adaptive_record["rho_core_mean"],
+                    "Parameter-only lower 90%": adaptive_record["rho_core_parameter_lo90"],
+                    "Parameter-only upper 90%": adaptive_record["rho_core_parameter_hi90"],
+                    "Training-only decelerating prior": (
+                        anchored_forecast(
+                            float(r_core[k_sel]) if "k_sel" in locals() else float(r_core[int(origin)]),
+                            float(t_h[int(origin)]),
+                            adaptive_prior_mean,
+                            adaptive_future,
+                            model="decelerating",
+                        )[0]
+                        / float(r_core[0])
+                    ),
+                },
+                index=pd.Index(adaptive_future, name="future_time_h"),
+            )
+            st.line_chart(adaptive_df)
+        st.caption(
+            "The 90% band represents local parameter uncertainty only. It is not a "
+            "calibrated predictive interval and does not include independently estimated "
+            "process/model discrepancy."
+        )
+        st.caption(
+            "Population-prior spheroids: " + ", ".join(adaptive_saved["training_ids"])
+        )
+        adaptive_export = {
+            "model_version": "adaptive_decelerating_front_v1",
+            "source_doi": "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c",
+            "condition": condition,
+            "spheroid": spheroid,
+            "origin_frame": int(origin),
+            "training_spheroids": adaptive_saved["training_ids"],
+            "prior_log_parameters_px": adaptive_prior_mean.tolist(),
+            "prior_covariance_log": adaptive_prior_cov.tolist(),
+            "estimate_and_forecast": adaptive_record,
+            "interval_type": adaptive_record["interval_type"],
+        }
+        st.download_button(
+            "Export adaptive twin result",
+            data=json.dumps(adaptive_export, indent=2),
+            file_name=f"adaptive_front_{condition}_{spheroid}_t{int(origin)}.json",
+            mime="application/json",
+            key="track_b_adaptive_export",
+        )
 
     saved = st.session_state.get("track_b_result")
     if saved is None or saved["signature"] != signature:
