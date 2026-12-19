@@ -1078,6 +1078,12 @@ def render_track_b_lab() -> None:
         )
         st.markdown("**Core shape over time**")
         st.line_chart(shape_df)
+        area_df = pd.DataFrame(
+            {"Observed effective connected-core area (px²)": features["core_area_px2"]},
+            index=pd.Index(spatial["t_h"], name="time_h"),
+        )
+        st.markdown("**Observed effective core area**")
+        st.line_chart(area_df)
 
         radial_edges = spatial["radial_bin_edges_r0"]
         radial_labels = [
@@ -1442,6 +1448,41 @@ def render_track_b_lab() -> None:
         )
         st.subheader("Forecast-implied radial-front speed")
         st.line_chart(speed_df)
+
+        initial_radius_px = float(r_core[0])
+        csidt_area_px2 = np.pi * np.square(initial_radius_px * csidt_grid_rho[1:])
+        repo_area_px2 = np.pi * np.square(initial_radius_px * repo_grid_rho[1:])
+        area_forecast_df = pd.DataFrame(
+            {
+                "CSIDT equivalent connected-core area (px²)": csidt_area_px2,
+                "Best-validated baseline equivalent area (px²)": repo_area_px2,
+            },
+            index=pd.Index(future_t, name="future_time_h"),
+        )
+        st.subheader("Forecast-derived equivalent core area")
+        st.line_chart(area_forecast_df)
+
+        if csidt_velocity["speed_px_per_h"].size >= 2:
+            acceleration_time_h = 0.5 * (
+                np.asarray(csidt_velocity["interval_midpoint_h"][:-1], dtype=float)
+                + np.asarray(csidt_velocity["interval_midpoint_h"][1:], dtype=float)
+            )
+            csidt_acceleration = np.diff(csidt_velocity["speed_px_per_h"]) / np.diff(
+                csidt_velocity["interval_midpoint_h"]
+            )
+            repo_acceleration = np.diff(repo_velocity["speed_px_per_h"]) / np.diff(
+                repo_velocity["interval_midpoint_h"]
+            )
+            acceleration_df = pd.DataFrame(
+                {
+                    "CSIDT apparent front acceleration (px/h²)": csidt_acceleration,
+                    "Best-validated baseline apparent acceleration (px/h²)": repo_acceleration,
+                },
+                index=pd.Index(acceleration_time_h, name="forecast_acceleration_time_h"),
+            )
+            st.subheader("Forecast-implied radial-front acceleration")
+            st.line_chart(acceleration_df)
+
         st.caption(
             "These are interval-average apparent speeds derived by finite differences of "
             "the predicted radius trajectories. They describe the image invasion front, "
@@ -1462,6 +1503,24 @@ def render_track_b_lab() -> None:
             "repo_decelerating_speed_px_per_h": repo_velocity[
                 "speed_px_per_h"
             ].tolist(),
+            "csidt_equivalent_core_area_px2": csidt_area_px2.tolist(),
+            "repo_decelerating_equivalent_core_area_px2": repo_area_px2.tolist(),
+            "csidt_acceleration_px_per_h2": (
+                csidt_acceleration.tolist()
+                if csidt_velocity["speed_px_per_h"].size >= 2
+                else []
+            ),
+            "repo_decelerating_acceleration_px_per_h2": (
+                repo_acceleration.tolist()
+                if repo_velocity["speed_px_per_h"].size >= 2
+                else []
+            ),
+            "acceleration_time_h": (
+                acceleration_time_h.tolist()
+                if csidt_velocity["speed_px_per_h"].size >= 2
+                else []
+            ),
+            "effective_area_definition": "pi_times_predicted_effective_radius_squared",
             "method": "finite_difference_of_forecast_normalized_core_radius",
         }
         st.info(
