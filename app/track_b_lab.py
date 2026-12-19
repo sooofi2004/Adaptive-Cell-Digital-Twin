@@ -405,8 +405,8 @@ def render_track_b_lab() -> None:
         )
         a1, a2, a3, a4 = st.columns(4)
         a1.metric(
-            "Effective front rate (px/h)",
-            f"{adaptive_record['speed_px_per_h']:.3f}",
+            "Normalized invasion rate (h⁻¹)",
+            f"{adaptive_record['speed_norm_per_h']:.5f}",
         )
         a2.metric("Deceleration time (h)", f"{adaptive_record['tau_dec_h']:.3f}")
         a3.metric("Rate identifiability", adaptive_record["speed_status"])
@@ -415,9 +415,9 @@ def render_track_b_lab() -> None:
             pd.DataFrame(
                 [
                     {
-                        "Parameter": "Effective front rate",
-                        "Estimate": adaptive_record["speed_px_per_h"],
-                        "Unit": "px/h",
+                        "Parameter": "Normalized invasion rate",
+                        "Estimate": adaptive_record["speed_norm_per_h"],
+                        "Unit": "h⁻¹",
                         "Log-scale local SD": adaptive_record["parameter_sd_log"][0],
                         "Status": adaptive_record["speed_status"],
                     },
