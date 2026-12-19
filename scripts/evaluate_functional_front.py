@@ -290,7 +290,7 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         },
         "limitations": [
             "The sample contains only five usable spheroids per condition.",
-            "The model uses normalized image-derived core radii; no physical pixel calibration is available.",
+            "The model uses normalized image-derived core radii; physical pixel calibration is unavailable.",
             "Forecast uncertainty is not calibrated by this point-forecast benchmark.",
             "Treatment comparisons are observational and cannot establish causal effects.",
         ],
