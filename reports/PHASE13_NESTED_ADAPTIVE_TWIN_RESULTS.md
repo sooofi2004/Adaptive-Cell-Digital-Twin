@@ -24,7 +24,7 @@ The changes materially reduce the error of the raw adaptive forecast, but they d
 | Raw adaptive decelerating twin | 0.31598 |
 | Nested-selected adaptive blend | 0.28967 |
 
-The nested-selected blend reduces the raw adaptive twin's RMSE by **8.3%** (0.31598 to 0.28967). It nevertheless remains 0.00015? No: its final RMSE is 0.00115 higher than the decelerating baseline, a relative difference of approximately 0.40%.
+The nested-selected blend reduces the raw adaptive twin's RMSE by **8.3%** (0.31598 to 0.28967). Its final RMSE is still 0.00115 higher than the decelerating baseline, a relative difference of approximately 0.40%.
 
 The paired spheroid-bootstrap 95% interval for:
 
