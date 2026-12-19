@@ -74,6 +74,8 @@ adaptive_front:
   posterior_draws: 500
   prior_covariance_diagonal_shrinkage: 0.50
   minimum_prior_sd_log: [0.20, 0.35]
+  prior_temperatures: [0.25, 0.5, 1.0]
+  adaptive_weights: [0.0, 0.25, 0.5, 0.75, 1.0]
 
 synthetic_adaptive:
   repetitions: 100
