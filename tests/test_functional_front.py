@@ -172,3 +172,76 @@ def test_support_diagnostics_use_only_revealed_prefix():
         target_b["r_core_px"][: origin + 1],
     )
     assert support_a == support_b
+
+
+
+def test_scenario_envelope_contains_training_members_and_competing_baseline():
+    from digital_twin.functional_front import functional_scenario_envelope
+
+    training = [
+        _collapse_series(0.9, 0.001),
+        _collapse_series(1.0, -0.001),
+        _collapse_series(1.1, 0.0015),
+    ]
+    target = _collapse_series(1.0)
+    origin = 5
+    future_t = target["t_h"][origin + 1 :]
+    baseline = np.linspace(1.2, 1.05, future_t.size)
+    envelope = functional_scenario_envelope(
+        training,
+        target["t_h"][: origin + 1],
+        target["r_core_px"][: origin + 1],
+        future_t,
+        baseline,
+    )
+
+    assert envelope["scenario_lower"].shape == future_t.shape
+    assert envelope["scenario_upper"].shape == future_t.shape
+    assert np.all(envelope["scenario_lower"] <= baseline)
+    assert np.all(envelope["scenario_upper"] >= baseline)
+    assert np.all(envelope["scenario_lower"] <= envelope["member_predictions"])
+    assert np.all(envelope["scenario_upper"] >= envelope["member_predictions"])
+    assert envelope["n_training_spheroids"] == 3
+    assert envelope["interpretation"].endswith("_not_calibrated")
+
+
+def test_scenario_envelope_is_invariant_to_unrevealed_target_future():
+    from digital_twin.functional_front import functional_scenario_envelope
+
+    training = [
+        _collapse_series(0.9),
+        _collapse_series(1.0),
+        _collapse_series(1.1),
+    ]
+    target_a = _collapse_series(1.0)
+    target_b = _collapse_series(1.0)
+    target_b["r_core_px"] = target_b["r_core_px"].copy()
+    target_b["r_core_px"][7:] *= 4.0
+    origin = 5
+    future_t = target_a["t_h"][origin + 1 :]
+    baseline = np.linspace(1.2, 1.1, future_t.size)
+    first = functional_scenario_envelope(
+        training, target_a["t_h"][: origin + 1],
+        target_a["r_core_px"][: origin + 1], future_t, baseline
+    )
+    second = functional_scenario_envelope(
+        training, target_b["t_h"][: origin + 1],
+        target_b["r_core_px"][: origin + 1], future_t, baseline
+    )
+    assert np.array_equal(first["scenario_lower"], second["scenario_lower"])
+    assert np.array_equal(first["scenario_upper"], second["scenario_upper"])
+
+
+def test_scenario_envelope_rejects_mismatched_baseline_shape():
+    from digital_twin.functional_front import functional_scenario_envelope
+
+    training = [_collapse_series(0.9), _collapse_series(1.0)]
+    target = _collapse_series(1.0)
+    with pytest.raises(ValueError, match="match future_t_h"):
+        functional_scenario_envelope(
+            training,
+            target["t_h"][:5],
+            target["r_core_px"][:5],
+            target["t_h"][5:],
+            np.array([1.0]),
+        )
