@@ -162,7 +162,7 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
             estimated_log_tau = rec["log_tau_dec_h"]
             posterior_sd = np.asarray(rec["parameter_sd_log"], dtype=float)
             true_pair = np.array(
-                [target_log_speed - np.log(target_r0), target_log_tau]
+                [target_log_speed - np.log(target_obs[0]), target_log_tau]
             )
             estimate_pair = np.array([estimated_log_speed_norm, estimated_log_tau])
             lower = estimate_pair - 1.6448536269514722 * posterior_sd
@@ -170,7 +170,7 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
             covered = (lower <= true_pair) & (true_pair <= upper)
 
             forecast_h = np.arange(origin + 1, 26, dtype=int)
-            truth_rho = target_true[forecast_h] / target_r0
+            truth_rho = target_true[forecast_h] / target_obs[0]
             forecast_rho = np.asarray(rec["rho_core_mean"], dtype=float)
             if forecast_rho.shape != truth_rho.shape:
                 raise RuntimeError("synthetic forecast and truth horizons do not match")
