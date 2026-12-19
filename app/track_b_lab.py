@@ -477,7 +477,7 @@ def render_track_b_lab() -> None:
             np.asarray(saved["repo_decelerating_prior"], dtype=float),
             future_t,
             model="decelerating",
-        )
+        )[0]
         repo_forecast_rho = repo_forecast_px / float(r_core[0])
         forecast_df = pd.DataFrame(
             {
