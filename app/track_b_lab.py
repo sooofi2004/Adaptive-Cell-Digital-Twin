@@ -421,7 +421,9 @@ def render_track_b_lab() -> None:
         except ValueError as exc:
             st.error(f"Nested adaptive forecast selection failed: {exc}")
         else:
-            with st.spinner("Selecting training-only settings and updating the parameter posterior..."):
+            with st.spinner(
+                "Selecting training-only settings and updating the parameter posterior..."
+            ):
                 adaptive_twin = AdaptiveDeceleratingTwin(
                     t_h,
                     r_core,
