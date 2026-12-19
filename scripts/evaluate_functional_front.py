@@ -19,6 +19,7 @@ import yaml
 
 from digital_twin.functional_front import (
     functional_population_delta_forecast,
+    functional_support_diagnostics,
     select_functional_front_blend_weight,
 )
 from digital_twin.spheroid_twin import anchored_forecast, fit_curve
@@ -194,9 +195,16 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                 )
                 for model in ("constant", "diffusive", "decelerating")
             }
+            support = functional_support_diagnostics(
+                training, observed_t, observed_r
+            )
+            effective_weight = (
+                selected_weight * support["functional_reliability"]
+            )
             nested_blend = (
-                selected_weight * functional_prediction
-                + (1.0 - selected_weight) * baseline_predictions["repo_decelerating"]
+                effective_weight * functional_prediction
+                + (1.0 - effective_weight)
+                * baseline_predictions["repo_decelerating"]
             )
             predictions = {
                 "persistence": np.full(truth.size, rho[k]),
@@ -230,6 +238,13 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                             "abs_err_rho": abs(error),
                             "sq_err_rho": error**2,
                             "selected_functional_weight": selected_weight,
+                            "effective_functional_weight": effective_weight,
+                            "functional_reliability": support["functional_reliability"],
+                            "functional_support_ratio": support["functional_support_ratio"],
+                            "nearest_prefix_distance": support["nearest_prefix_distance"],
+                            "training_loo_distance_threshold": support[
+                                "training_loo_distance_threshold"
+                            ],
                         }
                     )
 
