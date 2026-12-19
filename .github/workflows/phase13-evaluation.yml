@@ -15,6 +15,8 @@ on:
       - "tests/test_functional_front.py"
       - "scripts/evaluate_adaptive_front.py"
       - "scripts/evaluate_functional_front.py"
+      - "scripts/evaluate_texture_occupancy.py"
+      - "tests/test_texture_occupancy.py"
       - ".github/workflows/phase13-evaluation.yml"
   workflow_dispatch:
 
@@ -64,6 +66,12 @@ jobs:
           python scripts/evaluate_functional_front.py \
             --config configs/phase13_final_twin.yaml \
             --out-dir reports/experiments/phase13
+      # Secondary 2-D image proxy; this is not a direct cell-density measurement.
+      - name: Run nested image-texture occupancy forecast benchmark
+        run: |
+          python scripts/evaluate_texture_occupancy.py \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase14
       - name: Upload Phase 13 scientific results
         if: always()
         uses: actions/upload-artifact@v4
@@ -71,6 +79,7 @@ jobs:
           name: phase13-mv3-digital-twin-results
           path: |
             reports/experiments/phase13/
+            reports/experiments/phase14/
             data/manifests/download_log.json
           if-no-files-found: warn
           retention-days: 30
