@@ -21,6 +21,7 @@ from digital_twin.adaptive_front import (
     AdaptiveDeceleratingTwin,
     decelerating_radius,
 )
+from digital_twin.adaptive_front_selection import select_adaptive_front_hyperparameters
 from digital_twin.spheroid_twin import anchored_forecast, fit_curve
 
 ROOT = Path(__file__).resolve().parents[1]
