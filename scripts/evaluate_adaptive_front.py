@@ -219,6 +219,10 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
 
 def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
     """Run matched leave-one-spheroid-out evaluation on the verified raw MV3 dataset."""
+    import sys
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
     from scripts.evaluate_cancer_spheroid_twin import _load_real_series_and_qc
 
     usable, qc, source = _load_real_series_and_qc(cfg)
