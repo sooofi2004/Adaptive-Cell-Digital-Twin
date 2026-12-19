@@ -645,10 +645,16 @@ def fit_hybrid_phenotype(
         float(min_drop_from_peak),
         3.0 * float(np.hypot(sig[i_peak], sig[-1])),
     )
+    persistent_low_threshold = max(float(min_drop_from_peak), 2.0 * float(np.median(sig)))
+    persistent_low_count = int(
+        np.count_nonzero(post_peak[1:] <= rho_peak - persistent_low_threshold)
+    )
+    required_low_count = max(2, int(np.ceil(0.5 * post_peak_steps)))
     is_disintegrating = bool(
         0 < i_peak < yy.size - 1
         and post_peak_steps >= 3
-        and supported_down_steps >= 2
+        and supported_down_steps >= 1
+        and persistent_low_count >= required_low_count
         and drop_from_peak >= endpoint_drop_threshold
     )
     if not is_disintegrating:

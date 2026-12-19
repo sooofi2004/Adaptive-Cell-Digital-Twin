@@ -170,6 +170,19 @@ def test_onset_and_hybrid_phenotype_recovery_and_identifiability():
     )
     assert single_dip_fit.regime != "disintegrating"
 
+    # A true abrupt collapse that remains low is a transition, even if the
+    # contraction speed itself cannot be identified from a plateau.
+    rho_persistent_step = np.concatenate(
+        [1.0 + 0.025 * np.arange(10), np.full(6, 1.02)]
+    )
+    persistent_step_fit = fit_hybrid_phenotype(
+        np.arange(rho_persistent_step.size, dtype=float),
+        rho_persistent_step,
+        np.full_like(rho_persistent_step, 0.01),
+    )
+    assert persistent_step_fit.regime == "disintegrating"
+    assert persistent_step_fit.dis_identifiable is False
+
     # Flat / zero-invasion series must be marked v0_identifiable=False
     rho_flat = np.ones_like(t) + np.random.default_rng(0).normal(0, 0.002, t.size)
     fit_flat = fit_onset_model(t, rho_flat, np.full_like(t, 0.02), horizon_h=25.0)
@@ -350,6 +363,23 @@ def test_cross_fitted_calibration_uses_distinct_leave_one_spheroid_out_priors(mo
     assert len(observed_priors) == 2 * len(items)
     for expected in [tuple(priors[f"control/S{i}"]["prior_mean"]) for i in range(3)]:
         assert observed_priors.count(expected) == 2
+
+
+def test_spheroid_block_conformal_scale_uses_finite_sample_order_statistic():
+    from digital_twin.spheroid_twin import _spheroid_block_conformal_scale
+
+    scale_small, sufficient_small, rank_small = _spheroid_block_conformal_scale(
+        [1.0, 2.0, 3.0, 4.0]
+    )
+    assert scale_small == 1.0
+    assert sufficient_small is False
+    assert rank_small is None
+
+    scores = np.arange(1.0, 11.0)
+    scale, sufficient, rank = _spheroid_block_conformal_scale(scores)
+    assert sufficient is True
+    assert rank == 10
+    assert scale == 10.0
 
 
 def test_cross_fitted_calibration_rejects_missing_spheroid_prior():
