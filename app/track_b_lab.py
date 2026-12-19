@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from digital_twin.adaptive_front import AdaptiveDeceleratingTwin
+from digital_twin.adaptive_front import AdaptiveDeceleratingTwin, interval_front_velocity
 from digital_twin.adaptive_front_selection import select_adaptive_front_hyperparameters
 from digital_twin.data import spheroids as sp
 from digital_twin.functional_front import (
@@ -1142,6 +1142,7 @@ def render_track_b_lab() -> None:
     )
 
     st.subheader("Front-radius forecast")
+    future_speed_export = None
     if record["future_t_h"]:
         future_t = np.asarray(record["future_t_h"], dtype=float)
         repo_forecast_px = anchored_forecast(
@@ -1163,6 +1164,57 @@ def render_track_b_lab() -> None:
             index=pd.Index(future_t, name="future_time_h"),
         )
         st.line_chart(forecast_df)
+
+        origin_t_h = float(t_h[k_sel])
+        origin_rho = float(r_core[k_sel] / r_core[0])
+        future_grid_t = np.concatenate(([origin_t_h], future_t))
+        csidt_grid_rho = np.concatenate(
+            ([origin_rho], np.asarray(record["rho_core_mean"], dtype=float))
+        )
+        repo_grid_rho = np.concatenate(([origin_rho], repo_forecast_rho))
+        csidt_velocity = interval_front_velocity(
+            future_grid_t, csidt_grid_rho, initial_radius_px=float(r_core[0])
+        )
+        repo_velocity = interval_front_velocity(
+            future_grid_t, repo_grid_rho, initial_radius_px=float(r_core[0])
+        )
+        speed_df = pd.DataFrame(
+            {
+                "CSIDT apparent front speed (px/h)": csidt_velocity["speed_px_per_h"],
+                "Best-validated baseline apparent speed (px/h)": repo_velocity[
+                    "speed_px_per_h"
+                ],
+                "CSIDT normalized speed (h⁻¹)": csidt_velocity["speed_norm_per_h"],
+                "Baseline normalized speed (h⁻¹)": repo_velocity["speed_norm_per_h"],
+            },
+            index=pd.Index(
+                csidt_velocity["interval_midpoint_h"], name="forecast_interval_midpoint_h"
+            ),
+        )
+        st.subheader("Forecast-implied radial-front speed")
+        st.line_chart(speed_df)
+        st.caption(
+            "These are interval-average apparent speeds derived by finite differences of "
+            "the predicted radius trajectories. They describe the image invasion front, "
+            "not individual-cell migration. Positive values mean expansion; negative "
+            "values mean apparent contraction. Units are pixels/hour and h⁻¹ because "
+            "the source images have no verified physical pixel calibration."
+        )
+        future_speed_export = {
+            "interpretation": "forecast_implied_interval_average_apparent_radial_front_speed",
+            "not_individual_cell_migration_speed": True,
+            "pixel_size_um": None,
+            "interval_midpoint_h": csidt_velocity["interval_midpoint_h"].tolist(),
+            "csidt_speed_norm_per_h": csidt_velocity["speed_norm_per_h"].tolist(),
+            "csidt_speed_px_per_h": csidt_velocity["speed_px_per_h"].tolist(),
+            "repo_decelerating_speed_norm_per_h": repo_velocity[
+                "speed_norm_per_h"
+            ].tolist(),
+            "repo_decelerating_speed_px_per_h": repo_velocity[
+                "speed_px_per_h"
+            ].tolist(),
+            "method": "finite_difference_of_forecast_normalized_core_radius",
+        }
         st.info(
             "Deployment choice: repo_decelerating is the primary forecast because it "
             "currently has lower held-out RMSE than sequential CSIDT. CSIDT remains the "
@@ -1256,6 +1308,7 @@ def render_track_b_lab() -> None:
             "batch_confounded": saved["batch_confounded"],
         },
         "posterior_and_forecast": record,
+        "forecast_implied_front_speed": future_speed_export,
         "deployment_forecast_engine": "repo_decelerating",
         "deployment_forecast_parameters": saved["repo_decelerating_prior"],
         "sequential_history": saved["history"],
