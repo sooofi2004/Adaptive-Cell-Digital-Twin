@@ -20,6 +20,7 @@ import yaml
 from digital_twin.functional_front import (
     functional_population_delta_forecast,
     functional_support_diagnostics,
+    functional_scenario_envelope,
     select_functional_front_blend_weight,
 )
 from digital_twin.spheroid_twin import anchored_forecast, fit_curve
@@ -198,6 +199,10 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             support = functional_support_diagnostics(
                 training, observed_t, observed_r
             )
+            scenario_envelope = functional_scenario_envelope(
+                training, observed_t, observed_r, future_t,
+                baseline_predictions["repo_decelerating"],
+            )
             effective_weight = (
                 selected_weight * support["functional_reliability"]
             )
@@ -245,6 +250,9 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                             "training_loo_distance_threshold": support[
                                 "training_loo_distance_threshold"
                             ],
+                            "scenario_lower_rho": float(scenario_envelope["scenario_lower"][index]),
+                            "scenario_upper_rho": float(scenario_envelope["scenario_upper"][index]),
+                            "functional_baseline_abs_gap_rho": float(scenario_envelope["absolute_model_disagreement"][index]),
                         }
                     )
 
