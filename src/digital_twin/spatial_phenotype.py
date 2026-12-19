@@ -176,8 +176,9 @@ def _one_threshold(
     )
 
     for frame_index, frame in enumerate(images):
-        tex = textured(frame, window=window, k=k) & valid
-        core = _largest_core_from_texture(textured(frame, window=window, k=k))
+        raw_texture = textured(frame, window=window, k=k)
+        tex = raw_texture & valid
+        core = _largest_core_from_texture(raw_texture)
         scalar_values = _shape_descriptors(core)
         for key, value in scalar_values.items():
             scalar[key][frame_index] = value
