@@ -41,7 +41,7 @@ jobs:
       - name: Install scientific dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,app]"
+          pip install -e ".[dev,app,gbm]"
       - name: Lint
         run: ruff check .
       - name: Download and checksum-verify MV3 raw images

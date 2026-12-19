@@ -729,8 +729,13 @@ def fit_hybrid_phenotype(
     cov_data_d, _, _ = _safe_cov_and_corr(j_data_d.T @ j_data_d)
     sd_data_d = np.sqrt(np.maximum(np.diag(cov_data_d), 1e-12))
     at_b = bool(np.any(sol.x <= lo_d + 1e-3) or np.any(sol.x >= hi_d - 1e-3))
+    # Identifying a post-peak event is not the same as identifying its
+    # exponential rate. A one-step collapse followed by a flat plateau can
+    # identify a regime change, but it contains insufficient temporal shape
+    # information to estimate k_dis.
     dis_id = bool(
         y_post.size >= 4
+        and supported_down_steps >= 2
         and sol.success
         and not at_b
         and sd_data_d[0] <= 1.5
