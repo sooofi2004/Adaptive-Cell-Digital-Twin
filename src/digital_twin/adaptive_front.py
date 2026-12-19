@@ -49,6 +49,44 @@ def decelerating_radius(
     return 1.0 + speed * tau * (-np.expm1(-t / tau))
 
 
+
+
+def interval_front_velocity(
+    t_h: np.ndarray,
+    rho_front: np.ndarray,
+    initial_radius_px: float,
+) -> dict[str, np.ndarray]:
+    """Derive interval-average radial-front speed from a normalized radius path.
+
+    The output is an apparent image-front velocity, not individual-cell
+    migration speed. Pixel/hour is available only because the input radius is
+    in pixels; physical length/time requires a calibrated pixel size.
+    """
+    times = np.asarray(t_h, dtype=float)
+    rho = np.asarray(rho_front, dtype=float)
+    radius_px = float(initial_radius_px)
+    if (
+        times.ndim != 1
+        or rho.shape != times.shape
+        or times.size < 2
+        or not np.all(np.isfinite(times))
+        or not np.all(np.isfinite(rho))
+        or np.any(np.diff(times) <= 0)
+    ):
+        raise ValueError("front times and normalized radii must be matching finite increasing vectors")
+    if np.any(rho <= 0):
+        raise ValueError("normalized front radii must be strictly positive")
+    if not np.isfinite(radius_px) or radius_px <= 0:
+        raise ValueError("initial_radius_px must be finite and positive")
+
+    delta_t = np.diff(times)
+    speed_norm = np.diff(rho) / delta_t
+    return {
+        "interval_midpoint_h": 0.5 * (times[:-1] + times[1:]),
+        "speed_norm_per_h": speed_norm,
+        "speed_px_per_h": speed_norm * radius_px,
+    }
+
 def _reflect_to_bounds(values: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
     width = upper - lower
     phase = np.mod(values - lower, 2.0 * width)
