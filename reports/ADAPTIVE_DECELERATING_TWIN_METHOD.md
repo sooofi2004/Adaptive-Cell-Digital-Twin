@@ -86,6 +86,40 @@ The replay stream reveals observations chronologically. At each registered origi
 
 Forecast intervals currently reflect local parameter-posterior uncertainty only. They are not calibrated predictive intervals: they do not contain a validated process-discrepancy component or an independent finite-sample calibration guarantee.
 
+## Nested training-only selection of adaptive updates
+
+The raw sequential fit initially overreacted to early target observations and
+underperformed the population decelerating baseline. To control this, the final
+evaluation selects two small hyperparameters inside each outer training fold:
+
+- prior temperature: scales the population-prior covariance; values below one
+  strengthen the training prior and reduce the movement caused by noisy target
+  prefixes;
+- adaptive forecast weight: blends the sequential posterior forecast with the
+  same-condition population decelerating forecast.
+
+For each outer held-out spheroid, every remaining training spheroid is used in
+turn as an inner validation spheroid. Its own condition prior is fit using the
+other inner-training spheroids only. The twin replays only the registered
+chronologically revealed frames, and the inner validation forecast is scored
+against its later frames. The mean spheroid-level inner RMSE chooses the prior
+temperature and adaptive weight. The outer target is not passed to this
+selection procedure.
+
+The selected blend is
+
+[
+\hat\rho_{\mathrm{blend}}(t)
+=\alpha\hat\rho_{\mathrm{sequential}}(t)
++(1-\alpha)\hat\rho_{\mathrm{population}}(t),
+]
+
+where \(\alpha\in[0,1]\) is selected in inner training-only validation.
+If \(\alpha=0\), the population baseline is retained for forecasting while
+the sequential parameter posterior remains available as a state/parameter
+estimate. This is an intentional safeguard, not a failure of the digital-twin
+state estimator.
+
 ## Validation
 
 The matched raw-image benchmark is:
