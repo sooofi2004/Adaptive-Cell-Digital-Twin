@@ -2,11 +2,12 @@
 
 **Scope:** MV3 melanoma spheroids in 2.4 mg/mL collagen  
 **Dataset:** 4TU DOI [10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c](https://doi.org/10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c)  
-**Evaluated implementation commit:** `2a16cfce9fd210cdebe843b4a6bfe7ecd7744140`  
-**Completed GitHub Actions run:** [50494412741](https://github.com/sooofi2004/Adaptive-Cell-Digital-Twin/actions/runs/50494412741)  
+**Evaluated implementation commit:** `d8085187c3c883fab8eeef955d131cd99aadb8cb`  
+**Completed GitHub Actions run:** [50494650612](https://github.com/sooofi2004/Adaptive-Cell-Digital-Twin/actions/runs/50494650612)  
+**Current branch head when this report was finalized:** `33a5c0468111b5c84c05417f006ce3ad092ea36f`  
 **Artifact:** `phase13-mv3-digital-twin-results` (includes per-spheroid/per-origin parameter CSV)
 
-The branch was subsequently updated with a UI replay-efficiency improvement and a workflow-trigger cleanup. Those later commits do not modify the Track B estimator or the benchmark/evaluation code used for the results below. The branch head and PR are tracked separately in GitHub.
+The evaluated snapshot includes the UI replay-efficiency improvement. The only commit after that successful evaluation adds this report and updates workflow triggering; it does not modify the Track B estimator or benchmark/evaluation code.
 
 ---
 
