@@ -15,6 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from digital_twin.adaptive_front import AdaptiveDeceleratingTwin
+from digital_twin.adaptive_front_selection import select_adaptive_front_hyperparameters
 from digital_twin.data import spheroids as sp
 from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_condition_response
 from digital_twin.spheroid_twin import (
@@ -206,6 +207,44 @@ def _fit_adaptive_front_prior(root: str, condition: str, target: str):
     sd = np.sqrt(np.diag(covariance))
     return mean, sd, covariance, accepted, rejected
 
+
+
+
+@st.cache_data(show_spinner=False)
+def _select_adaptive_front_settings(root: str, condition: str, target: str):
+    """Select prior strength/blending from other same-condition spheroids only."""
+    items = []
+    rejected = {}
+    for name in sp.list_spheroids(root, condition):
+        if name == target:
+            continue
+        observations, qc = _extract_observations(root, condition, name)
+        if not qc.usable_for_twin:
+            rejected[name] = f"{qc.category}: {qc.reason}"
+            continue
+        items.append(
+            {
+                "condition": condition,
+                "spheroid": name,
+                "t_h": np.asarray([o.t_h for o in observations], dtype=float),
+                "r_core_px": np.asarray([o.r_core_px for o in observations], dtype=float),
+                "sigma_core_px": np.asarray([o.sigma_core_px for o in observations], dtype=float),
+            }
+        )
+    if len(items) < 3:
+        raise ValueError(
+            f"Only {len(items)} other spheroids passed QC; nested validation requires at least three."
+        )
+    settings = select_adaptive_front_hyperparameters(
+        items,
+        [k for k in ORIGINS if 1 <= k < len(items[0]["t_h"]) - 1],
+        prior_temperatures=(0.25, 0.5, 1.0),
+        adaptive_weights=(0.0, 0.25, 0.5, 0.75, 1.0),
+        min_sigma_rho=0.01,
+        n_posterior_draws=200,
+        seed=7,
+    )
+    return settings, [item["spheroid"] for item in items], rejected
 
 def render_track_b_lab() -> None:
     st.header("Track B · MV3 cancer spheroid digital twin")
