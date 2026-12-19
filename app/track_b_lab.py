@@ -351,16 +351,6 @@ def render_track_b_lab() -> None:
         st.error(str(exc))
         return
 
-    try:
-        (
-            adaptive_settings,
-            adaptive_cv_training_ids,
-            adaptive_cv_rejected,
-        ) = _select_adaptive_front_settings(str(DATA_ROOT), condition, spheroid)
-    except ValueError as exc:
-        st.error(f"Nested adaptive forecast selection failed: {exc}")
-        return
-
     signature = ("phase13_csidt", condition, spheroid, int(origin), seed)
     if st.button("Run sequential CSIDT", type="primary", key="track_b_run"):
         with st.spinner("Updating the phenotype posterior from revealed images..."):
@@ -421,31 +411,40 @@ def render_track_b_lab() -> None:
         key="track_b_adaptive_run",
         help="Estimate a decelerating-front parameter posterior using only revealed frames.",
     ):
-        with st.spinner("Updating the decelerating-front parameter posterior..."):
-            adaptive_twin = AdaptiveDeceleratingTwin(
-                t_h,
-                r_core,
-                sigma_core_px=sigma_core,
-                prior_log_parameters_px=adaptive_prior_mean,
-                prior_sd_log=adaptive_prior_sd,
-                prior_cov_log=adaptive_prior_cov,
-                prior_temperature=adaptive_settings["selected_prior_temperature"],
-                n_posterior_draws=500,
-                seed=seed,
-            )
-            adaptive_record = None
-            for frame in origins:
-                if frame <= int(origin):
-                    adaptive_record = adaptive_twin.step(int(frame))
-            st.session_state["track_b_adaptive_result"] = {
-                "signature": adaptive_signature,
-                "record": adaptive_record,
-                "history": list(adaptive_twin.history),
-                "training_ids": adaptive_training_ids,
-                "settings": adaptive_settings,
-                "cv_training_ids": adaptive_cv_training_ids,
-                "cv_rejected": adaptive_cv_rejected,
-            }
+        try:
+            (
+                adaptive_settings,
+                adaptive_cv_training_ids,
+                adaptive_cv_rejected,
+            ) = _select_adaptive_front_settings(str(DATA_ROOT), condition, spheroid)
+        except ValueError as exc:
+            st.error(f"Nested adaptive forecast selection failed: {exc}")
+        else:
+            with st.spinner("Selecting training-only settings and updating the parameter posterior..."):
+                adaptive_twin = AdaptiveDeceleratingTwin(
+                    t_h,
+                    r_core,
+                    sigma_core_px=sigma_core,
+                    prior_log_parameters_px=adaptive_prior_mean,
+                    prior_sd_log=adaptive_prior_sd,
+                    prior_cov_log=adaptive_prior_cov,
+                    prior_temperature=adaptive_settings["selected_prior_temperature"],
+                    n_posterior_draws=500,
+                    seed=seed,
+                )
+                adaptive_record = None
+                for frame in origins:
+                    if frame <= int(origin):
+                        adaptive_record = adaptive_twin.step(int(frame))
+                st.session_state["track_b_adaptive_result"] = {
+                    "signature": adaptive_signature,
+                    "record": adaptive_record,
+                    "history": list(adaptive_twin.history),
+                    "training_ids": adaptive_training_ids,
+                    "settings": adaptive_settings,
+                    "cv_training_ids": adaptive_cv_training_ids,
+                    "cv_rejected": adaptive_cv_rejected,
+                }
 
     adaptive_saved = st.session_state.get("track_b_adaptive_result")
     if adaptive_saved is not None and adaptive_saved["signature"] == adaptive_signature:
