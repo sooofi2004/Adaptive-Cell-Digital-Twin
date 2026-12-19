@@ -1206,12 +1206,13 @@ def calibrate_spheroid_uncertainty(
         if len(expected) != len(train_items):
             raise ValueError("every calibration spheroid must have condition and spheroid IDs")
 
-    short_res_sq, long_res_sq = [], []
-    short_raw_var, long_raw_var = [], []
+    discrepancy_by_spheroid = []
 
     # Pass 1: estimate horizon-specific model discrepancy from cross-fitted
     # predictions. Each calibration spheroid is excluded from its own prior.
     for idx_s, dat in enumerate(train_items):
+        short_res_sq, long_res_sq = [], []
+        short_raw_var, long_raw_var = [], []
         item_prior = _calibration_prior_for_item(
             dat,
             prior_mean=prior_mean,
@@ -1257,20 +1258,45 @@ def calibrate_spheroid_uncertainty(
                 else:
                     long_res_sq.append(float(err[ih] ** 2))
                     long_raw_var.append(float(raw_sd[ih] ** 2))
+        discrepancy_by_spheroid.append(
+            {
+                "short_res_sq": short_res_sq,
+                "long_res_sq": long_res_sq,
+                "short_raw_var": short_raw_var,
+                "long_raw_var": long_raw_var,
+            }
+        )
 
-    disc_short = (
-        float(np.sqrt(max(0.0, np.mean(short_res_sq) - np.mean(short_raw_var))))
-        if short_res_sq
-        else 0.0
-    )
-    disc_long = (
-        float(np.sqrt(max(0.0, np.mean(long_res_sq) - np.mean(long_raw_var))))
-        if long_res_sq
-        else 0.0
-    )
+    def _estimate_discrepancy(exclude_index: int | None = None) -> tuple[float, float]:
+        """Estimate horizon discrepancy without the excluded calibration spheroid."""
+        selected = [
+            item
+            for index, item in enumerate(discrepancy_by_spheroid)
+            if index != exclude_index
+        ]
+        short_err = [value for item in selected for value in item["short_res_sq"]]
+        long_err = [value for item in selected for value in item["long_res_sq"]]
+        short_var = [value for item in selected for value in item["short_raw_var"]]
+        long_var = [value for item in selected for value in item["long_raw_var"]]
+        disc_s = (
+            float(np.sqrt(max(0.0, np.mean(short_err) - np.mean(short_var))))
+            if short_err and short_var
+            else 0.0
+        )
+        disc_l = (
+            float(np.sqrt(max(0.0, np.mean(long_err) - np.mean(long_var))))
+            if long_err and long_var
+            else 0.0
+        )
+        return disc_s, disc_l
 
-    # Pass 2: compute one block score per independent spheroid using the
-    # cross-fitted prior and the discrepancy estimate from pass 1.
+    # Final deployment discrepancy is fitted from all cross-fitted training
+    # predictions. Each calibration spheroid's own score uses a leave-one-out
+    # discrepancy estimate in Pass 2, avoiding self-influence on its scale.
+    disc_short, disc_long = _estimate_discrepancy()
+
+    # Pass 2: compute one block score per independent spheroid using its own
+    # cross-fitted prior and a discrepancy estimate excluding that spheroid.
     comb_scores = []
     for idx_s, dat in enumerate(train_items):
         item_prior = _calibration_prior_for_item(
@@ -1287,6 +1313,7 @@ def calibrate_spheroid_uncertainty(
         rc = dat["r_core_px"]
         re = dat["r_extent_px"]
         rho_c = rc / rc[0]
+        disc_short_loo, disc_long_loo = _estimate_discrepancy(exclude_index=idx_s)
         twin = CancerSpheroidTwin(
             t,
             rc,
@@ -1295,7 +1322,10 @@ def calibrate_spheroid_uncertainty(
             sigma_extent_px=dat.get("sigma_extent_px"),
             extent_censored=dat.get("extent_censored"),
             **item_prior,
-            discrepancy_sd_by_horizon={"short": disc_short, "long": disc_long},
+            discrepancy_sd_by_horizon={
+                "short": disc_short_loo,
+                "long": disc_long_loo,
+            },
             conformal_scale=1.0,
             calibrated=False,
             seed=seed + idx_s,
@@ -1332,6 +1362,7 @@ def calibrate_spheroid_uncertainty(
             else "cross_fitted_discrepancy_only_insufficient_spheroids"
         ),
         "priors_cross_fitted": prior_by_spheroid is not None,
+        "discrepancy_scores_cross_fitted": True,
     }
 
 
