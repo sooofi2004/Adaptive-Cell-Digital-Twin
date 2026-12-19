@@ -83,6 +83,10 @@ def _paired_delta_ci(candidate: dict, baseline: dict, *, n_boot: int, seed: int)
 
 def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
     """Run nested functional forecast evaluation on checksum-verified raw MV3 images."""
+    import sys
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
     from scripts.evaluate_cancer_spheroid_twin import _load_real_series_and_qc
 
     usable, qc, source = _load_real_series_and_qc(cfg)
