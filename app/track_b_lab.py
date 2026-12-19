@@ -19,6 +19,7 @@ from digital_twin.adaptive_front_selection import select_adaptive_front_hyperpar
 from digital_twin.data import spheroids as sp
 from digital_twin.functional_front import (
     functional_population_delta_forecast,
+    functional_scenario_envelope,
     functional_support_diagnostics,
     select_functional_front_blend_weight,
 )
@@ -656,6 +657,13 @@ def render_track_b_lab() -> None:
                 )[0]
                 / float(r_core[0])
             )
+            scenario_envelope = functional_scenario_envelope(
+                functional_items,
+                functional_observed_t,
+                functional_observed_r,
+                functional_future_t,
+                functional_baseline,
+            )
             selected_functional_weight = float(
                 functional_settings["selected_functional_weight"]
             )
@@ -681,6 +689,15 @@ def render_track_b_lab() -> None:
                 "functional_prediction": functional_prediction.tolist(),
                 "decelerating_baseline": functional_baseline.tolist(),
                 "selected_forecast": functional_blend.tolist(),
+                "scenario_lower": scenario_envelope["scenario_lower"].tolist(),
+                "scenario_upper": scenario_envelope["scenario_upper"].tolist(),
+                "maximum_model_disagreement": scenario_envelope[
+                    "maximum_model_disagreement"
+                ],
+                "mean_model_disagreement": scenario_envelope[
+                    "mean_model_disagreement"
+                ],
+                "scenario_interpretation": scenario_envelope["interpretation"],
             }
         except ValueError as exc:
             st.error(f"Functional twin could not run: {exc}")
@@ -697,7 +714,7 @@ def render_track_b_lab() -> None:
             "An empirical support check reduces the functional contribution when "
             "the prefix is unlike the training cohort."
         )
-        f1, f2, f3 = st.columns(3)
+        f1, f2, f3, f4 = st.columns(4)
         f1.metric(
             "Selected functional weight",
             f"{functional_saved['selected_functional_weight']:.2f}",
@@ -710,6 +727,10 @@ def render_track_b_lab() -> None:
             "Training support ratio",
             f"{functional_saved['support']['functional_support_ratio']:.2f}",
         )
+        f4.metric(
+            "Max model disagreement (rho)",
+            f"{functional_saved['maximum_model_disagreement']:.3f}",
+        )
         functional_chart = pd.DataFrame(
             {
                 "OOD-aware selected forecast": functional_saved["selected_forecast"],
@@ -718,6 +739,12 @@ def render_track_b_lab() -> None:
                 ],
                 "Decelerating population baseline": functional_saved[
                     "decelerating_baseline"
+                ],
+                "Scenario lower (not calibrated)": functional_saved[
+                    "scenario_lower"
+                ],
+                "Scenario upper (not calibrated)": functional_saved[
+                    "scenario_upper"
                 ],
             },
             index=pd.Index(
@@ -731,8 +758,10 @@ def render_track_b_lab() -> None:
             f"Training spheroids: {', '.join(functional_saved['training_ids'])}."
         )
         st.caption(
-            "This is a point forecast. The support ratio is an empirical novelty "
-            "diagnostic, not a calibrated uncertainty interval or a conformal guarantee."
+            "The lower/upper curves form a training-member and model-disagreement "
+            "scenario envelope. It is not a confidence interval, predictive interval, "
+            "or conformal guarantee. A large gap between the functional forecast and "
+            "the decelerating baseline signals competing future hypotheses."
         )
         functional_export = {
             "model_version": "condition_aware_functional_front_ood_v1",
@@ -753,7 +782,15 @@ def render_track_b_lab() -> None:
             "selected_forecast": functional_saved["selected_forecast"],
             "functional_prediction": functional_saved["functional_prediction"],
             "decelerating_baseline": functional_saved["decelerating_baseline"],
-            "interval_type": "not_available_point_forecast_only",
+            "scenario_lower": functional_saved["scenario_lower"],
+            "scenario_upper": functional_saved["scenario_upper"],
+            "maximum_model_disagreement_rho": functional_saved[
+                "maximum_model_disagreement"
+            ],
+            "mean_model_disagreement_rho": functional_saved[
+                "mean_model_disagreement"
+            ],
+            "interval_type": functional_saved["scenario_interpretation"],
         }
         st.download_button(
             "Export functional twin result",
