@@ -12,7 +12,9 @@ on:
       - "app/track_b_lab.py"
       - "tests/test_cancer_spheroid_twin.py"
       - "tests/test_adaptive_front.py"
+      - "tests/test_functional_front.py"
       - "scripts/evaluate_adaptive_front.py"
+      - "scripts/evaluate_functional_front.py"
       - ".github/workflows/phase13-evaluation.yml"
   workflow_dispatch:
 
@@ -53,6 +55,11 @@ jobs:
         run: |
           python scripts/evaluate_adaptive_front.py \
             --mode all \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase13
+      - name: Run nested condition-aware functional forecast benchmark
+        run: |
+          python scripts/evaluate_functional_front.py \
             --config configs/phase13_final_twin.yaml \
             --out-dir reports/experiments/phase13
       - name: Upload Phase 13 scientific results
