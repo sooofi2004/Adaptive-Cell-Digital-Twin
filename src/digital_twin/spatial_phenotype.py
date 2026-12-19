@@ -45,7 +45,10 @@ def _validate_frames(frames: np.ndarray, t_h: np.ndarray | None) -> tuple[np.nda
         or not np.issubdtype(images.dtype, np.number)
         or not np.all(np.isfinite(images))
     ):
-        raise ValueError("frames must be finite grayscale images shaped (time>=2, height>=16, width>=16)")
+        raise ValueError(
+            "frames must be finite grayscale images shaped "
+            "(time>=2, height>=16, width>=16)"
+        )
     times = np.arange(images.shape[0], dtype=float) if t_h is None else np.asarray(t_h, dtype=float)
     if (
         times.shape != (images.shape[0],)
@@ -161,10 +164,13 @@ def _one_threshold(
     edge_clipped = np.zeros(n_frames, dtype=bool)
     yy, xx = np.indices(images.shape[1:])
     border_width = max(margin + 2, 2)
-    max_in_radius = max(
-        min(center_yx[0], images.shape[1] - 1 - center_yx[0], center_yx[1], images.shape[2] - 1 - center_yx[1]) - margin,
-        1.0,
+    edge_distances = (
+        center_yx[0],
+        images.shape[1] - 1 - center_yx[0],
+        center_yx[1],
+        images.shape[2] - 1 - center_yx[1],
     )
+    max_in_radius = max(min(edge_distances) - margin, 1.0)
     border = (
         (yy < border_width)
         | (yy >= images.shape[1] - border_width)
@@ -511,7 +517,11 @@ def detect_single_change_point(
         "candidate_slope_after": best["slope_after"],
         "bic_improvement": best["bic_improvement"],
         "bic_margin_required": float(bic_margin),
-        "reason": "supported single slope-change candidate" if detected else "no supported slope change",
+        "reason": (
+            "supported single slope-change candidate"
+            if detected
+            else "no supported slope change"
+        ),
     }
 
 
