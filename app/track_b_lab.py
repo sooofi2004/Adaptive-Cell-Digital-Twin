@@ -287,8 +287,13 @@ def render_track_b_lab() -> None:
                 seed=seed,
             )
             record = None
-            for frame in range(1, int(origin) + 1):
-                record = twin.step(frame)
+            # Replay chronologically but run the posterior fit only at the
+            # registered forecast origins. step(k) itself reveals every
+            # intermediate frame since the previous origin, so no frame is
+            # skipped and no future observation is exposed.
+            for frame in origins:
+                if frame <= int(origin):
+                    record = twin.step(int(frame))
             st.session_state["track_b_result"] = {
                 "signature": signature,
                 "record": record,
