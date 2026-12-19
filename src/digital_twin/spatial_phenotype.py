@@ -161,6 +161,10 @@ def _one_threshold(
     edge_clipped = np.zeros(n_frames, dtype=bool)
     yy, xx = np.indices(images.shape[1:])
     border_width = max(margin + 2, 2)
+    max_in_radius = max(
+        min(center_yx[0], images.shape[1] - 1 - center_yx[0], center_yx[1], images.shape[2] - 1 - center_yx[1]) - margin,
+        1.0,
+    )
     border = (
         (yy < border_width)
         | (yy >= images.shape[1] - border_width)
@@ -247,8 +251,7 @@ def _one_threshold(
         edge_clipped[frame_index] = bool(
             np.any(tex & border)
             or (float(np.mean(tex[border])) > 0.05)
-            or scalar["extent_radius90_px"][frame_index]
-            >= 0.95 * float(np.min(distance[border == 0].max(initial=1.0), initial=1.0))
+            or scalar["extent_radius90_px"][frame_index] >= 0.95 * max_in_radius
         )
 
     return {
