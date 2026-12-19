@@ -1061,12 +1061,16 @@ class CancerSpheroidTwin:
             "prior_supported_tau": fit.prior_supported_tau,
             "dis_identifiable": bool(hyb.dis_identifiable) if hyb is not None else False,
             "t_disintegrate_h": hyb.t_disintegrate_h if hyb is not None else None,
+            "log_k_dis": hyb.log_k_dis if hyb is not None else None,
             "k_dis_per_h": (
                 float(np.exp(hyb.log_k_dis))
                 if hyb is not None and hyb.log_k_dis is not None
                 else None
             ),
             "rho_floor": hyb.rho_floor if hyb is not None else None,
+            "dis_param_sd": hyb.dis_sd.tolist()
+            if hyb is not None and hyb.dis_sd is not None
+            else None,
             "at_bound": fit.at_bound,
             "condition_number": fit.condition_number,
             "param_sd": fit.sd.tolist(),

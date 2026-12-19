@@ -729,11 +729,28 @@ def run_real_evaluation(
                     "spheroid": sid,
                     "origin_frame": k0,
                     "regime": twin_rec["regime"],
+                    "selected_model": twin_rec["selected_model"],
+                    "log_v0": twin_rec["log_v0"],
+                    "v0_per_h": twin_rec["v0_per_h"],
+                    "t0_h": twin_rec["t0_h"],
+                    "log_tau_dec": twin_rec["log_tau_dec"],
+                    "tau_dec_h": twin_rec["tau_dec_h"],
+                    "t10_h": twin_rec["t10_h"],
+                    "t10_censored": twin_rec["t10_censored"],
+                    "t10_status": twin_rec["t10_status"],
+                    "param_sd": twin_rec["param_sd"],
+                    "param_corr": twin_rec["param_corr"],
+                    "at_bound": twin_rec["at_bound"],
+                    "condition_number": twin_rec["condition_number"],
                     "v0_identifiable": twin_rec["v0_identifiable"],
                     "tau_identifiable": twin_rec["tau_identifiable"],
                     "prior_supported_tau": twin_rec["prior_supported_tau"],
+                    "t_disintegrate_h": twin_rec["t_disintegrate_h"],
+                    "log_k_dis": twin_rec["log_k_dis"],
+                    "k_dis_per_h": twin_rec["k_dis_per_h"],
+                    "rho_floor": twin_rec["rho_floor"],
+                    "dis_param_sd": twin_rec["dis_param_sd"],
                     "dis_identifiable": twin_rec["dis_identifiable"],
-                    "t10_censored": twin_rec["t10_censored"],
                 }
             )
             t_fut = t[k0 + 1 :]
@@ -998,6 +1015,7 @@ def run_real_evaluation(
         "by_condition_method": by_condition_method,
         "by_origin_method": by_origin_method,
         "by_spheroid": by_spheroid,
+        "parameter_estimates_by_spheroid_and_origin": twin_origin_diagnostics,
         "identifiability_summary": {
             "n_origin_evals": len(twin_origin_diagnostics),
             "v0_identifiable_rate": float(
@@ -1037,6 +1055,9 @@ def run_real_evaluation(
                 sum(c["sufficient_for_90_conformal"] for c in calibration_records)
             ),
             "all_priors_cross_fitted": all(c["priors_cross_fitted"] for c in calibration_records),
+            "all_discrepancy_scores_cross_fitted": all(
+                c["discrepancy_scores_cross_fitted"] for c in calibration_records
+            ),
         },
         "promotion_decision": {
             "strongest_existing_baseline": strongest_baseline,
@@ -1060,6 +1081,11 @@ def run_real_evaluation(
         w = csv.DictWriter(f, fieldnames=list(per_eval_rows[0].keys()))
         w.writeheader()
         w.writerows(per_eval_rows)
+    with (out_dir / "parameter_estimates_by_spheroid.csv").open("w", newline="") as f:
+        parameter_rows = twin_origin_diagnostics
+        w = csv.DictWriter(f, fieldnames=list(parameter_rows[0].keys()))
+        w.writeheader()
+        w.writerows(parameter_rows)
     return out
 
 
