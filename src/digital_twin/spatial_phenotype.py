@@ -249,8 +249,7 @@ def _one_threshold(
             )
 
         edge_clipped[frame_index] = bool(
-            np.any(tex & border)
-            or (float(np.mean(tex[border])) > 0.05)
+            (float(np.mean(tex[border])) > 0.05)
             or scalar["extent_radius90_px"][frame_index] >= 0.95 * max_in_radius
         )
 
@@ -333,7 +332,14 @@ def measure_spatial_phenotypes(
         or n_angular_sectors < 4
     ):
         raise ValueError("n_angular_sectors must be an integer >= 4")
-    if minimum_component_area < 1 or minimum_sector_pixels < 1:
+    if (
+        isinstance(minimum_component_area, (bool, np.bool_))
+        or not isinstance(minimum_component_area, (int, np.integer))
+        or minimum_component_area < 1
+        or isinstance(minimum_sector_pixels, (bool, np.bool_))
+        or not isinstance(minimum_sector_pixels, (int, np.integer))
+        or minimum_sector_pixels < 1
+    ):
         raise ValueError("minimum pixel counts must be positive integers")
 
     baseline_mask = occupied_mask(images[0], window=window, k=k)
