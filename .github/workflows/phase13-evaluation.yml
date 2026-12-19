@@ -1,0 +1,66 @@
+name: Phase 13 Track B raw-image evaluation
+
+on:
+  push:
+    branches:
+      - research/final-data-adaptive-digital-twin
+    paths:
+      - "src/digital_twin/**"
+      - "scripts/evaluate_cancer_spheroid_twin.py"
+      - "scripts/download_datasets.py"
+      - "configs/phase13_final_twin.yaml"
+      - ".github/workflows/phase13-evaluation.yml"
+  pull_request:
+    branches:
+      - research/phase12-csidt-validation
+    paths:
+      - "src/digital_twin/**"
+      - "scripts/evaluate_cancer_spheroid_twin.py"
+      - "scripts/download_datasets.py"
+      - "configs/phase13_final_twin.yaml"
+      - ".github/workflows/phase13-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  raw-image-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install scientific dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Unit and integration tests
+        run: pytest -q -rs
+      - name: Download and checksum-verify MV3 raw images
+        run: python scripts/download_datasets.py a549_mv3
+      - name: Audit the downloaded raw-image inventory
+        run: |
+          python scripts/audit_cancer_spheroid_data.py \
+            --out-dir reports/experiments/phase13/audit
+      - name: Run Phase 13 synthetic recovery and real-data LOO benchmark
+        run: |
+          python scripts/evaluate_cancer_spheroid_twin.py \
+            --mode all \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase13
+      - name: Upload Phase 13 scientific results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase13-mv3-digital-twin-results
+          path: |
+            reports/experiments/phase13/
+            data/manifests/download_log.json
+          if-no-files-found: warn
+          retention-days: 30
