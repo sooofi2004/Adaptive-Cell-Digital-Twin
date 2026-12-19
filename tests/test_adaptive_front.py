@@ -176,3 +176,38 @@ def test_prior_temperature_must_be_positive():
             np.array([0.8, 0.8]),
             prior_temperature=0.0,
         )
+
+
+def test_nested_selector_uses_training_only_spheroids_and_returns_registered_grid():
+    from digital_twin.adaptive_front_selection import select_adaptive_front_hyperparameters
+
+    t = np.arange(12, dtype=float)
+    items = []
+    for index, speed in enumerate([2.8, 3.0, 3.2, 3.4]):
+        r0 = 80.0 + 2.0 * index
+        radius = r0 * decelerating_radius(
+            t, np.log(speed / r0), np.log(8.0 + 0.5 * index)
+        )
+        items.append(
+            {
+                "condition": "control",
+                "spheroid": f"S{index}",
+                "t_h": t,
+                "r_core_px": radius,
+                "sigma_core_px": np.full(t.size, 0.5),
+            }
+        )
+    selected = select_adaptive_front_hyperparameters(
+        items,
+        [3, 6],
+        prior_temperatures=[0.5, 1.0],
+        adaptive_weights=[0.0, 1.0],
+        n_posterior_draws=80,
+        seed=17,
+    )
+    assert selected["selection_scope"] == "inner_leave_one_spheroid_out_training_only"
+    assert selected["n_inner_validation_spheroids"] == 4
+    assert len(selected["candidates"]) == 4
+    assert selected["selected_prior_temperature"] in {0.5, 1.0}
+    assert selected["selected_adaptive_weight"] in {0.0, 1.0}
+    assert np.isfinite(selected["selected_inner_cv_spheroid_mean_rmse"])
