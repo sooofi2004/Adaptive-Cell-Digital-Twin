@@ -457,7 +457,7 @@ def render_track_b_lab() -> None:
                     "Parameter-only upper 90%": adaptive_record["rho_core_parameter_hi90"],
                     "Training-only decelerating prior": (
                         anchored_forecast(
-                            float(r_core[k_sel]) if "k_sel" in locals() else float(r_core[int(origin)]),
+                            float(r_core[int(origin)]),
                             float(t_h[int(origin)]),
                             adaptive_prior_mean,
                             adaptive_future,
