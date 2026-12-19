@@ -287,6 +287,32 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
     for selection in selections:
         weight_counts[str(selection["selected_functional_weight"])] += 1
 
+    # This is a descriptive scenario range, not a calibrated predictive interval.
+    envelope_rows = [row for row in rows if row["method"] == "nested_functional_blend"]
+    envelope_covered = [
+        row["scenario_lower_rho"] <= row["truth_rho"] <= row["scenario_upper_rho"]
+        for row in envelope_rows
+    ]
+    envelope_by_spheroid: dict[str, list[bool]] = defaultdict(list)
+    for row, covered in zip(envelope_rows, envelope_covered, strict=True):
+        key = "{}/{}".format(row["condition"], row["spheroid"])
+        envelope_by_spheroid[key].append(bool(covered))
+    scenario_envelope_metrics = {
+        "definition": "min/max of same-condition training trajectories plus the decelerating baseline",
+        "n_outer_forecast_points": len(envelope_rows),
+        "descriptive_point_coverage": float(np.mean(envelope_covered)) if envelope_covered else None,
+        "descriptive_coverage_by_spheroid": {
+            key: float(np.mean(values)) for key, values in sorted(envelope_by_spheroid.items())
+        },
+        "mean_width_rho": float(np.mean([
+            row["scenario_upper_rho"] - row["scenario_lower_rho"] for row in envelope_rows
+        ])) if envelope_rows else None,
+        "max_functional_vs_baseline_gap_rho": max(
+            (row["functional_baseline_abs_gap_rho"] for row in envelope_rows), default=0.0
+        ),
+        "calibration_status": "not_calibrated_descriptive_scenario_envelope_only",
+    }
+
     output = {
         "data_source": source,
         "n_audited_series": len(qc),
@@ -295,6 +321,7 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         "origins_frames": list(origins),
         "methods": metrics,
         "by_condition_rmse": by_condition,
+        "scenario_envelope_outer_loo_diagnostics": scenario_envelope_metrics,
         "nested_inner_selection": {
             "scope": "outer-training-only nested leave-one-spheroid-out",
             "functional_weights": list(functional_weights),
@@ -318,7 +345,8 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         "limitations": [
             "The sample contains only five usable spheroids per condition.",
             "The model uses normalized image-derived radii; pixel calibration is unavailable.",
-            "Forecast uncertainty is not calibrated by this point-forecast benchmark.",
+            "The member/model-disagreement envelope is descriptive only, not a calibrated predictive interval.",
+            "Prefix OOD similarity cannot foresee an unseen future regime change.",
             "Treatment comparisons are observational and cannot establish causal effects.",
         ],
     }
