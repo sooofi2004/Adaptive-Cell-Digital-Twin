@@ -261,7 +261,8 @@ def fit_adaptive_decelerating_parameters(
             statuses_list.append("DATA_IDENTIFIED")
         elif (
             not np.isfinite(data_sd[index])
-            or data_sd[index] > 3.0 * (speed_identifiability_limit, tau_identifiability_limit)[index]
+            or data_sd[index]
+            > 3.0 * (speed_identifiability_limit, tau_identifiability_limit)[index]
             or null_projection[index] > 0.25
         ):
             statuses_list.append("UNIDENTIFIABLE")
