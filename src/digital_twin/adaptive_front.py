@@ -73,7 +73,9 @@ def interval_front_velocity(
         or not np.all(np.isfinite(rho))
         or np.any(np.diff(times) <= 0)
     ):
-        raise ValueError("front times and normalized radii must be matching finite increasing vectors")
+        raise ValueError(
+            "front times and normalized radii must be matching finite increasing vectors"
+        )
     if np.any(rho <= 0):
         raise ValueError("normalized front radii must be strictly positive")
     if not np.isfinite(radius_px) or radius_px <= 0:
