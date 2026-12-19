@@ -325,6 +325,14 @@ def test_track_b_lab_renders_headless_when_mv3_present():
     )
     assert any(b.key == "track_b_adaptive_export" for b in at.download_button)
 
+    next(b for b in at.button if b.key == "track_b_functional_run").click()
+    at.run(timeout=120)
+    assert not at.exception, at.exception
+    assert any(
+        "Condition-aware functional trajectory Twin" in item.value
+        for item in at.subheader
+    )
+    assert any(b.key == "track_b_functional_export" for b in at.download_button)
 
 
 def test_cross_fitted_calibration_uses_distinct_leave_one_spheroid_out_priors(monkeypatch):
