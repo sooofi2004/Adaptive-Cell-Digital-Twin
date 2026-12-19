@@ -611,18 +611,45 @@ def fit_hybrid_phenotype(
     """Fit expanding-decelerating model, switching to contraction after a verified peak drop."""
     tt = np.asarray(t, dtype=float)
     yy = np.asarray(rho, dtype=float)
-    sig = (
-        np.full_like(yy, 0.03, dtype=float)
-        if sigma_rho is None
-        else np.maximum(np.asarray(sigma_rho, dtype=float), 1e-4)
-    )
+    if (
+        tt.ndim != 1
+        or yy.shape != tt.shape
+        or tt.size < 2
+        or not np.all(np.isfinite(tt))
+        or not np.all(np.isfinite(yy))
+        or np.any(tt < 0)
+        or np.any(np.diff(tt) <= 0)
+        or np.any(yy <= 0)
+    ):
+        raise ValueError("t and rho must be finite, positive-observation, increasing 1-D series")
+    if sigma_rho is None:
+        sig = np.full_like(yy, 0.03, dtype=float)
+    else:
+        sig = np.asarray(sigma_rho, dtype=float)
+        if sig.shape != yy.shape or not np.all(np.isfinite(sig)) or np.any(sig <= 0):
+            raise ValueError("sigma_rho must be finite, positive, and match rho")
     i_peak = int(np.argmax(yy))
     rho_peak = float(yy[i_peak])
     drop_from_peak = rho_peak - float(yy[-1])
-    sig_med = float(np.median(sig))
 
+    # A single low frame must not switch the phenotype model. Require at least
+    # three post-peak observations, a material cumulative drop relative to the
+    # uncertainty at both endpoints, and at least two individually supported
+    # downward transitions. This is deliberately conservative with sparse data.
+    post_peak = yy[i_peak:]
+    post_peak_steps = post_peak.size - 1
+    post_differences = np.diff(post_peak)
+    post_difference_sd = np.sqrt(sig[i_peak:-1] ** 2 + sig[i_peak + 1 :] ** 2)
+    supported_down_steps = int(np.count_nonzero(post_differences < -post_difference_sd))
+    endpoint_drop_threshold = max(
+        float(min_drop_from_peak),
+        3.0 * float(np.hypot(sig[i_peak], sig[-1])),
+    )
     is_disintegrating = bool(
-        0 < i_peak < yy.size - 1 and drop_from_peak >= max(min_drop_from_peak, 2.5 * sig_med)
+        0 < i_peak < yy.size - 1
+        and post_peak_steps >= 3
+        and supported_down_steps >= 2
+        and drop_from_peak >= endpoint_drop_threshold
     )
     if not is_disintegrating:
         exp_fit = fit_onset_model(
@@ -798,6 +825,9 @@ class CancerSpheroidTwin:
         )
         self.conformal_scale = float(max(conformal_scale, 1.0))
         self.calibrated = bool(calibrated)
+        self.calibration_status = (
+            "calibrated" if self.calibrated else "uncalibrated"
+        )
         self.use_hybrid_regime = bool(use_hybrid_regime)
         self.allow_deceleration = bool(allow_deceleration)
         self.n_posterior_draws = int(n_posterior_draws)
@@ -1032,6 +1062,7 @@ class CancerSpheroidTwin:
             "param_corr": fit.corr.tolist(),
             "extent_mode": ext_mode,
             "calibrated": self.calibrated,
+            "calibration_status": self.calibration_status,
             "conformal_scale": self.conformal_scale,
             "future_t_h": t_future.tolist(),
             "rho_core_mean": raw_mean.tolist(),
@@ -1050,6 +1081,83 @@ class CancerSpheroidTwin:
         return record
 
 
+def _calibration_prior_for_item(
+    dat: dict,
+    *,
+    prior_mean: np.ndarray,
+    prior_sd: np.ndarray,
+    tau_prior_mean: float | None,
+    tau_prior_sd: float,
+    prefer_decel_prior: bool,
+    dis_prior: tuple[float, float, float, float] | None,
+    prior_by_spheroid: dict[str, dict] | None,
+) -> dict:
+    """Resolve the prior for one calibration spheroid.
+
+    When cross-fitted priors are supplied, every spheroid must have a prior
+    trained without that spheroid. A shared prior is retained only for
+    backwards-compatible synthetic/unit use where no mapping is provided.
+    """
+    if prior_by_spheroid is None:
+        return {
+            "prior_mean": prior_mean,
+            "prior_sd": prior_sd,
+            "tau_prior_mean": tau_prior_mean,
+            "tau_prior_sd": tau_prior_sd,
+            "prefer_decel_prior": prefer_decel_prior,
+            "dis_prior": dis_prior,
+        }
+
+    if "condition" not in dat or "spheroid" not in dat:
+        raise ValueError(
+            "cross-fitted calibration requires condition and spheroid identifiers"
+        )
+    key = f"{dat['condition']}/{dat['spheroid']}"
+    if key not in prior_by_spheroid:
+        raise ValueError(f"missing leave-one-spheroid-out calibration prior for {key}")
+    item = prior_by_spheroid[key]
+    required = {
+        "prior_mean",
+        "prior_sd",
+        "tau_prior_mean",
+        "tau_prior_sd",
+        "prefer_decel_prior",
+        "dis_prior",
+    }
+    missing = required.difference(item)
+    if missing:
+        raise ValueError(f"calibration prior for {key} is missing {sorted(missing)}")
+    return {name: item[name] for name in required}
+
+
+def _spheroid_block_conformal_scale(
+    scores: Sequence[float],
+    *,
+    coverage: float = 0.90,
+    min_units: int = 10,
+) -> tuple[float, bool, int | None]:
+    """Finite-sample split-conformal scale using independent spheroid scores.
+
+    The order statistic is ceil((n + 1) * coverage). If it exceeds n, a finite
+    distribution-free interval is unavailable. The project's conservative
+    minimum of ten independent calibration spheroids is also enforced.
+    """
+    values = np.asarray(scores, dtype=float)
+    if (
+        values.ndim != 1
+        or not np.all(np.isfinite(values))
+        or not 0.0 < coverage < 1.0
+        or min_units < 1
+    ):
+        raise ValueError("invalid spheroid calibration scores or conformal settings")
+    n = int(values.size)
+    rank = int(np.ceil((n + 1) * coverage))
+    if n < min_units or rank > n:
+        return 1.0, False, None
+    scale = max(1.0, float(np.sort(values)[rank - 1]))
+    return scale, True, rank
+
+
 def calibrate_spheroid_uncertainty(
     train_items: list[dict],
     origins: Sequence[int],
@@ -1061,17 +1169,48 @@ def calibrate_spheroid_uncertainty(
     prefer_decel_prior: bool = False,
     dis_prior: tuple[float, float, float, float] | None = None,
     seed: int = 0,
+    prior_by_spheroid: dict[str, dict] | None = None,
 ) -> dict:
-    """Training-only inner calibration using spheroids as independent units.
+    """Cross-fitted training-only uncertainty calibration at spheroid level.
 
-    Computes horizon-bucket empirical discrepancy SD and a spheroid-level
-    finite-sample conformal scale factor without ever touching outer held-out data.
+    If prior_by_spheroid is provided, each calibration spheroid is predicted
+    with condition priors fitted after excluding that spheroid. Residuals are
+    aggregated by independent spheroid, never by treating frames as replicates.
+    A finite-sample 90% conformal scale is returned only when the registered
+    minimum of ten independent calibration spheroids is met.
     """
+    if not train_items:
+        raise ValueError("at least one calibration spheroid is required")
+    if prior_by_spheroid is not None:
+        expected = {
+            f"{item.get('condition')}/{item.get('spheroid')}"
+            for item in train_items
+            if item.get("condition") is not None and item.get("spheroid") is not None
+        }
+        missing = expected.difference(prior_by_spheroid)
+        if missing:
+            raise ValueError(
+                "cross-fitted calibration priors missing for: " + ", ".join(sorted(missing))
+            )
+        if len(expected) != len(train_items):
+            raise ValueError("every calibration spheroid must have condition and spheroid IDs")
+
     short_res_sq, long_res_sq = [], []
     short_raw_var, long_raw_var = [], []
-    spheroid_max_scores = []
 
+    # Pass 1: estimate horizon-specific model discrepancy from cross-fitted
+    # predictions. Each calibration spheroid is excluded from its own prior.
     for idx_s, dat in enumerate(train_items):
+        item_prior = _calibration_prior_for_item(
+            dat,
+            prior_mean=prior_mean,
+            prior_sd=prior_sd,
+            tau_prior_mean=tau_prior_mean,
+            tau_prior_sd=tau_prior_sd,
+            prefer_decel_prior=prefer_decel_prior,
+            dis_prior=dis_prior,
+            prior_by_spheroid=prior_by_spheroid,
+        )
         t = dat["t_h"]
         rc = dat["r_core_px"]
         re = dat["r_extent_px"]
@@ -1083,17 +1222,11 @@ def calibrate_spheroid_uncertainty(
             sigma_core_px=dat.get("sigma_core_px"),
             sigma_extent_px=dat.get("sigma_extent_px"),
             extent_censored=dat.get("extent_censored"),
-            prior_mean=prior_mean,
-            prior_sd=prior_sd,
-            tau_prior_mean=tau_prior_mean,
-            tau_prior_sd=tau_prior_sd,
-            prefer_decel_prior=prefer_decel_prior,
-            dis_prior=dis_prior,
+            **item_prior,
             conformal_scale=1.0,
             calibrated=False,
             seed=seed + idx_s,
         )
-        s_scores = []
         for k0 in origins:
             if k0 >= t.size - 1:
                 continue
@@ -1105,7 +1238,7 @@ def calibrate_spheroid_uncertainty(
             sm = np.asarray(rec["sigma_meas_rho"], dtype=float)
             sp_arr = np.asarray(rec["sigma_param_rho"], dtype=float)
             raw_sd = np.maximum(np.sqrt(sm**2 + sp_arr**2), 1e-4)
-            err = np.abs(truth - pred)
+            err = truth - pred
             for ih, h in enumerate(h_arr):
                 if h <= 4.0:
                     short_res_sq.append(float(err[ih] ** 2))
@@ -1113,10 +1246,6 @@ def calibrate_spheroid_uncertainty(
                 else:
                     long_res_sq.append(float(err[ih] ** 2))
                     long_raw_var.append(float(raw_sd[ih] ** 2))
-                s_scores.append(float(err[ih] / raw_sd[ih]))
-        if s_scores:
-            # Spheroid-block nonconformity score (90th percentile within spheroid)
-            spheroid_max_scores.append(float(np.quantile(s_scores, 0.90)))
 
     disc_short = (
         float(np.sqrt(max(0.0, np.mean(short_res_sq) - np.mean(short_raw_var))))
@@ -1129,9 +1258,20 @@ def calibrate_spheroid_uncertainty(
         else 0.0
     )
 
-    # Now compute spheroid-block scores normalized by combined (raw + discrepancy) SD
+    # Pass 2: compute one block score per independent spheroid using the
+    # cross-fitted prior and the discrepancy estimate from pass 1.
     comb_scores = []
     for idx_s, dat in enumerate(train_items):
+        item_prior = _calibration_prior_for_item(
+            dat,
+            prior_mean=prior_mean,
+            prior_sd=prior_sd,
+            tau_prior_mean=tau_prior_mean,
+            tau_prior_sd=tau_prior_sd,
+            prefer_decel_prior=prefer_decel_prior,
+            dis_prior=dis_prior,
+            prior_by_spheroid=prior_by_spheroid,
+        )
         t = dat["t_h"]
         rc = dat["r_core_px"]
         re = dat["r_extent_px"]
@@ -1143,23 +1283,17 @@ def calibrate_spheroid_uncertainty(
             sigma_core_px=dat.get("sigma_core_px"),
             sigma_extent_px=dat.get("sigma_extent_px"),
             extent_censored=dat.get("extent_censored"),
-            prior_mean=prior_mean,
-            prior_sd=prior_sd,
-            tau_prior_mean=tau_prior_mean,
-            tau_prior_sd=tau_prior_sd,
-            prefer_decel_prior=prefer_decel_prior,
-            dis_prior=dis_prior,
+            **item_prior,
             discrepancy_sd_by_horizon={"short": disc_short, "long": disc_long},
             conformal_scale=1.0,
             calibrated=False,
             seed=seed + idx_s,
         )
-        sc_list = []
+        scores = []
         for k0 in origins:
             if k0 >= t.size - 1:
                 continue
             rec = twin.step(k0)
-            h_arr = np.asarray(rec["future_t_h"], dtype=float) - t[k0]
             truth = rho_c[k0 + 1 :]
             pred = np.asarray(rec["rho_core_mean"], dtype=float)
             sm = np.asarray(rec["sigma_meas_rho"], dtype=float)
@@ -1167,22 +1301,26 @@ def calibrate_spheroid_uncertainty(
             sd_arr = np.asarray(rec["sigma_disc_rho"], dtype=float)
             comb_sd = np.maximum(np.sqrt(sm**2 + sp_arr**2 + sd_arr**2), 1e-4)
             z = np.abs(truth - pred) / (1.6448536 * comb_sd)
-            sc_list.extend(z.tolist())
-            _ = h_arr
-        if sc_list:
-            comb_scores.append(float(np.quantile(sc_list, 0.90)))
+            scores.extend(z.tolist())
+        if scores:
+            comb_scores.append(float(np.quantile(scores, 0.90)))
 
     n_sph = len(comb_scores)
-    if n_sph >= 2:
-        q_level = min(1.0, 0.90 * (n_sph + 1) / n_sph)
-        conf_scale = max(1.0, float(np.quantile(comb_scores, q_level)))
-    else:
-        conf_scale = 1.0
+    conf_scale, sufficient, conformal_rank = _spheroid_block_conformal_scale(
+        comb_scores, coverage=0.90, min_units=10
+    )
     return {
         "discrepancy_sd_by_horizon": {"short": disc_short, "long": disc_long},
         "conformal_scale": conf_scale,
         "n_calibration_spheroids": n_sph,
-        "sufficient_for_90_conformal": n_sph >= 10,
+        "sufficient_for_90_conformal": sufficient,
+        "conformal_rank": conformal_rank,
+        "calibration_status": (
+            "cross_fitted_spheroid_block_conformal"
+            if sufficient
+            else "cross_fitted_discrepancy_only_insufficient_spheroids"
+        ),
+        "priors_cross_fitted": prior_by_spheroid is not None,
     }
 
 
