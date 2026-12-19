@@ -77,6 +77,12 @@ adaptive_front:
   prior_temperatures: [0.25, 0.5, 1.0]
   adaptive_weights: [0.0, 0.25, 0.5, 0.75, 1.0]
 
+functional_front:
+  functional_weights: [0.0, 0.25, 0.5, 0.75, 1.0]
+  selection_scope: inner_leave_one_spheroid_out_training_only
+  target_future_access: forbidden
+  baseline: repo_decelerating
+
 synthetic_adaptive:
   repetitions: 100
   n_training_spheroids: 4
