@@ -16,12 +16,12 @@ import streamlit as st
 
 from digital_twin.adaptive_front import AdaptiveDeceleratingTwin
 from digital_twin.adaptive_front_selection import select_adaptive_front_hyperparameters
+from digital_twin.data import spheroids as sp
 from digital_twin.functional_front import (
     functional_population_delta_forecast,
     functional_support_diagnostics,
     select_functional_front_blend_weight,
 )
-from digital_twin.data import spheroids as sp
 from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_condition_response
 from digital_twin.spheroid_twin import (
     MODELS,
