@@ -233,7 +233,8 @@ def _select_adaptive_front_settings(root: str, condition: str, target: str):
         )
     if len(items) < 3:
         raise ValueError(
-            f"Only {len(items)} other spheroids passed QC; nested validation requires at least three."
+            f"Only {len(items)} other spheroids passed QC; "
+            "nested validation requires at least three."
         )
     settings = select_adaptive_front_hyperparameters(
         items,
