@@ -219,7 +219,7 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
 
 
 def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
-    """Run matched leave-one-spheroid-out evaluation on the verified raw MV3 dataset."""
+    """Run nested-selection LOO evaluation on verified raw MV3 images."""
     import sys
 
     if str(ROOT) not in sys.path:
@@ -232,19 +232,28 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             "Adaptive front benchmark requires verified raw MV3 images; "
             f"loader returned {source!r}."
         )
+
     origins = [int(x) for x in cfg["evaluation"]["origins_frames"]]
     short_h = set(int(x) for x in cfg["evaluation"]["horizons_h"]["short"])
     long_h = set(int(x) for x in cfg["evaluation"]["horizons_h"]["long"])
     n_boot = int(cfg["evaluation"]["n_bootstrap"])
     seed = int(cfg["protocol"]["seeds"][0])
+    adaptive_cfg = cfg.get("adaptive_front", {})
+    temperatures = adaptive_cfg.get("prior_temperatures", [0.25, 0.5, 1.0])
+    adaptive_weights = adaptive_cfg.get("adaptive_weights", [0.0, 0.25, 0.5, 0.75, 1.0])
+    min_sigma_rho = float(adaptive_cfg.get("min_sigma_rho", 0.01))
+    n_draws = int(cfg["kinetics"]["n_posterior_draws"])
+
     rows = []
     parameter_rows = []
+    selected_settings = []
     methods = [
         "persistence",
         "repo_constant",
         "repo_diffusive",
         "repo_decelerating",
         "adaptive_decelerating_twin",
+        "nested_adaptive_blend",
     ]
 
     for condition, spheroid in sorted(usable):
@@ -258,14 +267,42 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             for key in sorted(usable)
             if key != (condition, spheroid) and key[0] == condition
         ]
-        if len(training) < 2:
+        if len(training) < 3:
             raise RuntimeError(
-                f"not enough same-condition training spheroids for {condition}/{spheroid}"
+                f"nested selection needs at least three same-condition training spheroids; "
+                f"found {len(training)} for {condition}/{spheroid}"
             )
+
+        # Every inner validation spheroid is excluded from its own prior fit.
+        # The outer target is not passed to this selector at all.
+        selection = select_adaptive_front_hyperparameters(
+            training,
+            origins,
+            prior_temperatures=temperatures,
+            adaptive_weights=adaptive_weights,
+            min_sigma_rho=min_sigma_rho,
+            n_posterior_draws=n_draws,
+            seed=seed,
+        )
+        selected_settings.append(
+            {
+                "condition": condition,
+                "outer_held_out_spheroid": spheroid,
+                **selection,
+                "inner_training_spheroids": [
+                    str(item["spheroid"]) for item in training
+                ],
+            }
+        )
+
         fitted = {
             model: np.stack(
                 [
-                    fit_curve(item["r_core_px"], item["t_h"], model=model)
+                    fit_curve(
+                        item["r_core_px"],
+                        item["t_h"],
+                        model=model,
+                    )
                     for item in training
                 ]
             )
@@ -273,6 +310,9 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         }
         means = {model: values.mean(axis=0) for model, values in fitted.items()}
         prior_mean, prior_sd, prior_cov = _prior_from_training(fitted["decelerating"])
+        selected_temperature = float(selection["selected_prior_temperature"])
+        selected_weight = float(selection["selected_adaptive_weight"])
+
         twin = AdaptiveDeceleratingTwin(
             t,
             radius,
@@ -280,24 +320,25 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             prior_log_parameters_px=prior_mean,
             prior_sd_log=prior_sd,
             prior_cov_log=prior_cov,
-            n_posterior_draws=int(cfg["kinetics"]["n_posterior_draws"]),
-            min_sigma_rho=float(
-                cfg.get("adaptive_front", {}).get("min_sigma_rho", 0.01)
-            ),
+            prior_temperature=selected_temperature,
+            n_posterior_draws=n_draws,
+            min_sigma_rho=min_sigma_rho,
             seed=seed,
         )
 
         for origin in origins:
-            if origin >= t.size - 1:
+            k0 = int(origin)
+            if k0 >= t.size - 1:
                 continue
-            rec = twin.step(origin)
-            future_t = t[origin + 1 :]
-            future_hours = np.asarray(future_t - t[origin], dtype=int)
-            truth = rho[origin + 1 :]
+            record = twin.step(k0)
+            future_t = t[k0 + 1 :]
+            future_hours = np.asarray(future_t - t[k0], dtype=int)
+            truth = rho[k0 + 1 :]
+
             baseline_predictions = {
                 f"repo_{model}": anchored_forecast(
-                    float(radius[origin]),
-                    float(t[origin]),
+                    float(radius[k0]),
+                    float(t[k0]),
                     means[model],
                     future_t,
                     model=model,
@@ -305,15 +346,24 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                 / radius[0]
                 for model in ("constant", "diffusive", "decelerating")
             }
+            adaptive_prediction = np.asarray(record["rho_core_mean"], dtype=float)
+            best_population_prediction = baseline_predictions["repo_decelerating"]
+            nested_blend_prediction = (
+                selected_weight * adaptive_prediction
+                + (1.0 - selected_weight) * best_population_prediction
+            )
             predictions = {
-                "persistence": np.full(truth.size, rho[origin]),
+                "persistence": np.full(truth.size, rho[k0]),
                 **baseline_predictions,
-                "adaptive_decelerating_twin": np.asarray(
-                    rec["rho_core_mean"], dtype=float
-                ),
+                "adaptive_decelerating_twin": adaptive_prediction,
+                "nested_adaptive_blend": nested_blend_prediction,
             }
-            if any(np.asarray(value).shape != truth.shape for value in predictions.values()):
+            if any(
+                np.asarray(value).shape != truth.shape
+                for value in predictions.values()
+            ):
                 raise RuntimeError("forecast dimensions do not match held-out truth")
+
             for h_index, horizon in enumerate(future_hours):
                 bucket = (
                     "short"
@@ -326,36 +376,44 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                         {
                             "condition": condition,
                             "spheroid": spheroid,
-                            "origin_frame": int(origin),
+                            "origin_frame": k0,
                             "horizon_h": int(horizon),
                             "horizon_bucket": bucket,
                             "method": method,
                             "error_rho": error,
                             "abs_err_rho": abs(error),
                             "sq_err_rho": error**2,
+                            "selected_prior_temperature": selected_temperature,
+                            "selected_adaptive_weight": selected_weight,
                         }
                     )
+
             parameter_rows.append(
                 {
                     "condition": condition,
                     "spheroid": spheroid,
-                    "origin_frame": int(origin),
-                    "origin_time_h": float(t[origin]),
-                    "speed_px_per_h": rec["speed_px_per_h"],
-                    "speed_norm_per_h": rec["speed_norm_per_h"],
-                    "tau_dec_h": rec["tau_dec_h"],
-                    "t10_h": rec["t10_h"],
-                    "t10_censored": rec["t10_censored"],
-                    "speed_status": rec["speed_status"],
-                    "tau_status": rec["tau_status"],
-                    "data_fim_rank": rec["data_fim_rank"],
-                    "data_fim_condition_number": rec["data_fim_condition_number"],
-                    "speed_sd_log": rec["parameter_sd_log"][0],
-                    "tau_sd_log": rec["parameter_sd_log"][1],
-                    "speed_identifiable": rec["speed_identifiable"],
-                    "tau_identifiable": rec["tau_identifiable"],
-                    "at_bound": rec["at_bound"],
-                    "converged": rec["converged"],
+                    "origin_frame": k0,
+                    "origin_time_h": float(t[k0]),
+                    "speed_px_per_h": record["speed_px_per_h"],
+                    "speed_norm_per_h": record["speed_norm_per_h"],
+                    "tau_dec_h": record["tau_dec_h"],
+                    "t10_h": record["t10_h"],
+                    "t10_censored": record["t10_censored"],
+                    "speed_status": record["speed_status"],
+                    "tau_status": record["tau_status"],
+                    "data_fim_rank": record["data_fim_rank"],
+                    "data_fim_condition_number": record["data_fim_condition_number"],
+                    "speed_sd_log": record["parameter_sd_log"][0],
+                    "tau_sd_log": record["parameter_sd_log"][1],
+                    "speed_identifiable": record["speed_identifiable"],
+                    "tau_identifiable": record["tau_identifiable"],
+                    "at_bound": record["at_bound"],
+                    "converged": record["converged"],
+                    "selected_prior_temperature": selected_temperature,
+                    "selected_adaptive_weight": selected_weight,
+                    "inner_cv_spheroid_mean_rmse": selection[
+                        "selected_inner_cv_spheroid_mean_rmse"
+                    ],
                 }
             )
 
@@ -401,11 +459,18 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             },
         }
 
-    baseline_names = ["repo_decelerating", "repo_diffusive", "repo_constant", "persistence"]
+    baseline_names = [
+        "repo_decelerating",
+        "repo_diffusive",
+        "repo_constant",
+        "persistence",
+    ]
     strongest_baseline = min(
-        baseline_names, key=lambda name: metrics[name]["spheroid_mean_rmse_rho"]
+        baseline_names,
+        key=lambda name: metrics[name]["spheroid_mean_rmse_rho"],
     )
-    candidate = metrics["adaptive_decelerating_twin"]
+    raw_candidate = metrics["adaptive_decelerating_twin"]
+    candidate = metrics["nested_adaptive_blend"]
     baseline = metrics[strongest_baseline]
     delta_ci = _paired_delta_ci(candidate, baseline, n_boot=n_boot, seed=seed)
     promoted = bool(
@@ -425,6 +490,13 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             by_condition[condition][method] = float(
                 np.sqrt(np.mean([row["sq_err_rho"] for row in subset]))
             )
+
+    selected_temperature_counts = defaultdict(int)
+    selected_weight_counts = defaultdict(int)
+    for setting in selected_settings:
+        selected_temperature_counts[str(setting["selected_prior_temperature"])] += 1
+        selected_weight_counts[str(setting["selected_adaptive_weight"])] += 1
+
     out = {
         "data_source": source,
         "n_audited_series": len(qc),
@@ -433,6 +505,14 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         "methods": metrics,
         "by_condition_rmse": by_condition,
         "n_parameter_estimates": len(parameter_rows),
+        "nested_inner_selection": {
+            "scope": "outer-training-only nested leave-one-spheroid-out",
+            "prior_temperatures": [float(x) for x in temperatures],
+            "adaptive_weights": [float(x) for x in adaptive_weights],
+            "selected_prior_temperature_counts": dict(selected_temperature_counts),
+            "selected_adaptive_weight_counts": dict(selected_weight_counts),
+            "per_outer_fold": selected_settings,
+        },
         "parameter_identifiability": {
             "speed_rate": float(
                 np.mean([row["speed_identifiable"] for row in parameter_rows])
@@ -446,7 +526,8 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         },
         "decision": {
             "strongest_baseline": strongest_baseline,
-            "candidate_rmse": candidate["spheroid_mean_rmse_rho"],
+            "raw_adaptive_rmse": raw_candidate["spheroid_mean_rmse_rho"],
+            "nested_adaptive_blend_rmse": candidate["spheroid_mean_rmse_rho"],
             "baseline_rmse": baseline["spheroid_mean_rmse_rho"],
             "paired_delta_ci95": delta_ci,
             "candidate_improves_point_estimate": bool(
@@ -455,13 +536,16 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             "candidate_improvement_supported_by_paired_bootstrap": promoted,
             "promoted": promoted,
             "default_forecast_engine": (
-                "adaptive_decelerating_twin" if promoted else strongest_baseline
+                "nested_adaptive_blend" if promoted else strongest_baseline
             ),
         },
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "adaptive_real_evaluation.json").write_text(
         json.dumps(out, indent=2) + "\n"
+    )
+    (out_dir / "adaptive_inner_cv_selection.json").write_text(
+        json.dumps(selected_settings, indent=2) + "\n"
     )
     with (out_dir / "adaptive_real_evaluation_rows.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
@@ -472,7 +556,6 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         writer.writeheader()
         writer.writerows(parameter_rows)
     return out
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
