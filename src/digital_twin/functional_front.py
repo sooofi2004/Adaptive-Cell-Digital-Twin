@@ -106,6 +106,77 @@ def functional_population_delta_forecast(
     return np.maximum(target_rho_now + mean_change, 0.0)
 
 
+
+def functional_support_diagnostics(
+    training_items: Sequence[dict],
+    observed_t_h: np.ndarray,
+    observed_r_core_px: np.ndarray,
+    *,
+    min_distance_floor: float = 1e-4,
+) -> dict:
+    """Measure whether the revealed target prefix lies inside training-prefix support.
+
+    Distances are RMS differences between log-normalized radius trajectories,
+    evaluated only at revealed target times. The novelty threshold is the largest
+    leave-one-training-spheroid-out nearest-neighbour distance within the current
+    training cohort. A target farther from the cohort than this threshold receives
+    a proportionally reduced functional contribution.
+
+    This is an empirical OOD safeguard, not a conformal guarantee.
+    """
+    items = list(training_items)
+    if len(items) < 3:
+        raise ValueError("at least three training spheroids are required for support diagnostics")
+    observed_t = np.asarray(observed_t_h, dtype=float)
+    observed_r = np.asarray(observed_r_core_px, dtype=float)
+    if (
+        observed_t.ndim != 1
+        or observed_r.shape != observed_t.shape
+        or observed_t.size < 2
+        or not np.all(np.isfinite(observed_t))
+        or not np.all(np.isfinite(observed_r))
+        or np.any(observed_r <= 0)
+        or np.any(np.diff(observed_t) <= 0)
+    ):
+        raise ValueError("support diagnostics require a valid revealed target prefix")
+    if not np.isfinite(min_distance_floor) or min_distance_floor <= 0:
+        raise ValueError("min_distance_floor must be finite and positive")
+
+    target_shape = np.log(observed_r / observed_r[0])
+    training_shapes = []
+    for index, item in enumerate(items):
+        train_t, train_r = _validated_series(item, name=f"training_items[{index}]")
+        if observed_t[0] < train_t[0] or observed_t[-1] > train_t[-1]:
+            raise ValueError("training trajectories must cover the revealed target prefix")
+        interpolated = np.interp(observed_t, train_t, train_r)
+        training_shapes.append(np.log(interpolated / float(train_r[0])))
+    training_shapes = np.stack(training_shapes, axis=0)
+
+    target_distances = np.sqrt(
+        np.mean(np.square(training_shapes - target_shape[None, :]), axis=1)
+    )
+    pairwise = np.sqrt(
+        np.mean(
+            np.square(
+                training_shapes[:, None, :] - training_shapes[None, :, :]
+            ),
+            axis=2,
+        )
+    )
+    np.fill_diagonal(pairwise, np.inf)
+    training_loo_nearest = np.min(pairwise, axis=1)
+
+    nearest_distance = float(np.min(target_distances))
+    threshold = float(max(np.max(training_loo_nearest), min_distance_floor))
+    reliability = float(min(1.0, threshold / max(nearest_distance, min_distance_floor)))
+    return {
+        "nearest_prefix_distance": nearest_distance,
+        "training_loo_distance_threshold": threshold,
+        "functional_reliability": reliability,
+        "functional_support_ratio": float(nearest_distance / threshold),
+        "n_training_spheroids": len(items),
+    }
+
 def _score_validation_spheroid(
     validation_item: dict,
     training_items: Sequence[dict],
@@ -150,9 +221,13 @@ def _score_validation_spheroid(
             )[0]
             / r0
         )
+        support = functional_support_diagnostics(
+            training_items, observed_t, observed_r
+        )
+        effective_weight = functional_weight * support["functional_reliability"]
         prediction = (
-            functional_weight * functional_prediction
-            + (1.0 - functional_weight) * decelerating_prediction
+            effective_weight * functional_prediction
+            + (1.0 - effective_weight) * decelerating_prediction
         )
         truth = radius[k + 1 :] / r0
         if prediction.shape != truth.shape:
