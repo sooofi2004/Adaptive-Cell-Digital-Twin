@@ -11,6 +11,8 @@ on:
       - "configs/phase13_final_twin.yaml"
       - "app/track_b_lab.py"
       - "tests/test_cancer_spheroid_twin.py"
+      - "tests/test_adaptive_front.py"
+      - "scripts/evaluate_adaptive_front.py"
       - ".github/workflows/phase13-evaluation.yml"
   workflow_dispatch:
 
@@ -44,6 +46,12 @@ jobs:
       - name: Run Phase 13 synthetic recovery and real-data LOO benchmark
         run: |
           python scripts/evaluate_cancer_spheroid_twin.py \
+            --mode all \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase13
+      - name: Run adaptive decelerating twin benchmark
+        run: |
+          python scripts/evaluate_adaptive_front.py \
             --mode all \
             --config configs/phase13_final_twin.yaml \
             --out-dir reports/experiments/phase13
