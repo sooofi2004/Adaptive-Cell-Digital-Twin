@@ -24,6 +24,12 @@ from digital_twin.functional_front import (
     select_functional_front_blend_weight,
 )
 from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_condition_response
+from digital_twin.texture_occupancy import (
+    TEXTURE_FORECAST_METHODS,
+    forecast_texture_occupancy,
+    measure_texture_occupancy,
+    select_texture_forecast_method,
+)
 from digital_twin.spheroid_twin import (
     MODELS,
     CancerSpheroidTwin,
@@ -78,6 +84,21 @@ def _radius_series(root: str, condition: str, spheroid: str, observable: str):
         else np.array([o.r_extent90_px for o in obs_list], dtype=float)
     )
     return radius, t_h, qc.usable_for_twin, f"{qc.category}: {qc.reason}"
+
+
+
+@st.cache_data(show_spinner=False)
+def _texture_occupancy_series(root: str, condition: str, spheroid: str):
+    """Return a cached 2-D texture-occupancy proxy for every frame."""
+    frames, t_h = _load_frames(root, condition, spheroid)
+    result = measure_texture_occupancy(
+        frames,
+        margin=10,
+        window=7,
+        k=3.0,
+        k_offsets=(-0.5, 0.0, 0.5),
+    )
+    return result, t_h
 
 
 def _fit_prior(root: str, condition: str, target: str, observable: str, model: str):
@@ -290,6 +311,37 @@ def _select_functional_front_settings(root: str, condition: str, target: str):
         validation_origins,
         functional_weights=(0.0, 0.25, 0.5, 0.75, 1.0),
     )
+    return settings, items, rejected
+
+
+
+def _select_texture_forecast_settings(root: str, condition: str, target: str):
+    """Select a 2-D texture-occupancy forecast from same-condition spheroids only."""
+    items = []
+    rejected = {}
+    for name in sp.list_spheroids(root, condition):
+        if name == target:
+            continue
+        observations, qc = _extract_observations(root, condition, name)
+        if not qc.usable_for_twin:
+            rejected[name] = f"{qc.category}: {qc.reason}"
+            continue
+        texture, hours = _texture_occupancy_series(root, condition, name)
+        items.append(
+            {
+                "condition": condition,
+                "spheroid": name,
+                "t_h": np.asarray(hours, dtype=float),
+                "texture_occupancy": np.asarray(texture["fraction"], dtype=float),
+            }
+        )
+    if len(items) < 3:
+        raise ValueError(
+            f"Only {len(items)} other spheroids passed QC; "
+            "nested texture selection requires at least three."
+        )
+    origins = [k for k in (3, 6, 9, 12, 15) if k < len(items[0]["t_h"]) - 1]
+    settings = select_texture_forecast_method(items, origins)
     return settings, items, rejected
 
 def render_track_b_lab() -> None:
@@ -798,6 +850,141 @@ def render_track_b_lab() -> None:
             file_name=f"functional_front_{condition}_{spheroid}_t{int(origin)}.json",
             mime="application/json",
             key="track_b_functional_export",
+        )
+
+    texture_signature = ("texture_occupancy_v1", condition, spheroid, int(origin))
+    if st.button(
+        "Run image-occupancy phenotype forecast",
+        key="track_b_texture_run",
+        help=(
+            "Forecast the 2-D fraction of image pixels classified as textured. "
+            "This is not a direct cell-density measurement."
+        ),
+    ):
+        try:
+            texture_settings, texture_items, texture_rejected = (
+                _select_texture_forecast_settings(str(DATA_ROOT), condition, spheroid)
+            )
+            target_texture, target_texture_t = _texture_occupancy_series(
+                str(DATA_ROOT), condition, spheroid
+            )
+            target_fraction = np.asarray(target_texture["fraction"], dtype=float)
+            target_sensitivity = np.asarray(
+                target_texture["threshold_sensitivity_sd"], dtype=float
+            )
+            future_texture_t = np.asarray(t_h[int(origin) + 1 :], dtype=float)
+            observed_texture_t = np.asarray(t_h[: int(origin) + 1], dtype=float)
+            observed_fraction = target_fraction[: int(origin) + 1]
+            method_predictions = {
+                method: forecast_texture_occupancy(
+                    texture_items,
+                    observed_texture_t,
+                    observed_fraction,
+                    future_texture_t,
+                    method=method,
+                )
+                for method in TEXTURE_FORECAST_METHODS
+            }
+            selected_method = texture_settings["selected_method"]
+            prediction_stack = np.stack(
+                [method_predictions[method] for method in TEXTURE_FORECAST_METHODS],
+                axis=0,
+            )
+            st.session_state["track_b_texture_result"] = {
+                "signature": texture_signature,
+                "settings": texture_settings,
+                "training_ids": [item["spheroid"] for item in texture_items],
+                "rejected": texture_rejected,
+                "selected_method": selected_method,
+                "future_t_h": future_texture_t.tolist(),
+                "observed_t_h": observed_texture_t.tolist(),
+                "observed_fraction": observed_fraction.tolist(),
+                "threshold_sensitivity_sd": target_sensitivity[: int(origin) + 1].tolist(),
+                "method_predictions": {
+                    method: values.tolist() for method, values in method_predictions.items()
+                },
+                "scenario_lower": np.min(prediction_stack, axis=0).tolist(),
+                "scenario_upper": np.max(prediction_stack, axis=0).tolist(),
+                "interpretation": "2d_texture_positive_pixel_fraction_not_cell_density",
+            }
+        except ValueError as exc:
+            st.error(f"Texture-occupancy forecast could not run: {exc}")
+
+    texture_saved = st.session_state.get("track_b_texture_result")
+    if texture_saved is not None and texture_saved["signature"] == texture_signature:
+        st.subheader("Image-texture occupancy forecast")
+        st.caption(
+            "This is a second predicted phenotype output alongside the core-radius front. "
+            "It is the fraction of valid 2-D image pixels classified as textured by the "
+            "bright-field adapter. It is not cell count, cell density, or 3-D volume fraction."
+        )
+        t1, t2, t3, t4 = st.columns(4)
+        t1.metric(
+            "Observed texture occupancy",
+            f"{texture_saved['observed_fraction'][-1]:.2%}",
+        )
+        t2.metric("Nested-LOO selected model", texture_saved["selected_method"])
+        t3.metric(
+            "Inner-LOO RMSE",
+            f"{texture_saved['settings']['selected_inner_cv_spheroid_mean_rmse']:.4f}",
+        )
+        t4.metric("Same-condition training spheroids", str(len(texture_saved["training_ids"])))
+
+        prefix_t = np.asarray(texture_saved["observed_t_h"], dtype=float)
+        future_t = np.asarray(texture_saved["future_t_h"], dtype=float)
+        full_t = np.concatenate([prefix_t, future_t])
+        observed_line = np.concatenate([
+            np.asarray(texture_saved["observed_fraction"], dtype=float),
+            np.full(future_t.size, np.nan),
+        ])
+        chart_data = {"Observed prefix": observed_line}
+        for method in TEXTURE_FORECAST_METHODS:
+            chart_data[method.replace("_", " ")] = np.concatenate([
+                np.full(prefix_t.size, np.nan),
+                np.asarray(texture_saved["method_predictions"][method], dtype=float),
+            ])
+        lower_line = np.concatenate([
+            np.full(prefix_t.size, np.nan),
+            np.asarray(texture_saved["scenario_lower"], dtype=float),
+        ])
+        upper_line = np.concatenate([
+            np.full(prefix_t.size, np.nan),
+            np.asarray(texture_saved["scenario_upper"], dtype=float),
+        ])
+        chart_data["Candidate-model lower (not calibrated)"] = lower_line
+        chart_data["Candidate-model upper (not calibrated)"] = upper_line
+        st.line_chart(pd.DataFrame(chart_data, index=pd.Index(full_t, name="time_h")))
+        st.caption(
+            "The minimum/maximum of three forecast families is a model-scenario envelope, "
+            "not a confidence or prediction interval. Threshold sensitivity SD at the latest "
+            f"observed frame: {texture_saved['threshold_sensitivity_sd'][-1]:.4f}. "
+            "This sensitivity value measures segmentation-threshold dependence only."
+        )
+        texture_export = {
+            "model_version": "texture_occupancy_proxy_v1",
+            "source_doi": "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c",
+            "condition": condition,
+            "spheroid": spheroid,
+            "origin_frame": int(origin),
+            "observable": "texture_positive_pixel_fraction",
+            "observable_interpretation": texture_saved["interpretation"],
+            "training_spheroids": texture_saved["training_ids"],
+            "nested_training_only_selection": texture_saved["settings"],
+            "observed_t_h": texture_saved["observed_t_h"],
+            "observed_fraction": texture_saved["observed_fraction"],
+            "future_t_h": texture_saved["future_t_h"],
+            "selected_method": texture_saved["selected_method"],
+            "method_predictions": texture_saved["method_predictions"],
+            "scenario_lower_not_calibrated": texture_saved["scenario_lower"],
+            "scenario_upper_not_calibrated": texture_saved["scenario_upper"],
+            "threshold_sensitivity_sd": texture_saved["threshold_sensitivity_sd"],
+        }
+        st.download_button(
+            "Export image-occupancy forecast",
+            data=json.dumps(texture_export, indent=2),
+            file_name=f"texture_occupancy_{condition}_{spheroid}_t{int(origin)}.json",
+            mime="application/json",
+            key="track_b_texture_export",
         )
 
     saved = st.session_state.get("track_b_result")
