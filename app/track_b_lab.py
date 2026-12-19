@@ -17,6 +17,10 @@ import streamlit as st
 from digital_twin.adaptive_front import AdaptiveDeceleratingTwin, interval_front_velocity
 from digital_twin.adaptive_front_selection import select_adaptive_front_hyperparameters
 from digital_twin.data import spheroids as sp
+from digital_twin.spatial_phenotype import (
+    measure_spatial_phenotypes,
+    summarize_spatial_dynamics,
+)
 from digital_twin.functional_front import (
     functional_population_delta_forecast,
     functional_scenario_envelope,
@@ -38,10 +42,6 @@ from digital_twin.texture_occupancy import (
     forecast_texture_occupancy,
     measure_texture_occupancy,
     select_texture_forecast_method,
-)
-from digital_twin.spatial_phenotype import (
-    measure_spatial_phenotypes,
-    summarize_spatial_dynamics,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
