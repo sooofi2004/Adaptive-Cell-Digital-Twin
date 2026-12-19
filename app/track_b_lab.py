@@ -503,25 +503,39 @@ def render_track_b_lab() -> None:
         )
         if adaptive_record["future_t_h"]:
             adaptive_future = np.asarray(adaptive_record["future_t_h"], dtype=float)
+            population_forecast = (
+                anchored_forecast(
+                    float(r_core[int(origin)]),
+                    float(t_h[int(origin)]),
+                    adaptive_prior_mean,
+                    adaptive_future,
+                    model="decelerating",
+                )[0]
+                / float(r_core[0])
+            )
+            selected_weight = float(adaptive_saved["settings"]["selected_adaptive_weight"])
+            nested_blend = (
+                selected_weight * np.asarray(adaptive_record["rho_core_mean"], dtype=float)
+                + (1.0 - selected_weight) * population_forecast
+            )
             adaptive_df = pd.DataFrame(
                 {
+                    "Inner-CV selected forecast": nested_blend,
                     "Adaptive twin posterior median": adaptive_record["rho_core_mean"],
                     "Parameter-only lower 90%": adaptive_record["rho_core_parameter_lo90"],
                     "Parameter-only upper 90%": adaptive_record["rho_core_parameter_hi90"],
-                    "Training-only decelerating prior": (
-                        anchored_forecast(
-                            float(r_core[int(origin)]),
-                            float(t_h[int(origin)]),
-                            adaptive_prior_mean,
-                            adaptive_future,
-                            model="decelerating",
-                        )[0]
-                        / float(r_core[0])
-                    ),
+                    "Training-only decelerating prior": population_forecast,
                 },
                 index=pd.Index(adaptive_future, name="future_time_h"),
             )
             st.line_chart(adaptive_df)
+            st.caption(
+                f"Nested training-only selection: prior temperature "
+                f"{adaptive_saved['settings']['selected_prior_temperature']:.2f}; "
+                f"adaptive forecast weight {selected_weight:.2f}; "
+                f"inner-LOO RMSE "
+                f"{adaptive_saved['settings']['selected_inner_cv_spheroid_mean_rmse']:.4f}."
+            )
         st.caption(
             "The 90% band represents local parameter uncertainty only. It is not a "
             "calibrated predictive interval and does not include independently estimated "
@@ -539,6 +553,8 @@ def render_track_b_lab() -> None:
             "training_spheroids": adaptive_saved["training_ids"],
             "prior_log_parameters_px": adaptive_prior_mean.tolist(),
             "prior_covariance_log": adaptive_prior_cov.tolist(),
+            "nested_training_only_settings": adaptive_saved["settings"],
+            "nested_cv_training_spheroids": adaptive_saved["cv_training_ids"],
             "estimate_and_forecast": adaptive_record,
             "interval_type": adaptive_record["interval_type"],
         }
