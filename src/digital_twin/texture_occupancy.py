@@ -135,7 +135,9 @@ def forecast_texture_occupancy(
         or np.any((observed < 0.0) | (observed > 1.0))
         or np.any(np.diff(observed_t) <= 0)
     ):
-        raise ValueError("observed prefix must contain matching finite times and occupancy in [0, 1]")
+        raise ValueError(
+            "observed prefix must contain matching finite times and occupancy in [0, 1]"
+        )
     if (
         future_t.ndim != 1
         or not np.all(np.isfinite(future_t))
@@ -166,7 +168,9 @@ def forecast_texture_occupancy(
     for index, item in enumerate(items):
         train_t, train_p = _validated_series(item, name=f"training_items[{index}]")
         if origin_t < train_t[0] or np.any(future_t < train_t[0]) or np.any(future_t > train_t[-1]):
-            raise ValueError("training trajectories must cover the target origin and forecast times")
+            raise ValueError(
+                "training trajectories must cover the target origin and forecast times"
+            )
         train_logit = _logit(train_p)
         at_origin = float(np.interp(origin_t, train_t, train_logit))
         at_future = np.interp(future_t, train_t, train_logit)
