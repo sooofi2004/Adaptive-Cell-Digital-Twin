@@ -1,17 +1,6 @@
 name: Phase 13 Track B raw-image evaluation
 
 on:
-  push:
-    branches:
-      - research/final-data-adaptive-digital-twin
-    paths:
-      - "src/digital_twin/**"
-      - "scripts/evaluate_cancer_spheroid_twin.py"
-      - "scripts/download_datasets.py"
-      - "configs/phase13_final_twin.yaml"
-      - "app/track_b_lab.py"
-      - "tests/test_cancer_spheroid_twin.py"
-      - ".github/workflows/phase13-evaluation.yml"
   pull_request:
     branches:
       - research/phase12-csidt-validation
