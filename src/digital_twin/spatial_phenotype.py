@@ -472,8 +472,25 @@ def detect_single_change_point(
     null_design = np.column_stack([np.ones(n), times - times[0]])
     null_beta, *_ = np.linalg.lstsq(null_design, series, rcond=None)
     null_residual = series - null_design @ null_beta
-    eps = np.finfo(float).tiny
-    null_rss = max(float(np.sum(null_residual**2)), eps)
+    machine_eps = np.finfo(float).eps
+    rss_floor = max(
+        np.finfo(float).tiny,
+        128.0 * machine_eps**2 * float(np.sum(series**2)),
+    )
+    null_rss = max(float(np.sum(null_residual**2)), rss_floor)
+    if float(np.sum(null_residual**2)) <= rss_floor:
+        return {
+            "detected": False,
+            "change_time_h": None,
+            "slope_before": None,
+            "slope_after": None,
+            "candidate_change_time_h": None,
+            "candidate_slope_before": None,
+            "candidate_slope_after": None,
+            "bic_improvement": 0.0,
+            "bic_margin_required": float(bic_margin),
+            "reason": "linear fit is numerically exact; no slope change is supported",
+        }
     null_bic = n * np.log(null_rss / n) + 2 * np.log(n)
 
     if n < 2 * min_segment:
@@ -492,7 +509,7 @@ def detect_single_change_point(
         design = np.column_stack([np.ones(n), times - times[0], hinge])
         beta, *_ = np.linalg.lstsq(design, series, rcond=None)
         residual = series - design @ beta
-        rss = max(float(np.sum(residual**2)), eps)
+        rss = max(float(np.sum(residual**2)), rss_floor)
         # Three regression coefficients plus one searched breakpoint.
         bic = n * np.log(rss / n) + 4 * np.log(n)
         improvement = float(null_bic - bic)
