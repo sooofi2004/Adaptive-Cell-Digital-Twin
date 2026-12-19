@@ -39,6 +39,10 @@ from digital_twin.texture_occupancy import (
     measure_texture_occupancy,
     select_texture_forecast_method,
 )
+from digital_twin.spatial_phenotype import (
+    measure_spatial_phenotypes,
+    summarize_spatial_dynamics,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "data/raw/a549_mv3/MV3_collagen_2.4"
@@ -985,6 +989,251 @@ def render_track_b_lab() -> None:
             file_name=f"texture_occupancy_{condition}_{spheroid}_t{int(origin)}.json",
             mime="application/json",
             key="track_b_texture_export",
+        )
+
+
+    spatial_signature = ("spatial_phenotype_v1", condition, spheroid, int(origin))
+    if st.button(
+        "Run spatial phenotype and temporal dynamics",
+        key="track_b_spatial_run",
+        help=(
+            "Extract shape and directional texture descriptors, then compute velocity, "
+            "acceleration, and prefix-only slope-change diagnostics."
+        ),
+    ):
+        try:
+            prefix_frames, prefix_times = _load_frames(str(DATA_ROOT), condition, spheroid)
+            prefix_frames = prefix_frames[: int(origin) + 1]
+            prefix_times = np.asarray(prefix_times[: int(origin) + 1], dtype=float)
+            spatial = measure_spatial_phenotypes(
+                prefix_frames,
+                prefix_times,
+                margin=10,
+                window=7,
+                k=3.0,
+                k_offsets=(-0.5, 0.0, 0.5),
+                n_angular_sectors=12,
+            )
+            dynamics = summarize_spatial_dynamics(
+                prefix_times,
+                spatial["features"],
+                origin_index=int(origin),
+                min_segment=4,
+                bic_margin=6.0,
+            )
+            st.session_state["track_b_spatial_result"] = {
+                "signature": spatial_signature,
+                "spatial": spatial,
+                "dynamics": dynamics,
+            }
+        except (ValueError, FloatingPointError) as exc:
+            st.error(f"Spatial phenotype analysis could not run: {exc}")
+
+    spatial_saved = st.session_state.get("track_b_spatial_result")
+    if spatial_saved is not None and spatial_saved["signature"] == spatial_signature:
+        spatial = spatial_saved["spatial"]
+        dynamics = spatial_saved["dynamics"]
+        features = spatial["features"]
+        st.subheader("Stage 1 · Spatial phenotype")
+        st.caption(
+            "The centre and radial scale are fixed from frame 0. The outputs describe "
+            "2-D bright-field shape and texture distribution; they are not cell counts, "
+            "cell density, single-cell migration, or 3-D morphology."
+        )
+
+        def _metric_text(value: float, fmt: str = ".3f") -> str:
+            return format(float(value), fmt) if np.isfinite(value) else "not estimable"
+
+        s1, s2, s3, s4 = st.columns(4)
+        s1.metric("Core circularity", _metric_text(features["core_circularity"][-1]))
+        s2.metric("Core solidity", _metric_text(features["core_solidity"][-1]))
+        s3.metric("Core aspect ratio", _metric_text(features["core_aspect_ratio"][-1]))
+        s4.metric("Eccentricity", _metric_text(features["core_eccentricity"][-1]))
+        s5, s6, s7, s8 = st.columns(4)
+        s5.metric(
+            "Angular anisotropy CV",
+            _metric_text(features["angular_occupancy_cv"][-1]),
+        )
+        s6.metric(
+            "Front roughness CV",
+            _metric_text(features["front_roughness_cv"][-1]),
+        )
+        s7.metric(
+            "Dispersed texture fraction",
+            f"{float(features['dispersed_texture_fraction'][-1]):.2%}",
+        )
+        s8.metric(
+            "Detached components",
+            str(int(round(float(features["detached_components_count"][-1])))),
+        )
+
+        shape_df = pd.DataFrame(
+            {
+                "Core circularity": features["core_circularity"],
+                "Core solidity": features["core_solidity"],
+                "Core aspect ratio": features["core_aspect_ratio"],
+                "Core eccentricity": features["core_eccentricity"],
+            },
+            index=pd.Index(spatial["t_h"], name="time_h"),
+        )
+        st.markdown("**Core shape over time**")
+        st.line_chart(shape_df)
+
+        radial_edges = spatial["radial_bin_edges_r0"]
+        radial_labels = [
+            f"{radial_edges[i]:g}–{radial_edges[i + 1]:g} R₀"
+            for i in range(len(radial_edges) - 1)
+        ]
+        radial_df = pd.DataFrame(
+            features["radial_profile_fraction"],
+            columns=radial_labels,
+            index=pd.Index(spatial["t_h"], name="time_h"),
+        )
+        st.markdown("**Radial texture-occupancy profile**")
+        st.line_chart(radial_df)
+        st.caption(
+            "Each curve is the fraction of valid pixels classified as textured in a fixed "
+            "annulus around the frame-0 centre. The profile is a 2-D image proxy."
+        )
+
+        sector_count = int(spatial["n_angular_sectors"])
+        sector_labels = [
+            f"{int(360 * i / sector_count)}°–{int(360 * (i + 1) / sector_count)}°"
+            for i in range(sector_count)
+        ]
+        sector_df = pd.DataFrame(
+            {"Outer-annulus texture fraction": features["angular_occupancy_fraction"][-1]},
+            index=pd.Index(sector_labels, name="angle_sector"),
+        )
+        st.markdown("**Directional texture distribution at the current origin**")
+        st.bar_chart(sector_df)
+        st.caption(
+            "The angular sectors quantify image-plane anisotropy around the initial centre. "
+            "They do not track individual cells or establish a preferred migration direction."
+        )
+
+        st.subheader("Stage 2 · Temporal invasion dynamics")
+        core_dynamics = dynamics["series"]["core_radius_px"]
+        extent_dynamics = dynamics["series"]["extent_radius90_px"]
+        latest_core_speed = (
+            float(core_dynamics["velocity_per_h"][-1])
+            if core_dynamics["velocity_per_h"]
+            else float("nan")
+        )
+        latest_core_acceleration = (
+            float(core_dynamics["acceleration_per_h2"][-1])
+            if core_dynamics["acceleration_per_h2"]
+            else float("nan")
+        )
+        latest_extent_speed = (
+            float(extent_dynamics["velocity_per_h"][-1])
+            if extent_dynamics["velocity_per_h"]
+            else float("nan")
+        )
+        d1, d2, d3 = st.columns(3)
+        d1.metric("Core-front speed", _metric_text(latest_core_speed, ".3f") + " px/h")
+        d2.metric(
+            "Core-front acceleration",
+            _metric_text(latest_core_acceleration, ".3f") + " px/h²",
+        )
+        d3.metric("Extent-front speed", _metric_text(latest_extent_speed, ".3f") + " px/h")
+
+        core_speed_df = pd.DataFrame(
+            {
+                "Core-front velocity (px/h)": core_dynamics["velocity_per_h"],
+                "Extent-front velocity (px/h)": extent_dynamics["velocity_per_h"],
+            },
+            index=pd.Index(core_dynamics["velocity_time_h"], name="interval_midpoint_h"),
+        )
+        st.markdown("**Apparent front velocity**")
+        st.line_chart(core_speed_df)
+        if core_dynamics["acceleration_per_h2"]:
+            accel_df = pd.DataFrame(
+                {
+                    "Core-front acceleration (px/h²)": core_dynamics[
+                        "acceleration_per_h2"
+                    ]
+                },
+                index=pd.Index(
+                    core_dynamics["acceleration_time_h"], name="interval_midpoint_h"
+                ),
+            )
+            st.markdown("**Change in apparent core-front velocity**")
+            st.line_chart(accel_df)
+
+        regime_rows = []
+        for feature_name in (
+            "core_radius_px",
+            "extent_radius90_px",
+            "texture_positive_fraction",
+            "dispersed_texture_fraction",
+            "angular_occupancy_cv",
+            "front_roughness_cv",
+        ):
+            candidate = dynamics["series"][feature_name]["change_point"]
+            regime_rows.append(
+                {
+                    "Observable": feature_name,
+                    "Candidate slope change": bool(candidate.get("detected", False)),
+                    "Time (h)": candidate.get("change_time_h"),
+                    "BIC improvement": candidate.get("bic_improvement"),
+                    "Interpretation": candidate.get("reason"),
+                }
+            )
+        st.markdown("**Prefix-only slope-change diagnostics**")
+        st.dataframe(pd.DataFrame(regime_rows), use_container_width=True, hide_index=True)
+        st.caption(
+            "A candidate is reported only when a continuous one-breakpoint model improves "
+            "BIC by at least 6. This is a conservative descriptive diagnostic, not proof "
+            "of a biological regime transition. Derivatives are finite differences and "
+            "can amplify segmentation noise."
+        )
+
+        spatial_export = {
+            "model_version": spatial["version"],
+            "source_doi": "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c",
+            "condition": condition,
+            "spheroid": spheroid,
+            "origin_frame": int(origin),
+            "origin_time_h": float(spatial["t_h"][-1]),
+            "temporal_scope": dynamics["temporal_scope"],
+            "coordinate_system": spatial["coordinate_system"],
+            "frame0_center_yx_px": spatial["frame0_center_yx_px"],
+            "initial_core_radius_px": spatial["initial_core_radius_px"],
+            "radial_bin_edges_r0": spatial["radial_bin_edges_r0"],
+            "features": {
+                key: value.tolist() for key, value in spatial["features"].items()
+            },
+            "threshold_sensitivity_sd": {
+                key: value.tolist()
+                for key, value in spatial["threshold_sensitivity_sd"].items()
+            },
+            "dynamics": dynamics,
+            "interpretation": spatial["interpretation"],
+        }
+
+        def _clean_json(value):
+            if isinstance(value, dict):
+                return {str(key): _clean_json(item) for key, item in value.items()}
+            if isinstance(value, (list, tuple)):
+                return [_clean_json(item) for item in value]
+            if isinstance(value, np.ndarray):
+                return _clean_json(value.tolist())
+            if isinstance(value, (np.integer,)):
+                return int(value)
+            if isinstance(value, (np.floating, float)):
+                number = float(value)
+                return number if np.isfinite(number) else None
+            if isinstance(value, (np.bool_, bool)):
+                return bool(value)
+            return value
+
+        st.download_button(
+            "Export spatial phenotype and dynamics",
+            data=json.dumps(_clean_json(spatial_export), indent=2, allow_nan=False),
+            file_name=f"spatial_phenotype_{condition}_{spheroid}_t{int(origin)}.json",
+            mime="application/json",
+            key="track_b_spatial_export",
         )
 
     saved = st.session_state.get("track_b_result")
