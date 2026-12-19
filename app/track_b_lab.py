@@ -15,11 +15,13 @@ import pandas as pd
 import streamlit as st
 
 from digital_twin.data import spheroids as sp
+from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_condition_response
 from digital_twin.spheroid_twin import (
     MODELS,
     CancerSpheroidTwin,
     curve,
     fit_curve,
+    fit_hybrid_phenotype,
     run_replay,
 )
 
@@ -97,7 +99,443 @@ def _fit_prior(root: str, condition: str, target: str, observable: str, model: s
     return prior_mean, prior_sd, obs_sd, [name for name, _, _ in accepted], rejected
 
 
+
+@st.cache_data(show_spinner=False)
+def _fit_csidt_population_prior(root: str, condition: str, target: str):
+    """Fit a same-condition population prior using other spheroids only."""
+    records = []
+    rejected = {}
+    for name in sp.list_spheroids(root, condition):
+        if name == target:
+            continue
+        observations, qc = _extract_observations(root, condition, name)
+        if not qc.usable_for_twin:
+            rejected[name] = f"{qc.category}: {qc.reason}"
+            continue
+        t_h = np.asarray([o.t_h for o in observations], dtype=float)
+        r_core = np.asarray([o.r_core_px for o in observations], dtype=float)
+        sigma_core = np.asarray([o.sigma_core_px for o in observations], dtype=float)
+        rho_core = r_core / r_core[0]
+        sigma_rho = sigma_core / r_core[0]
+        phenotype = fit_hybrid_phenotype(
+            t_h, rho_core, sigma_rho, horizon_h=float(t_h[-1])
+        )
+        fit = phenotype.expansion_fit
+        records.append(
+            SpheroidSummaryRecord(
+                spheroid_id=name,
+                cell_line="MV3",
+                matrix_type="collagen",
+                treatment=condition,
+                experiment_id="unknown_batch",
+                log_v0=fit.log_v0,
+                t0_h=fit.t0_h,
+                t10_h=fit.t10_h,
+                t10_censored=fit.t10_censored,
+                log_tau_dec=fit.log_tau_dec,
+                tau_identifiable=fit.tau_identifiable,
+                v0_identifiable=fit.v0_identifiable,
+                qc_category=qc.category,
+                log_k_dis=phenotype.log_k_dis,
+                rho_floor=phenotype.rho_floor,
+            )
+        )
+    if len(records) < 2:
+        raise ValueError(
+            f"Only {len(records)} other spheroids passed QC; at least two are required "
+            "to construct a condition prior."
+        )
+    population = fit_condition_response(records)
+    prior_mean, prior_sd = population.prior_for_treatment(condition)
+    tau_mean, tau_sd, has_tau = population.prior_tau_for_treatment(condition)
+    log_k, log_k_sd, floor, floor_sd, has_dis = (
+        population.prior_disintegration_for_treatment(condition)
+    )
+    dis_prior = (log_k, log_k_sd, floor, floor_sd) if has_dis else None
+    return (
+        prior_mean,
+        prior_sd,
+        tau_mean if has_tau else None,
+        tau_sd,
+        has_tau,
+        dis_prior,
+        [record.spheroid_id for record in records],
+        rejected,
+        population.batch_confounded,
+        population.limitation_note,
+    )
+
+
 def render_track_b_lab() -> None:
+    st.header("Track B · MV3 cancer spheroid digital twin")
+    st.caption(
+        "Sequential Cancer Spheroid Invasion Digital Twin (CSIDT). It estimates the "
+        "current phenotype and supported invasion parameters from revealed image frames, "
+        "then updates its future forecast. Radii are image-derived pixels, not cell density."
+    )
+    if not DATA_ROOT.exists():
+        st.info(
+            "The verified MV3 image archive is not present in this checkout. From the "
+            "repository root run python scripts/download_datasets.py a549_mv3 "
+            "(approximately 0.85 GB, CC BY 4.0), then reopen this tab."
+        )
+        return
+
+    c1, c2 = st.columns(2)
+    condition = c1.selectbox(
+        "Experimental condition",
+        list(sp.CONDITIONS),
+        format_func=lambda key: {
+            "control": "Control",
+            "mmp_inhibitor": "MMP inhibitor",
+            "tgf_beta": "TGF-β",
+        }[key],
+        key="track_b_condition",
+    )
+    condition_dir = DATA_ROOT / sp.CONDITIONS[condition]
+    if not condition_dir.exists():
+        st.warning(f"No extracted MV3 images were found for condition: {condition}.")
+        return
+    names = sp.list_spheroids(DATA_ROOT, condition)
+    if not names:
+        st.warning("No spheroid folders were found in this condition.")
+        return
+    spheroid = c2.selectbox("Target spheroid", names, key="track_b_spheroid")
+
+    observations, qc_info = _extract_observations(str(DATA_ROOT), condition, spheroid)
+    if not qc_info.usable_for_twin:
+        st.error(
+            f"This series failed the image QC gate: {qc_info.category}: {qc_info.reason}"
+        )
+        return
+    if len(observations) < 3:
+        st.warning("At least three usable frames are required for sequential inference.")
+        return
+
+    t_h = np.asarray([o.t_h for o in observations], dtype=float)
+    r_core = np.asarray([o.r_core_px for o in observations], dtype=float)
+    r_extent = np.asarray([o.r_extent90_px for o in observations], dtype=float)
+    sigma_core = np.asarray([o.sigma_core_px for o in observations], dtype=float)
+    sigma_extent = np.asarray([o.sigma_extent_px for o in observations], dtype=float)
+    extent_censored = np.asarray([o.extent_censored for o in observations], dtype=bool)
+
+    origins = [k for k in ORIGINS if 1 <= k < len(t_h) - 1]
+    if not origins:
+        st.warning("The selected series is too short for the registered forecast origins.")
+        return
+    origin = st.selectbox(
+        "Current observation origin",
+        origins,
+        index=min(2, len(origins) - 1),
+        format_func=lambda k: f"{t_h[k]:.0f} h ({k + 1} revealed frames)",
+        key="track_b_origin",
+    )
+    seed = int(
+        st.number_input(
+            "Inference seed",
+            min_value=0,
+            max_value=9999,
+            value=7,
+            step=1,
+            key="track_b_seed",
+        )
+    )
+
+    try:
+        (
+            prior_mean,
+            prior_sd,
+            tau_prior_mean,
+            tau_prior_sd,
+            has_tau,
+            dis_prior,
+            training_ids,
+            rejected,
+            batch_confounded,
+            prior_limitation,
+        ) = _fit_csidt_population_prior(str(DATA_ROOT), condition, spheroid)
+    except ValueError as exc:
+        st.error(str(exc))
+        return
+
+    signature = ("phase13_csidt", condition, spheroid, int(origin), seed)
+    if st.button("Run sequential CSIDT", type="primary", key="track_b_run"):
+        with st.spinner("Updating the phenotype posterior from revealed images..."):
+            twin = CancerSpheroidTwin(
+                t_h,
+                r_core,
+                r_extent,
+                sigma_core_px=sigma_core,
+                sigma_extent_px=sigma_extent,
+                extent_censored=extent_censored,
+                prior_mean=prior_mean,
+                prior_sd=prior_sd,
+                tau_prior_mean=tau_prior_mean,
+                tau_prior_sd=tau_prior_sd,
+                prefer_decel_prior=has_tau,
+                dis_prior=dis_prior,
+                calibrated=False,
+                use_hybrid_regime=True,
+                n_posterior_draws=200,
+                seed=seed,
+            )
+            record = None
+            for frame in range(1, int(origin) + 1):
+                record = twin.step(frame)
+            st.session_state["track_b_result"] = {
+                "signature": signature,
+                "record": record,
+                "history": list(twin.history),
+                "feedback_scores": list(twin.feedback_scores),
+                "prior_mean": prior_mean.tolist(),
+                "prior_sd": prior_sd.tolist(),
+                "tau_prior_mean": tau_prior_mean,
+                "tau_prior_sd": tau_prior_sd,
+                "has_tau": has_tau,
+                "training_ids": training_ids,
+                "rejected": rejected,
+                "batch_confounded": batch_confounded,
+                "prior_limitation": prior_limitation,
+                "observations": [o.to_dict() for o in observations[: int(origin) + 1]],
+                "qc": {
+                    "category": qc_info.category,
+                    "usable_for_twin": qc_info.usable_for_twin,
+                    "reason": qc_info.reason,
+                    "edge_clipped_frames": qc_info.edge_clipped_frames,
+                },
+                "origin": int(origin),
+            }
+
+    saved = st.session_state.get("track_b_result")
+    if saved is None or saved["signature"] != signature:
+        st.caption(
+            f"Target: {len(observations)} hourly images; {len(training_ids)} other "
+            "quality-controlled spheroids are used to estimate the condition prior."
+        )
+        return
+
+    record = saved["record"]
+    k_sel = int(saved["origin"])
+    st.subheader("Observed phenotype and image QC")
+    frames, _ = _load_frames(str(DATA_ROOT), condition, spheroid)
+    tex_mask = sp.textured(frames[k_sel])
+    core_mask = sp.occupied_mask(frames[k_sel])
+    overlay = np.stack([frames[k_sel]] * 3, axis=-1)
+    overlay[tex_mask, 1] = np.clip(
+        overlay[tex_mask, 1].astype(int) + 45, 0, 255
+    ).astype(np.uint8)
+    overlay[core_mask, 0] = np.clip(
+        overlay[core_mask, 0].astype(int) + 60, 0, 255
+    ).astype(np.uint8)
+    st.image(
+        overlay,
+        caption=(
+            f"Frame {k_sel} ({t_h[k_sel]:.0f} h) — red: connected core, green: "
+            f"texture extent; QC: {qc_info.category}"
+        ),
+        use_container_width=True,
+    )
+    observed_df = pd.DataFrame(
+        {
+            "Core radius (px)": r_core[: k_sel + 1],
+            "Extent radius (px)": r_extent[: k_sel + 1],
+            "Normalized core radius": r_core[: k_sel + 1] / r_core[0],
+            "Normalized extent radius": r_extent[: k_sel + 1] / r_extent[0],
+        },
+        index=pd.Index(t_h[: k_sel + 1], name="time_h"),
+    )
+    st.line_chart(observed_df)
+
+    st.subheader("Current digital-twin state and parameter estimates")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Phenotype regime", record["regime"])
+    c2.metric(
+        "Initial effective rate v₀ (h⁻¹)",
+        f"{record['v0_per_h']:.4f}" if record["v0_identifiable"] else "not identified",
+    )
+    c3.metric("Current core radius (px)", f"{r_core[k_sel]:.1f}")
+    c4.metric("Current extent radius (px)", f"{r_extent[k_sel]:.1f}")
+
+    tau_status = (
+        "DATA_IDENTIFIED"
+        if record["tau_identifiable"]
+        else ("PRIOR_SUPPORTED" if record["prior_supported_tau"] else "UNIDENTIFIABLE")
+    )
+    parameter_rows = [
+        {
+            "Parameter": "v₀",
+            "Estimate": f"{record['v0_per_h']:.5g}" if record["v0_identifiable"] else "—",
+            "Unit": "h⁻¹",
+            "Status": "DATA_IDENTIFIED" if record["v0_identifiable"] else "UNIDENTIFIABLE",
+        },
+        {
+            "Parameter": "t₀",
+            "Estimate": f"{record['t0_h']:.4g}",
+            "Unit": "h",
+            "Status": "conditional onset fit",
+        },
+        {
+            "Parameter": "τ_dec",
+            "Estimate": (
+                f"{record['tau_dec_h']:.4g}"
+                if record["tau_identifiable"]
+                else ("prior-supported" if record["prior_supported_tau"] else "—")
+            ),
+            "Unit": "h",
+            "Status": tau_status,
+        },
+        {
+            "Parameter": "t₁₀",
+            "Estimate": (
+                f"{record['t10_h']:.4g}" if not record["t10_censored"] else "right-censored"
+            ),
+            "Unit": "h",
+            "Status": "DERIVED" if not record["t10_censored"] else "RIGHT_CENSORED",
+        },
+        {
+            "Parameter": "k_dis",
+            "Estimate": (
+                f"{record['k_dis_per_h']:.4g}" if record["dis_identifiable"] else "—"
+            ),
+            "Unit": "h⁻¹",
+            "Status": (
+                "DATA_IDENTIFIED"
+                if record["dis_identifiable"]
+                else ("UNIDENTIFIABLE" if record["regime"] == "disintegrating" else "NOT_APPLICABLE")
+            ),
+        },
+        {
+            "Parameter": "ρ_floor",
+            "Estimate": (
+                f"{record['rho_floor']:.4g}" if record["dis_identifiable"] else "—"
+            ),
+            "Unit": "dimensionless",
+            "Status": (
+                "DATA_IDENTIFIED"
+                if record["dis_identifiable"]
+                else ("UNIDENTIFIABLE" if record["regime"] == "disintegrating" else "NOT_APPLICABLE")
+            ),
+        },
+    ]
+    st.dataframe(pd.DataFrame(parameter_rows), use_container_width=True, hide_index=True)
+    st.caption(
+        "Parameter estimates are conditional on the selected effective phenotype model. "
+        "Only data-identified values are presented as directly supported by the revealed "
+        "frames. Prior-supported and unidentifiable parameters are labelled explicitly."
+    )
+
+    st.subheader("Front-radius forecast")
+    if record["future_t_h"]:
+        forecast_df = pd.DataFrame(
+            {
+                "Core normalized forecast": record["rho_core_mean"],
+                "Raw interval lower": record["raw_rho_core_lo90"],
+                "Raw interval upper": record["raw_rho_core_hi90"],
+                "Extent normalized forecast": record["rho_extent_mean"],
+            },
+            index=pd.Index(record["future_t_h"], name="future_time_h"),
+        )
+        st.line_chart(forecast_df)
+        st.caption(
+            "Intervals are raw model-based uncertainty intervals, not calibrated "
+            "90% coverage guarantees. Independent calibration spheroids are insufficient "
+            "for a distribution-free 90% conformal claim in the current dataset."
+        )
+    else:
+        st.info("No unrevealed frames remain after this observation origin.")
+
+    if saved["history"]:
+        history_df = pd.DataFrame(
+            [
+                {
+                    "time_h": item["origin_t_h"],
+                    "v0 (h⁻¹)": item["v0_per_h"],
+                    "t0 (h)": item["t0_h"],
+                    "tau_dec (h)": item["tau_dec_h"],
+                }
+                for item in saved["history"]
+            ]
+        ).set_index("time_h")
+        st.subheader("Sequential parameter updates")
+        st.line_chart(history_df)
+
+    st.caption(
+        f"Population prior uses other spheroids only: {', '.join(training_ids)}. "
+        f"Batch confounded: {batch_confounded}. {prior_limitation}"
+    )
+    if rejected:
+        with st.expander(f"{len(rejected)} QC-rejected training series"):
+            st.write(rejected)
+
+    evaluation_paths = [
+        ROOT / "reports/experiments/phase13/real_evaluation.json",
+        ROOT / "reports/experiments/phase12/real_evaluation.json",
+    ]
+    eval_path = next((path for path in evaluation_paths if path.is_file()), None)
+    if eval_path is not None:
+        ev = json.loads(eval_path.read_text())
+        promo = ev["promotion_decision"]
+        coverage = promo.get(
+            "sequential_csidt_adjusted_coverage90",
+            promo.get("sequential_csidt_cal_coverage90"),
+        )
+        coverage_text = f"{coverage:.1%}" if coverage is not None else "not available"
+        st.markdown(
+            f"**Held-out benchmark (Phase {ev['phase']}, {ev['data_source']}):** "
+            f"strongest baseline {promo['strongest_existing_baseline']} "
+            f"(spheroid RMSE {promo['strongest_baseline_spheroid_rmse']:.4f}) vs "
+            f"sequential_csidt ({promo['sequential_csidt_spheroid_rmse']:.4f}). "
+            f"Adjusted interval coverage: {coverage_text}. "
+            f"Promoted: {promo['promoted']} "
+            f"(default engine: {promo['default_forecast_engine']})."
+        )
+        bench_rows = [
+            {
+                "Method": method,
+                "Spheroid mean RMSE": round(values["spheroid_mean_rmse_rho"], 4),
+                "Short RMSE (1–4 h)": round(values["short_rmse_rho"], 4),
+                "Long RMSE (5–9 h)": round(values["long_rmse_rho"], 4),
+            }
+            for method, values in ev["by_method"].items()
+        ]
+        st.dataframe(pd.DataFrame(bench_rows), use_container_width=True, hide_index=True)
+
+    export_payload = {
+        "model_version": "phase13_csidt",
+        "scope": "retrospective_in_vitro_research_not_clinical",
+        "provenance": {
+            "dataset_id": "a549_mv3_spheroids",
+            "source_doi": "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c",
+            "cell_line": "MV3",
+            "matrix": "collagen 2.4 mg/mL",
+            "treatment": condition,
+            "spheroid": spheroid,
+            "pixel_size_um": None,
+        },
+        "qc": saved["qc"],
+        "prior": {
+            "mean": saved["prior_mean"],
+            "sd": saved["prior_sd"],
+            "tau_prior_mean": saved["tau_prior_mean"],
+            "tau_prior_sd": saved["tau_prior_sd"],
+            "has_tau_prior": saved["has_tau"],
+            "training_spheroids": saved["training_ids"],
+            "batch_confounded": saved["batch_confounded"],
+        },
+        "posterior_and_forecast": record,
+        "sequential_history": saved["history"],
+        "feedback_scores": saved["feedback_scores"],
+        "observations_up_to_origin": saved["observations"],
+    }
+    st.download_button(
+        "Export Phase 13 CSIDT JSON record",
+        data=json.dumps(export_payload, indent=2),
+        file_name=f"csidt_phase13_{condition}_{spheroid}_t{k_sel}h.json",
+        mime="application/json",
+        key="track_b_csidt_export",
+    )
+
+def _render_track_b_legacy_lab() -> None:
     st.header("Track B · MV3 spheroid invasion")
     st.caption(
         "Independent front-radius Twin. Bright-field texture is converted to an "
