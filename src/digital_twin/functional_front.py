@@ -28,7 +28,10 @@ def _validated_series(item: dict, *, name: str) -> tuple[np.ndarray, np.ndarray]
         or np.any(np.diff(times) <= 0)
         or np.any(radii <= 0)
     ):
-        raise ValueError(f"{name} must contain matching finite, positive radii and increasing times")
+        raise ValueError(
+            f"{name} must contain matching finite, positive radii "
+            "and increasing times"
+        )
     return times, radii
 
 
@@ -65,7 +68,10 @@ def functional_population_delta_forecast(
         or np.any(observed_r <= 0)
         or np.any(np.diff(observed_t) <= 0)
     ):
-        raise ValueError("observed target prefix must contain matching finite positive radii and increasing times")
+        raise ValueError(
+            "observed target prefix must contain matching finite positive radii "
+            "and increasing times"
+        )
     if (
         future_t.ndim != 1
         or not np.all(np.isfinite(future_t))
@@ -80,7 +86,11 @@ def functional_population_delta_forecast(
     changes = []
     for index, item in enumerate(items):
         train_t, train_r = _validated_series(item, name=f"training_items[{index}]")
-        if origin_t < train_t[0] or np.any(future_t < train_t[0]) or np.any(future_t > train_t[-1]):
+        if (
+            origin_t < train_t[0]
+            or np.any(future_t < train_t[0])
+            or np.any(future_t > train_t[-1])
+        ):
             raise ValueError("training trajectories must cover the target origin and all forecast times")
         train_rho = train_r / float(train_r[0])
         at_origin = float(np.interp(origin_t, train_t, train_rho))
@@ -143,7 +153,10 @@ def _score_validation_spheroid(
         )
         truth = radius[k + 1 :] / r0
         if prediction.shape != truth.shape:
-            raise RuntimeError("functional blend prediction and validation truth have different shapes")
+            raise RuntimeError(
+                "functional blend prediction and validation truth "
+                "have different shapes"
+            )
         squared_errors.extend(np.square(prediction - truth).tolist())
 
     if not squared_errors:
@@ -165,7 +178,10 @@ def select_functional_front_blend_weight(
     """
     items = list(training_items)
     if len(items) < 3:
-        raise ValueError("nested functional selection requires at least three outer-training spheroids")
+        raise ValueError(
+            "nested functional selection requires at least three "
+            "outer-training spheroids"
+        )
     origin_indices = tuple(int(k) for k in origins)
     if not origin_indices:
         raise ValueError("at least one chronological forecast origin is required")
