@@ -361,17 +361,41 @@ def render_track_b_lab() -> None:
         if record["tau_identifiable"]
         else ("PRIOR_SUPPORTED" if record["prior_supported_tau"] else "UNIDENTIFIABLE")
     )
+    parameter_sd = np.asarray(record.get("param_sd", []), dtype=float)
+    v0_interval = "not identified"
+    t0_interval = "not available"
+    tau_interval = "not identified"
+    if parameter_sd.size >= 2 and np.all(np.isfinite(parameter_sd[:2])):
+        v0_lo = np.exp(record["log_v0"] - 1.6448536 * parameter_sd[0])
+        v0_hi = np.exp(record["log_v0"] + 1.6448536 * parameter_sd[0])
+        t0_lo = max(0.0, record["t0_h"] - 1.6448536 * parameter_sd[1])
+        t0_hi = record["t0_h"] + 1.6448536 * parameter_sd[1]
+        if record["v0_identifiable"]:
+            v0_interval = f"[{v0_lo:.4g}, {v0_hi:.4g}]"
+        t0_interval = f"[{t0_lo:.4g}, {t0_hi:.4g}]"
+    if (
+        record["log_tau_dec"] is not None
+        and parameter_sd.size >= 3
+        and np.isfinite(parameter_sd[2])
+    ):
+        tau_lo = np.exp(record["log_tau_dec"] - 1.6448536 * parameter_sd[2])
+        tau_hi = np.exp(record["log_tau_dec"] + 1.6448536 * parameter_sd[2])
+        if record["tau_identifiable"] or record["prior_supported_tau"]:
+            tau_interval = f"[{tau_lo:.4g}, {tau_hi:.4g}]"
+
     parameter_rows = [
         {
             "Parameter": "v₀",
             "Estimate": f"{record['v0_per_h']:.5g}" if record["v0_identifiable"] else "—",
             "Unit": "h⁻¹",
+            "Approx. local 90% interval": v0_interval,
             "Status": "DATA_IDENTIFIED" if record["v0_identifiable"] else "UNIDENTIFIABLE",
         },
         {
             "Parameter": "t₀",
             "Estimate": f"{record['t0_h']:.4g}",
             "Unit": "h",
+            "Approx. local 90% interval": t0_interval,
             "Status": "conditional onset fit",
         },
         {
@@ -382,6 +406,7 @@ def render_track_b_lab() -> None:
                 else ("prior-supported" if record["prior_supported_tau"] else "—")
             ),
             "Unit": "h",
+            "Approx. local 90% interval": tau_interval,
             "Status": tau_status,
         },
         {
@@ -398,6 +423,7 @@ def render_track_b_lab() -> None:
                 f"{record['k_dis_per_h']:.4g}" if record["dis_identifiable"] else "—"
             ),
             "Unit": "h⁻¹",
+            "Approx. local 90% interval": "not available",
             "Status": (
                 "DATA_IDENTIFIED"
                 if record["dis_identifiable"]
@@ -414,6 +440,7 @@ def render_track_b_lab() -> None:
                 f"{record['rho_floor']:.4g}" if record["dis_identifiable"] else "—"
             ),
             "Unit": "dimensionless",
+            "Approx. local 90% interval": "not available",
             "Status": (
                 "DATA_IDENTIFIED"
                 if record["dis_identifiable"]
@@ -427,9 +454,10 @@ def render_track_b_lab() -> None:
     ]
     st.dataframe(pd.DataFrame(parameter_rows), use_container_width=True, hide_index=True)
     st.caption(
-        "Parameter estimates are conditional on the selected effective phenotype model. "
-        "Only data-identified values are presented as directly supported by the revealed "
-        "frames. Prior-supported and unidentifiable parameters are labelled explicitly."
+        "Parameter intervals are local Gaussian approximations from the fitted parameter "
+        "covariance, not experiment-level calibrated intervals. Estimates are conditional on "
+        "the selected phenotype model; prior-supported and unidentifiable parameters are "
+        "labelled explicitly."
     )
 
     st.subheader("Front-radius forecast")
