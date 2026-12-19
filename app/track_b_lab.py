@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from digital_twin.adaptive_front import AdaptiveDeceleratingTwin
 from digital_twin.data import spheroids as sp
 from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_condition_response
 from digital_twin.spheroid_twin import (
@@ -170,6 +171,40 @@ def _fit_csidt_population_prior(root: str, condition: str, target: str):
         population.batch_confounded,
         population.limitation_note,
     )
+
+
+@st.cache_data(show_spinner=False)
+def _fit_adaptive_front_prior(root: str, condition: str, target: str):
+    """Fit decelerating-front population parameters from other same-condition spheroids."""
+    fitted = []
+    accepted = []
+    rejected = {}
+    for name in sp.list_spheroids(root, condition):
+        if name == target:
+            continue
+        observations, qc = _extract_observations(root, condition, name)
+        if not qc.usable_for_twin:
+            rejected[name] = f"{qc.category}: {qc.reason}"
+            continue
+        t_h = np.asarray([o.t_h for o in observations], dtype=float)
+        r_core = np.asarray([o.r_core_px for o in observations], dtype=float)
+        fitted.append(fit_curve(r_core, t_h, model="decelerating"))
+        accepted.append(name)
+    if len(fitted) < 2:
+        raise ValueError(
+            f"Only {len(fitted)} other spheroids passed QC; at least two are required "
+            "for the adaptive decelerating population prior."
+        )
+    values = np.stack(fitted)
+    mean = values.mean(axis=0)
+    empirical = np.cov(values, rowvar=False, ddof=1)
+    diagonal = np.diag(np.maximum(np.diag(empirical), np.array([0.20, 0.35]) ** 2))
+    covariance = 0.5 * empirical + 0.5 * diagonal
+    covariance += np.diag(
+        np.maximum(np.array([0.20, 0.35]) ** 2 - np.diag(covariance), 0.0)
+    )
+    sd = np.sqrt(np.diag(covariance))
+    return mean, sd, covariance, accepted, rejected
 
 
 def render_track_b_lab() -> None:
