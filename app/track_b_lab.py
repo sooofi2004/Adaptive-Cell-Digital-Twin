@@ -24,12 +24,6 @@ from digital_twin.functional_front import (
     select_functional_front_blend_weight,
 )
 from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_condition_response
-from digital_twin.texture_occupancy import (
-    TEXTURE_FORECAST_METHODS,
-    forecast_texture_occupancy,
-    measure_texture_occupancy,
-    select_texture_forecast_method,
-)
 from digital_twin.spheroid_twin import (
     MODELS,
     CancerSpheroidTwin,
@@ -38,6 +32,12 @@ from digital_twin.spheroid_twin import (
     fit_curve,
     fit_hybrid_phenotype,
     run_replay,
+)
+from digital_twin.texture_occupancy import (
+    TEXTURE_FORECAST_METHODS,
+    forecast_texture_occupancy,
+    measure_texture_occupancy,
+    select_texture_forecast_method,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
