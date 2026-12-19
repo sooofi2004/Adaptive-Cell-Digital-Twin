@@ -865,7 +865,7 @@ def render_track_b_lab() -> None:
             texture_settings, texture_items, texture_rejected = (
                 _select_texture_forecast_settings(str(DATA_ROOT), condition, spheroid)
             )
-            target_texture, target_texture_t = _texture_occupancy_series(
+            target_texture, _ = _texture_occupancy_series(
                 str(DATA_ROOT), condition, spheroid
             )
             target_fraction = np.asarray(target_texture["fraction"], dtype=float)
