@@ -9,6 +9,7 @@ from digital_twin.adaptive_front import (
     AdaptiveDeceleratingTwin,
     decelerating_radius,
     fit_adaptive_decelerating_parameters,
+    interval_front_velocity,
 )
 
 
@@ -211,3 +212,30 @@ def test_nested_selector_uses_training_only_spheroids_and_returns_registered_gri
     assert selected["selected_prior_temperature"] in {0.5, 1.0}
     assert selected["selected_adaptive_weight"] in {0.0, 1.0}
     assert np.isfinite(selected["selected_inner_cv_spheroid_mean_rmse"])
+
+
+
+def test_interval_front_velocity_derives_signed_pixel_and_normalized_rates():
+    times = np.array([4.0, 5.0, 7.0])
+    rho = np.array([1.2, 1.25, 1.21])
+    result = interval_front_velocity(times, rho, initial_radius_px=80.0)
+    assert result["interval_midpoint_h"] == pytest.approx([4.5, 6.0])
+    assert result["speed_norm_per_h"] == pytest.approx([0.05, -0.02])
+    assert result["speed_px_per_h"] == pytest.approx([4.0, -1.6])
+
+
+@pytest.mark.parametrize(
+    ("times", "rho", "radius_px"),
+    [
+        ([0.0], [1.0], 80.0),
+        ([0.0, 0.0], [1.0, 1.1], 80.0),
+        ([0.0, 1.0], [1.0], 80.0),
+        ([0.0, 1.0], [1.0, 1.1], 0.0),
+        ([0.0, 1.0], [1.0, 0.0], 80.0),
+    ],
+)
+def test_interval_front_velocity_rejects_invalid_inputs(times, rho, radius_px):
+    with pytest.raises(ValueError):
+        interval_front_velocity(
+            np.asarray(times), np.asarray(rho), initial_radius_px=radius_px
+        )
