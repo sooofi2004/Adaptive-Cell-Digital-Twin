@@ -159,6 +159,30 @@ def test_onset_and_hybrid_phenotype_recovery_and_identifiability():
     assert hyb_fit.dis_identifiable is True
     assert hyb_fit.rho_floor is not None and abs(hyb_fit.rho_floor - 0.25) < 0.05
 
+    # A single noisy low frame is insufficient evidence for a disintegration regime.
+    rho_single_dip = np.concatenate(
+        [1.0 + 0.025 * np.arange(10), [1.02, 1.18, 1.17, 1.16, 1.15, 1.14]]
+    )
+    single_dip_fit = fit_hybrid_phenotype(
+        np.arange(rho_single_dip.size, dtype=float),
+        rho_single_dip,
+        np.full_like(rho_single_dip, 0.01),
+    )
+    assert single_dip_fit.regime != "disintegrating"
+
+    # A true abrupt collapse that remains low is a transition, even if the
+    # contraction speed itself cannot be identified from a plateau.
+    rho_persistent_step = np.concatenate(
+        [1.0 + 0.025 * np.arange(10), np.full(6, 1.02)]
+    )
+    persistent_step_fit = fit_hybrid_phenotype(
+        np.arange(rho_persistent_step.size, dtype=float),
+        rho_persistent_step,
+        np.full_like(rho_persistent_step, 0.01),
+    )
+    assert persistent_step_fit.regime == "disintegrating"
+    assert persistent_step_fit.dis_identifiable is False
+
     # Flat / zero-invasion series must be marked v0_identifiable=False
     rho_flat = np.ones_like(t) + np.random.default_rng(0).normal(0, 0.002, t.size)
     fit_flat = fit_onset_model(t, rho_flat, np.full_like(t, 0.02), horizon_h=25.0)
@@ -229,7 +253,12 @@ def test_cancer_spheroid_twin_no_future_leakage_and_calibration():
     )
     assert cal["n_calibration_spheroids"] == 3
     assert cal["sufficient_for_90_conformal"] is False
-    assert cal["conformal_scale"] >= 1.0
+    assert cal["conformal_scale"] == 1.0
+    assert cal["calibration_status"] == (
+        "cross_fitted_discrepancy_only_insufficient_spheroids"
+    )
+    assert cal["priors_cross_fitted"] is False
+    assert cal["discrepancy_scores_cross_fitted"] is True
 
 
 def test_reconciled_phase11_and_phase12_report_consistency():
@@ -286,3 +315,107 @@ def test_track_b_lab_renders_headless_when_mv3_present():
     assert not at.exception, at.exception
     assert any("Front-radius forecast" in item.value for item in at.subheader)
     assert any(b.key == "track_b_csidt_export" for b in at.download_button)
+
+    next(b for b in at.button if b.key == "track_b_adaptive_run").click()
+    at.run(timeout=120)
+    assert not at.exception, at.exception
+    assert any(
+        "Data-adaptive decelerating parameter twin" in item.value
+        for item in at.subheader
+    )
+    assert any(b.key == "track_b_adaptive_export" for b in at.download_button)
+
+    next(b for b in at.button if b.key == "track_b_functional_run").click()
+    at.run(timeout=120)
+    assert not at.exception, at.exception
+    assert any(
+        "Condition-aware functional trajectory Twin" in item.value
+        for item in at.subheader
+    )
+    assert any(b.key == "track_b_functional_export" for b in at.download_button)
+
+
+def test_cross_fitted_calibration_uses_distinct_leave_one_spheroid_out_priors(monkeypatch):
+    import digital_twin.spheroid_twin as twin_module
+
+    original = twin_module.CancerSpheroidTwin
+    observed_priors = []
+
+    class RecordingTwin(original):
+        def __init__(self, *args, **kwargs):
+            observed_priors.append(tuple(np.asarray(kwargs["prior_mean"], dtype=float)))
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(twin_module, "CancerSpheroidTwin", RecordingTwin)
+    t = np.arange(14, dtype=float)
+    rho = onset_linear_rho(t, np.log(0.04), 2.0)
+    items = [
+        {
+            "condition": "control",
+            "spheroid": f"S{i}",
+            "t_h": t,
+            "r_core_px": 80.0 * rho * (1.0 + 0.01 * i),
+            "r_extent_px": 95.0 * rho,
+        }
+        for i in range(3)
+    ]
+    priors = {
+        f"control/S{i}": {
+            "prior_mean": np.array([-3.0 + 0.2 * i, 2.0]),
+            "prior_sd": np.array([1.5, 6.0]),
+            "tau_prior_mean": None,
+            "tau_prior_sd": 1.5,
+            "prefer_decel_prior": False,
+            "dis_prior": None,
+        }
+        for i in range(3)
+    }
+    result = twin_module.calibrate_spheroid_uncertainty(
+        items,
+        [4, 8],
+        prior_mean=np.array([-3.5, 3.0]),
+        prior_sd=np.array([1.5, 6.0]),
+        prior_by_spheroid=priors,
+    )
+
+    assert result["priors_cross_fitted"] is True
+    assert len(observed_priors) == 2 * len(items)
+    for expected in [tuple(priors[f"control/S{i}"]["prior_mean"]) for i in range(3)]:
+        assert observed_priors.count(expected) == 2
+
+
+def test_spheroid_block_conformal_scale_uses_finite_sample_order_statistic():
+    from digital_twin.spheroid_twin import _spheroid_block_conformal_scale
+
+    scale_small, sufficient_small, rank_small = _spheroid_block_conformal_scale(
+        [1.0, 2.0, 3.0, 4.0]
+    )
+    assert scale_small == 1.0
+    assert sufficient_small is False
+    assert rank_small is None
+
+    scores = np.arange(1.0, 11.0)
+    scale, sufficient, rank = _spheroid_block_conformal_scale(scores)
+    assert sufficient is True
+    assert rank == 10
+    assert scale == 10.0
+
+
+def test_cross_fitted_calibration_rejects_missing_spheroid_prior():
+    t = np.arange(8, dtype=float)
+    rho = onset_linear_rho(t, np.log(0.04), 1.0)
+    item = {
+        "condition": "control",
+        "spheroid": "S1",
+        "t_h": t,
+        "r_core_px": 80.0 * rho,
+        "r_extent_px": 95.0 * rho,
+    }
+    with pytest.raises(ValueError, match="missing"):
+        calibrate_spheroid_uncertainty(
+            [item],
+            [3],
+            prior_mean=np.array([-3.5, 3.0]),
+            prior_sd=np.array([1.5, 6.0]),
+            prior_by_spheroid={},
+        )

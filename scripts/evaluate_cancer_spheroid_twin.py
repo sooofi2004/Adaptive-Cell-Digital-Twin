@@ -578,8 +578,14 @@ def _aggregate_metrics(
     return out
 
 
-def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
-    """Run strict outer leave-one-spheroid-out evaluation across all 10 baselines."""
+def run_real_evaluation(
+    cfg: dict, out_dir: Path, synthetic_summary: dict | None = None
+) -> dict:
+    """Run strict outer leave-one-spheroid-out evaluation across all baselines.
+
+    Calibration priors are cross-fitted: every inner calibration spheroid is
+    excluded from the condition-prior fit used to predict its own residuals.
+    """
     usable_map, all_qc, data_source = _load_real_series_and_qc(cfg)
     origins = [int(o) for o in cfg["evaluation"]["origins_frames"]]
     short_h = set(cfg["evaluation"]["horizons_h"]["short"])
@@ -634,7 +640,38 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         lk_p, lk_sd, fl_p, fl_sd, has_dis = cond_model.prior_disintegration_for_treatment(cond)
         dis_prior = (lk_p, lk_sd, fl_p, fl_sd) if has_dis else None
 
-        # Training-only inner uncertainty calibration (same-condition training spheroids)
+        # Cross-fit a distinct condition prior for every calibration spheroid.
+        # The calibration spheroid is excluded from all population summaries used
+        # to predict its own residuals; the outer test spheroid is already absent
+        # from train_keys and therefore remains excluded from every inner fit.
+        calibration_priors = {}
+        for calibration_key in same_cond_keys:
+            inner_train_keys = [key for key in train_keys if key != calibration_key]
+            inner_model = fit_condition_response(
+                [fit_summaries[key] for key in inner_train_keys],
+                ridge_alpha=cfg["hierarchical"]["ridge_alpha"],
+            )
+            inner_mean, inner_sd = inner_model.prior_for_treatment(cond)
+            inner_tau_mean, inner_tau_sd, inner_has_tau = inner_model.prior_tau_for_treatment(
+                cond
+            )
+            inner_lk, inner_lk_sd, inner_floor, inner_floor_sd, inner_has_dis = (
+                inner_model.prior_disintegration_for_treatment(cond)
+            )
+            calibration_priors[f"{calibration_key[0]}/{calibration_key[1]}"] = {
+                "prior_mean": inner_mean,
+                "prior_sd": inner_sd,
+                "tau_prior_mean": inner_tau_mean if inner_has_tau else None,
+                "tau_prior_sd": inner_tau_sd,
+                "prefer_decel_prior": inner_has_tau,
+                "dis_prior": (
+                    (inner_lk, inner_lk_sd, inner_floor, inner_floor_sd)
+                    if inner_has_dis
+                    else None
+                ),
+            }
+
+        # Cross-fitted inner uncertainty calibration at the biological-spheroid level.
         cal_info = calibrate_spheroid_uncertainty(
             [usable_map[k] for k in same_cond_keys],
             origins,
@@ -645,6 +682,7 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             prefer_decel_prior=has_tau,
             dis_prior=dis_prior,
             seed=cfg["protocol"]["seeds"][0],
+            prior_by_spheroid=calibration_priors,
         )
         calibration_records.append({"held_out": f"{cond}/{sid}", **cal_info})
 
@@ -674,11 +712,12 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             dis_prior=dis_prior,
             discrepancy_sd_by_horizon=cal_info["discrepancy_sd_by_horizon"],
             conformal_scale=cal_info["conformal_scale"],
-            calibrated=True,
+            calibrated=bool(cal_info["sufficient_for_90_conformal"]),
             use_hybrid_regime=True,
             n_posterior_draws=cfg["kinetics"]["n_posterior_draws"],
             seed=cfg["protocol"]["seeds"][0],
         )
+        twin.calibration_status = str(cal_info["calibration_status"])
 
         for k0 in origins:
             if k0 >= t.size - 1:
@@ -690,11 +729,28 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
                     "spheroid": sid,
                     "origin_frame": k0,
                     "regime": twin_rec["regime"],
+                    "selected_model": twin_rec["selected_model"],
+                    "log_v0": twin_rec["log_v0"],
+                    "v0_per_h": twin_rec["v0_per_h"],
+                    "t0_h": twin_rec["t0_h"],
+                    "log_tau_dec": twin_rec["log_tau_dec"],
+                    "tau_dec_h": twin_rec["tau_dec_h"],
+                    "t10_h": twin_rec["t10_h"],
+                    "t10_censored": twin_rec["t10_censored"],
+                    "t10_status": twin_rec["t10_status"],
+                    "param_sd": twin_rec["param_sd"],
+                    "param_corr": twin_rec["param_corr"],
+                    "at_bound": twin_rec["at_bound"],
+                    "condition_number": twin_rec["condition_number"],
                     "v0_identifiable": twin_rec["v0_identifiable"],
                     "tau_identifiable": twin_rec["tau_identifiable"],
                     "prior_supported_tau": twin_rec["prior_supported_tau"],
+                    "t_disintegrate_h": twin_rec["t_disintegrate_h"],
+                    "log_k_dis": twin_rec["log_k_dis"],
+                    "k_dis_per_h": twin_rec["k_dis_per_h"],
+                    "rho_floor": twin_rec["rho_floor"],
+                    "dis_param_sd": twin_rec["dis_param_sd"],
                     "dis_identifiable": twin_rec["dis_identifiable"],
-                    "t10_censored": twin_rec["t10_censored"],
                 }
             )
             t_fut = t[k0 + 1 :]
@@ -869,15 +925,75 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         else:
             excluded_by_cond[cond] += 1
 
-    # Explicit promotion check against strongest existing baseline (excluding new methods)
+    # Explicit promotion check against the strongest pre-existing baseline.
+    # Do not silently ignore the synthetic-recovery or calibration requirements.
     baseline_only = [m for m in methods if m not in ("hybrid_regime", "sequential_csidt")]
     strongest_baseline = min(baseline_only, key=lambda m: by_method[m]["spheroid_mean_rmse_rho"])
     csidt_stats = by_method["sequential_csidt"]
     strongest_stats = by_method[strongest_baseline]
     cov_lo, cov_hi = cfg["evaluation"]["promotion_rule"]["require_coverage90_between"]
-    promoted = bool(
+    rmse_better = bool(
         csidt_stats["spheroid_mean_rmse_rho"] < strongest_stats["spheroid_mean_rmse_rho"]
-        and cov_lo <= csidt_stats["cal_coverage90"] <= cov_hi
+    )
+    calibration_sufficient = all(
+        c["sufficient_for_90_conformal"] for c in calibration_records
+    )
+    coverage_supported = bool(
+        calibration_sufficient and cov_lo <= csidt_stats["cal_coverage90"] <= cov_hi
+    )
+
+    # Use the synthetic run from this invocation, or a separately saved result.
+    if synthetic_summary is None:
+        synthetic_path = out_dir / "synthetic_recovery.json"
+        if synthetic_path.is_file():
+            synthetic_summary = json.loads(synthetic_path.read_text())
+    recovery_cfg = cfg["evaluation"]["promotion_rule"].get("synthetic_recovery", {})
+    recovery_fields = {
+        "linear_v0_rmse": (
+            "identifiable_linear_v0_rmse",
+            float(recovery_cfg.get("max_identifiable_linear_v0_rmse", 0.01)),
+        ),
+        "decelerating_v0_rmse": (
+            "identifiable_decel_v0_rmse",
+            float(recovery_cfg.get("max_identifiable_decel_v0_rmse", 0.01)),
+        ),
+    }
+    recovery_checks = {}
+    if synthetic_summary is not None:
+        for label, (field, limit) in recovery_fields.items():
+            value = synthetic_summary.get(field)
+            recovery_checks[label] = bool(
+                value is not None and np.isfinite(value) and float(value) <= limit
+            )
+        non_id_rate = synthetic_summary.get("non_identifiable_flagged_rate")
+        dis_rate = synthetic_summary.get("core_disintegration_detected_rate")
+        recovery_checks["non_identifiable_detection"] = bool(
+            non_id_rate is not None
+            and np.isfinite(non_id_rate)
+            and float(non_id_rate)
+            >= float(recovery_cfg.get("min_non_identifiable_flagged_rate", 0.95))
+        )
+        recovery_checks["disintegration_detection"] = bool(
+            dis_rate is not None
+            and np.isfinite(dis_rate)
+            and float(dis_rate)
+            >= float(recovery_cfg.get("min_disintegration_detection_rate", 0.90))
+        )
+    else:
+        recovery_checks = {
+            "linear_v0_rmse": False,
+            "decelerating_v0_rmse": False,
+            "non_identifiable_detection": False,
+            "disintegration_detection": False,
+        }
+    synthetic_recovery_pass = all(recovery_checks.values())
+    require_synthetic = bool(
+        cfg["evaluation"]["promotion_rule"].get("require_synthetic_recovery_pass", True)
+    )
+    promoted = bool(
+        rmse_better
+        and coverage_supported
+        and (synthetic_recovery_pass or not require_synthetic)
     )
 
     full_cond_model = fit_condition_response(
@@ -899,6 +1015,7 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         "by_condition_method": by_condition_method,
         "by_origin_method": by_origin_method,
         "by_spheroid": by_spheroid,
+        "parameter_estimates_by_spheroid_and_origin": twin_origin_diagnostics,
         "identifiability_summary": {
             "n_origin_evals": len(twin_origin_diagnostics),
             "v0_identifiable_rate": float(
@@ -933,8 +1050,13 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             "min_n_calibration_spheroids": int(
                 min(c["n_calibration_spheroids"] for c in calibration_records)
             ),
-            "sufficient_for_90_conformal": all(
-                c["sufficient_for_90_conformal"] for c in calibration_records
+            "sufficient_for_90_conformal": calibration_sufficient,
+            "n_folds_with_sufficient_calibration": int(
+                sum(c["sufficient_for_90_conformal"] for c in calibration_records)
+            ),
+            "all_priors_cross_fitted": all(c["priors_cross_fitted"] for c in calibration_records),
+            "all_discrepancy_scores_cross_fitted": all(
+                c["discrepancy_scores_cross_fitted"] for c in calibration_records
             ),
         },
         "promotion_decision": {
@@ -942,7 +1064,12 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
             "strongest_baseline_spheroid_rmse": strongest_stats["spheroid_mean_rmse_rho"],
             "sequential_csidt_spheroid_rmse": csidt_stats["spheroid_mean_rmse_rho"],
             "sequential_csidt_raw_coverage90": csidt_stats["raw_coverage90"],
-            "sequential_csidt_cal_coverage90": csidt_stats["cal_coverage90"],
+            "sequential_csidt_adjusted_coverage90": csidt_stats["cal_coverage90"],
+            "rmse_better_than_strongest_baseline": rmse_better,
+            "calibration_sufficient_for_90": calibration_sufficient,
+            "coverage_supported": coverage_supported,
+            "synthetic_recovery_pass": synthetic_recovery_pass,
+            "synthetic_recovery_checks": recovery_checks,
             "promoted": promoted,
             "default_forecast_engine": "sequential_csidt" if promoted else strongest_baseline,
         },
@@ -954,6 +1081,11 @@ def run_real_evaluation(cfg: dict, out_dir: Path) -> dict:
         w = csv.DictWriter(f, fieldnames=list(per_eval_rows[0].keys()))
         w.writeheader()
         w.writerows(per_eval_rows)
+    with (out_dir / "parameter_estimates_by_spheroid.csv").open("w", newline="") as f:
+        parameter_rows = twin_origin_diagnostics
+        w = csv.DictWriter(f, fieldnames=list(parameter_rows[0].keys()))
+        w.writeheader()
+        w.writerows(parameter_rows)
     return out
 
 
@@ -974,7 +1106,9 @@ def main() -> None:
             ),
         )
     if args.mode in ("real", "all"):
-        real = run_real_evaluation(cfg, args.out_dir)
+        real = run_real_evaluation(
+            cfg, args.out_dir, synthetic_summary=syn if args.mode == "all" else None
+        )
         print("REAL PROMOTION:", json.dumps(real["promotion_decision"], indent=2))
         print(
             "REAL BY METHOD:",

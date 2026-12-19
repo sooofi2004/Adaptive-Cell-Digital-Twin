@@ -1,0 +1,117 @@
+# Phase 13 validation protocol, based on the frozen Phase 12 data scope.
+# Frozen before outer real-data benchmark evaluation.
+
+protocol:
+  phase: 13
+  target_track: B
+  stratum:
+    cell_line: MV3
+    matrix_type: collagen
+    matrix_concentration_mg_ml: 2.4
+  raw_data_root: data/raw/a549_mv3/MV3_collagen_2.4
+  raw_obs_cache: data/processed/mv3_raw_observations.json
+  fallback_csv: reports/experiments/spheroid_radius_px.csv
+  seeds: [0, 1, 2]
+
+image_observation:
+  texture_window: 7
+  texture_k: 3.0
+  extent_quantile: 0.90
+  edge_margin_px: 10
+  k_perturbations: [-0.5, 0.0, 0.5]
+  min_sigma_px: 0.5
+  qc_max_drop: 0.15
+  qc_extent_retain_ratio: 0.85
+
+kinetics:
+  primary_model: hybrid_regime
+  fallback_model: onset_linear
+  invasion_onset_threshold_rho: 1.10
+  min_bic_improvement: 2.0
+  max_log_tau_sd: 1.2
+  max_log_v0_sd: 1.5
+  min_active_window_h: 2.0
+  min_drop_from_peak: 0.12
+  n_posterior_draws: 200
+  conformal_alpha: 0.10
+
+hierarchical:
+  ridge_alpha: 1.0
+  min_prior_sd: [0.35, 1.5]
+  pool_across_cell_lines: false
+  pool_across_matrices: false
+
+evaluation:
+  origins_frames: [4, 8, 12, 16]
+  horizons_h:
+    short: [1, 2, 3, 4]
+    long: [5, 6, 7, 8, 9]
+  max_experiment_duration_h: 25.0
+  n_bootstrap: 1000
+  baselines:
+    - persistence
+    - linear_last_window
+    - repo_constant
+    - repo_decelerating
+    - repo_diffusive
+    - onset_linear
+    - onset_decelerating
+    - hybrid_regime
+    - sequential_csidt
+    - pooled_condition_prior
+  promotion_rule:
+    require_lower_spheroid_mean_rmse_than_strongest_baseline: true
+    require_coverage90_between: [0.75, 0.98]
+    require_synthetic_recovery_pass: true
+    synthetic_recovery:
+      max_identifiable_linear_v0_rmse: 0.01
+      max_identifiable_decel_v0_rmse: 0.01
+      min_non_identifiable_flagged_rate: 0.95
+      min_disintegration_detection_rate: 0.90
+
+adaptive_front:
+  min_sigma_rho: 0.01
+  posterior_draws: 500
+  prior_covariance_diagonal_shrinkage: 0.50
+  minimum_prior_sd_log: [0.20, 0.35]
+  prior_temperatures: [0.25, 0.5, 1.0]
+  adaptive_weights: [0.0, 0.25, 0.5, 0.75, 1.0]
+
+functional_front:
+  functional_weights: [0.0, 0.25, 0.5, 0.75, 1.0]
+  selection_scope: inner_leave_one_spheroid_out_training_only
+  target_future_access: forbidden
+  support_distance: rms_log_normalized_prefix
+  support_threshold: max_training_leave_one_out_nearest_neighbor
+  ood_fallback: repo_decelerating
+  uncertainty: point_forecast_only_not_calibrated
+  baseline: repo_decelerating
+
+synthetic_adaptive:
+  repetitions: 100
+  n_training_spheroids: 4
+  noise_sd_px: 0.8
+  seed: 20261219
+
+synthetic:
+  n_frames: 26
+  dt_h: 1.0
+  noise_levels_rho:
+    low: 0.01
+    medium: 0.025
+    high: 0.05
+  scenarios:
+    - identifiable_linear
+    - identifiable_decelerating
+    - no_invasion
+    - late_onset
+    - irregular_intervals
+    - missing_frames
+    - high_noise
+    - core_disintegration
+    - dispersal_preserved_extent
+    - segmentation_failure
+    - focus_illumination_failure
+    - edge_clipping
+    - model_misspecification
+    - non_identifiable_parameters

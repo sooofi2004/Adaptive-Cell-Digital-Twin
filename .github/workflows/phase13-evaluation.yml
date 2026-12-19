@@ -1,0 +1,95 @@
+name: Phase 13 Track B raw-image evaluation
+
+on:
+  pull_request:
+    branches:
+      - research/phase12-csidt-validation
+    paths:
+      - "src/digital_twin/**"
+      - "scripts/evaluate_cancer_spheroid_twin.py"
+      - "scripts/download_datasets.py"
+      - "configs/phase13_final_twin.yaml"
+      - "app/track_b_lab.py"
+      - "tests/test_cancer_spheroid_twin.py"
+      - "tests/test_adaptive_front.py"
+      - "tests/test_functional_front.py"
+      - "scripts/evaluate_adaptive_front.py"
+      - "scripts/evaluate_functional_front.py"
+      - "scripts/evaluate_texture_occupancy.py"
+      - "tests/test_texture_occupancy.py"
+      - "scripts/evaluate_spatial_phenotypes.py"
+      - "tests/test_spatial_phenotype.py"
+      - "reports/PHASE15_SPATIAL_PHENOTYPE_DYNAMICS.md"
+      - ".github/workflows/phase13-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  raw-image-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install scientific dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,app,gbm]"
+      - name: Lint
+        run: ruff check .
+      - name: Download and checksum-verify MV3 raw images
+        run: python scripts/download_datasets.py a549_mv3
+      - name: Unit and integration tests, including Streamlit AppTest
+        run: pytest -q -rs
+      - name: Audit the downloaded raw-image inventory
+        run: |
+          python scripts/audit_cancer_spheroid_data.py \
+            --out-dir reports/experiments/phase13/audit
+      - name: Run Phase 13 synthetic recovery and real-data LOO benchmark
+        run: |
+          python scripts/evaluate_cancer_spheroid_twin.py \
+            --mode all \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase13
+      - name: Run adaptive decelerating twin benchmark
+        run: |
+          python scripts/evaluate_adaptive_front.py \
+            --mode all \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase13
+      # Functional OOD support is computed from the revealed target prefix only.
+      # Promotion still requires a lower held-out spheroid RMSE and paired evidence.
+      - name: Run nested condition-aware functional forecast benchmark
+        run: |
+          python scripts/evaluate_functional_front.py \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase13
+      # Secondary 2-D image proxy; this is not a direct cell-density measurement.
+      - name: Run nested image-texture occupancy forecast benchmark
+        run: |
+          python scripts/evaluate_texture_occupancy.py \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase14
+      # Descriptive spatial phenotype and prefix-only dynamics; no model promotion.
+      - name: Run Phase 15 spatial phenotype and temporal dynamics audit
+        run: |
+          python scripts/evaluate_spatial_phenotypes.py \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase15
+      - name: Upload Phase 13 scientific results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase13-mv3-digital-twin-results
+          path: |
+            reports/experiments/phase13/
+            reports/experiments/phase14/
+            reports/experiments/phase15/
+            data/manifests/download_log.json
+          if-no-files-found: warn
+          retention-days: 30
