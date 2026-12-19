@@ -62,6 +62,7 @@ def fit_adaptive_decelerating_parameters(
     prior_log_parameters_px: np.ndarray,
     prior_sd_log: np.ndarray,
     *,
+    prior_cov_log: np.ndarray | None = None,
     min_sigma_rho: float = 0.01,
     speed_identifiability_limit: float = 1.5,
     tau_identifiability_limit: float = 1.2,
@@ -140,6 +141,31 @@ def fit_adaptive_decelerating_parameters(
     prior_mean = prior_log.copy()
     prior_mean[0] -= np.log(r0)
     prior_sd = np.maximum(prior_sd, np.array([0.20, 0.35], dtype=float))
+    if prior_cov_log is None:
+        prior_cov = np.diag(prior_sd**2)
+    else:
+        prior_cov = np.asarray(prior_cov_log, dtype=float)
+        if (
+            prior_cov.shape != (2, 2)
+            or not np.all(np.isfinite(prior_cov))
+            or not np.allclose(prior_cov, prior_cov.T, atol=1e-10)
+        ):
+            raise ValueError("prior_cov_log must be a finite symmetric 2x2 matrix")
+        prior_cov = prior_cov.copy()
+        prior_cov[0, 0] = max(prior_cov[0, 0], prior_sd[0] ** 2)
+        prior_cov[1, 1] = max(prior_cov[1, 1], prior_sd[1] ** 2)
+        prior_cov = 0.5 * (prior_cov + prior_cov.T)
+    prior_jitter = 0.0
+    for _ in range(8):
+        try:
+            prior_chol = np.linalg.cholesky(
+                prior_cov + prior_jitter * np.eye(2)
+            )
+            break
+        except np.linalg.LinAlgError:
+            prior_jitter = 1e-10 if prior_jitter == 0.0 else prior_jitter * 10.0
+    else:
+        raise ValueError("prior_cov_log must be positive definite")
 
     lower = np.array([_LOG_SPEED_NORM_BOUNDS[0], _TAU_BOUNDS[0]], dtype=float)
     upper = np.array([_LOG_SPEED_NORM_BOUNDS[1], _TAU_BOUNDS[1]], dtype=float)
@@ -163,7 +189,7 @@ def fit_adaptive_decelerating_parameters(
 
     def residual(parameters: np.ndarray) -> np.ndarray:
         data_part = data_residual(parameters)
-        prior_part = (parameters - prior_mean) / prior_sd
+        prior_part = np.linalg.solve(prior_chol, parameters - prior_mean)
         return np.concatenate([data_part, prior_part])
 
     solutions = []
@@ -260,6 +286,7 @@ class AdaptiveDeceleratingTwin:
         sigma_core_px: np.ndarray | None,
         prior_log_parameters_px: np.ndarray,
         prior_sd_log: np.ndarray,
+        prior_cov_log: np.ndarray | None = None,
         n_posterior_draws: int = 500,
         min_sigma_rho: float = 0.01,
         seed: int = 0,
@@ -298,6 +325,9 @@ class AdaptiveDeceleratingTwin:
             self.sigma_core_px = np.maximum(sigma, 0.5)
         self.prior_log_parameters_px = np.asarray(prior_log_parameters_px, dtype=float).copy()
         self.prior_sd_log = np.asarray(prior_sd_log, dtype=float).copy()
+        self.prior_cov_log = (
+            None if prior_cov_log is None else np.asarray(prior_cov_log, dtype=float).copy()
+        )
         if (
             self.prior_log_parameters_px.shape != (2,)
             or self.prior_sd_log.shape != (2,)
@@ -306,6 +336,12 @@ class AdaptiveDeceleratingTwin:
             or np.any(self.prior_sd_log <= 0)
         ):
             raise ValueError("prior_log_parameters_px and prior_sd_log must be finite 2-vectors")
+        if self.prior_cov_log is not None and (
+            self.prior_cov_log.shape != (2, 2)
+            or not np.all(np.isfinite(self.prior_cov_log))
+            or not np.allclose(self.prior_cov_log, self.prior_cov_log.T, atol=1e-10)
+        ):
+            raise ValueError("prior_cov_log must be a finite symmetric 2x2 matrix")
         if not np.isfinite(min_sigma_rho) or min_sigma_rho <= 0:
             raise ValueError("min_sigma_rho must be finite and positive")
         self.n_posterior_draws = int(n_posterior_draws)
@@ -339,6 +375,7 @@ class AdaptiveDeceleratingTwin:
             self.sigma_core_px[: k + 1],
             self.prior_log_parameters_px,
             self.prior_sd_log,
+            prior_cov_log=self.prior_cov_log,
             min_sigma_rho=self.min_sigma_rho,
         )
 
