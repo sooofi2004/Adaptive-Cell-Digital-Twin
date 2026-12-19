@@ -401,7 +401,11 @@ def render_track_b_lab() -> None:
             "Status": (
                 "DATA_IDENTIFIED"
                 if record["dis_identifiable"]
-                else ("UNIDENTIFIABLE" if record["regime"] == "disintegrating" else "NOT_APPLICABLE")
+                else (
+                    "UNIDENTIFIABLE"
+                    if record["regime"] == "disintegrating"
+                    else "NOT_APPLICABLE"
+                )
             ),
         },
         {
@@ -413,7 +417,11 @@ def render_track_b_lab() -> None:
             "Status": (
                 "DATA_IDENTIFIED"
                 if record["dis_identifiable"]
-                else ("UNIDENTIFIABLE" if record["regime"] == "disintegrating" else "NOT_APPLICABLE")
+                else (
+                    "UNIDENTIFIABLE"
+                    if record["regime"] == "disintegrating"
+                    else "NOT_APPLICABLE"
+                )
             ),
         },
     ]
