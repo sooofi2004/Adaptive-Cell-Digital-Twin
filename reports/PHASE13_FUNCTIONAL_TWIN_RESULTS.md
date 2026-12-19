@@ -137,6 +137,23 @@ For TGF-β/S1, the functional model's spheroid RMSE was 0.8355, versus 0.1211 fo
 
 This is a key limitation: a target can share a prefix shape with the training cohort and then follow a different future regime. A prefix-only OOD detector cannot reliably foresee a later regime change that is not yet visible. The model must therefore be treated as an experimental point forecaster, not a guarantee of future biological behaviour.
 
+## 6. Scenario envelope and model disagreement (new implementation)
+
+The earlier prefix-only OOD score did not flag TGF-β/S1. This is not merely a threshold-tuning issue: its revealed prefix is compatible with the other four TGF-β spheroids, while its later trajectory follows a different regime. The prefix contains no observable evidence that uniquely identifies that future change.
+
+The implementation now computes an explicit **training-member/model-disagreement scenario envelope** at every forecast origin:
+
+- each same-condition training spheroid contributes its own future normalized-change trajectory, re-anchored at the target's latest revealed observation;
+- the decelerating population forecast is included as a competing model scenario;
+- the lower and upper curves are the pointwise minimum and maximum across those scenarios;
+- the absolute functional-versus-decelerating gap is exported as a model-disagreement diagnostic.
+
+The scenario envelope is displayed in Track B and included in the exported JSON. The outer-LOO evaluator records scenario bounds on every forecast row and calculates descriptive point coverage by forecast point and by held-out spheroid, as well as mean envelope width and maximum model disagreement.
+
+**Interpretation constraint:** this is a range of observed training-member/model scenarios, not a confidence interval, calibrated predictive interval, posterior credible interval, or conformal guarantee. It cannot guarantee containment of a future regime absent from the revealed prefix and training cohort. Its purpose is to expose competing hypotheses and prevent the UI from presenting one functional path as if it were certain.
+
+New tests verify that the envelope contains all member paths and the fixed baseline, is invariant to changes in the target's unrevealed future, and rejects inconsistent input shapes.
+
 ## 6. Application integration and software validation
 
 The Track B Streamlit application now includes a separate **Condition-aware functional trajectory Twin** action. It displays:
