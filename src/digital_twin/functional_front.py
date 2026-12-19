@@ -232,7 +232,10 @@ def functional_scenario_envelope(
             or np.any(future_t < train_t[0])
             or np.any(future_t > train_t[-1])
         ):
-            raise ValueError("training trajectories must cover the target origin and forecast times")
+            raise ValueError(
+                "training trajectories must cover the target origin "
+                "and forecast times"
+            )
         train_rho = train_r / float(train_r[0])
         at_origin = float(np.interp(origin_t, train_t, train_rho))
         at_future = np.interp(future_t, train_t, train_rho)
