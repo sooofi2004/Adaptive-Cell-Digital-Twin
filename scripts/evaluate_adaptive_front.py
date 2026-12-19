@@ -158,13 +158,13 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
             )
             origin = int(case["target_origin"])
             rec = twin.step(origin)
-            estimated_log_speed_px = rec["log_speed_norm_per_h"] + np.log(
-                rec["initial_radius_px"]
-            )
+            estimated_log_speed_norm = rec["log_speed_norm_per_h"]
             estimated_log_tau = rec["log_tau_dec_h"]
             posterior_sd = np.asarray(rec["parameter_sd_log"], dtype=float)
-            true_pair = np.array([target_log_speed, target_log_tau])
-            estimate_pair = np.array([estimated_log_speed_px, estimated_log_tau])
+            true_pair = np.array(
+                [target_log_speed - np.log(target_r0), target_log_tau]
+            )
+            estimate_pair = np.array([estimated_log_speed_norm, estimated_log_tau])
             lower = estimate_pair - 1.6448536269514722 * posterior_sd
             upper = estimate_pair + 1.6448536269514722 * posterior_sd
             covered = (lower <= true_pair) & (true_pair <= upper)
@@ -178,7 +178,7 @@ def run_synthetic_recovery(cfg: dict, out_dir: Path) -> dict:
                 "case": case_name,
                 "replicate": rep,
                 "origin_frame": origin,
-                "log_speed_error": float(estimated_log_speed_px - target_log_speed),
+                "log_speed_error": float(estimated_log_speed_norm - true_pair[0]),
                 "log_tau_error": float(estimated_log_tau - target_log_tau),
                 "speed_covered_90": bool(covered[0]),
                 "tau_covered_90": bool(covered[1]),
