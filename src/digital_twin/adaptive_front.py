@@ -255,10 +255,19 @@ def fit_adaptive_decelerating_parameters(
             and not at_bound
         ),
     )
-    statuses = tuple(
-        "DATA_IDENTIFIED" if ok else "PRIOR_SUPPORTED"
-        for ok in identifiable
-    )
+    statuses_list = []
+    for index, is_identifiable in enumerate(identifiable):
+        if is_identifiable:
+            statuses_list.append("DATA_IDENTIFIED")
+        elif (
+            not np.isfinite(data_sd[index])
+            or data_sd[index] > 3.0 * (speed_identifiability_limit, tau_identifiability_limit)[index]
+            or null_projection[index] > 0.25
+        ):
+            statuses_list.append("UNIDENTIFIABLE")
+        else:
+            statuses_list.append("PRIOR_SUPPORTED")
+    statuses = tuple(statuses_list)
 
     return AdaptiveFrontFit(
         parameters=np.asarray(best.x, dtype=float),
