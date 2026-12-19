@@ -7,6 +7,7 @@ import pytest
 
 from digital_twin.functional_front import (
     functional_population_delta_forecast,
+    functional_support_diagnostics,
     select_functional_front_blend_weight,
 )
 
@@ -110,3 +111,64 @@ def test_nested_functional_selection_requires_enough_independent_spheroids():
             [_collapse_series(1.0), _collapse_series(1.1)],
             origins=[3],
         )
+
+
+
+def test_support_diagnostics_keep_in_distribution_target_fully_functional():
+    training = [
+        _collapse_series(0.9, 0.001),
+        _collapse_series(1.0, -0.001),
+        _collapse_series(1.1, 0.0015),
+    ]
+    target = training[0]
+    support = functional_support_diagnostics(
+        training,
+        target["t_h"][:8],
+        target["r_core_px"][:8],
+    )
+    assert support["functional_reliability"] == pytest.approx(1.0)
+    assert support["functional_support_ratio"] <= 1.0
+
+
+def test_support_diagnostics_downweight_out_of_distribution_prefix():
+    training = [
+        _collapse_series(0.9, 0.001),
+        _collapse_series(1.0, -0.001),
+        _collapse_series(1.1, 0.0015),
+    ]
+    t = np.arange(12, dtype=float)
+    no_collapse = {
+        "t_h": t,
+        "r_core_px": 80.0 * (1.0 + 0.055 * t),
+    }
+    support = functional_support_diagnostics(
+        training,
+        no_collapse["t_h"][:10],
+        no_collapse["r_core_px"][:10],
+    )
+    assert support["nearest_prefix_distance"] > support["training_loo_distance_threshold"]
+    assert 0.0 < support["functional_reliability"] < 1.0
+
+
+def test_support_diagnostics_use_only_revealed_prefix():
+    training = [
+        _collapse_series(0.9),
+        _collapse_series(1.0),
+        _collapse_series(1.1),
+    ]
+    target_a = _collapse_series(1.0)
+    target_b = _collapse_series(1.0)
+    target_b["r_core_px"] = target_b["r_core_px"].copy()
+    target_b["r_core_px"][8:] = np.linspace(300.0, 900.0, 4)
+    origin = 6
+    support_a = functional_support_diagnostics(
+        training,
+        target_a["t_h"][: origin + 1],
+        target_a["r_core_px"][: origin + 1],
+    )
+    support_b = functional_support_diagnostics(
+        training,
+        target_b["t_h"][: origin + 1],
+        target_b["r_core_px"][: origin + 1],
+    )
+    assert support_a == support_b
