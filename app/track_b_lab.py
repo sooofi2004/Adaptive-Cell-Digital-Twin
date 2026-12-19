@@ -16,6 +16,11 @@ import streamlit as st
 
 from digital_twin.adaptive_front import AdaptiveDeceleratingTwin
 from digital_twin.adaptive_front_selection import select_adaptive_front_hyperparameters
+from digital_twin.functional_front import (
+    functional_population_delta_forecast,
+    functional_support_diagnostics,
+    select_functional_front_blend_weight,
+)
 from digital_twin.data import spheroids as sp
 from digital_twin.spheroid_parameters import SpheroidSummaryRecord, fit_condition_response
 from digital_twin.spheroid_twin import (
@@ -246,6 +251,45 @@ def _select_adaptive_front_settings(root: str, condition: str, target: str):
         seed=7,
     )
     return settings, [item["spheroid"] for item in items], rejected
+
+
+
+@st.cache_data(show_spinner=False)
+def _select_functional_front_settings(root: str, condition: str, target: str):
+    """Select a same-condition functional trajectory blend using other spheroids only."""
+    items = []
+    rejected = {}
+    for name in sp.list_spheroids(root, condition):
+        if name == target:
+            continue
+        observations, qc = _extract_observations(root, condition, name)
+        if not qc.usable_for_twin:
+            rejected[name] = f"{qc.category}: {qc.reason}"
+            continue
+        items.append(
+            {
+                "condition": condition,
+                "spheroid": name,
+                "t_h": np.asarray([o.t_h for o in observations], dtype=float),
+                "r_core_px": np.asarray(
+                    [o.r_core_px for o in observations], dtype=float
+                ),
+            }
+        )
+    if len(items) < 3:
+        raise ValueError(
+            f"Only {len(items)} other spheroids passed QC; "
+            "nested functional selection requires at least three."
+        )
+    validation_origins = [
+        k for k in (4, 8, 12, 16) if k < len(items[0]["t_h"]) - 1
+    ]
+    settings = select_functional_front_blend_weight(
+        items,
+        validation_origins,
+        functional_weights=(0.0, 0.25, 0.5, 0.75, 1.0),
+    )
+    return settings, items, rejected
 
 def render_track_b_lab() -> None:
     st.header("Track B · MV3 cancer spheroid digital twin")
@@ -566,6 +610,157 @@ def render_track_b_lab() -> None:
             file_name=f"adaptive_front_{condition}_{spheroid}_t{int(origin)}.json",
             mime="application/json",
             key="track_b_adaptive_export",
+        )
+
+    functional_signature = (
+        "functional_front_ood",
+        condition,
+        spheroid,
+        int(origin),
+    )
+    if st.button(
+        "Run condition-aware functional Twin",
+        key="track_b_functional_run",
+        help=(
+            "Transfer future trajectory changes from other spheroids of the same "
+            "condition, with an out-of-distribution fallback based only on revealed frames."
+        ),
+    ):
+        try:
+            functional_settings, functional_items, functional_rejected = (
+                _select_functional_front_settings(
+                    str(DATA_ROOT), condition, spheroid
+                )
+            )
+            functional_future_t = t_h[int(origin) + 1 :]
+            functional_observed_t = t_h[: int(origin) + 1]
+            functional_observed_r = r_core[: int(origin) + 1]
+            functional_prediction = functional_population_delta_forecast(
+                functional_items,
+                functional_observed_t,
+                functional_observed_r,
+                functional_future_t,
+            )
+            functional_support = functional_support_diagnostics(
+                functional_items,
+                functional_observed_t,
+                functional_observed_r,
+            )
+            functional_baseline = (
+                anchored_forecast(
+                    float(r_core[int(origin)]),
+                    float(t_h[int(origin)]),
+                    repo_decelerating_prior,
+                    functional_future_t,
+                    model="decelerating",
+                )[0]
+                / float(r_core[0])
+            )
+            selected_functional_weight = float(
+                functional_settings["selected_functional_weight"]
+            )
+            effective_functional_weight = (
+                selected_functional_weight
+                * functional_support["functional_reliability"]
+            )
+            functional_blend = (
+                effective_functional_weight * functional_prediction
+                + (1.0 - effective_functional_weight) * functional_baseline
+            )
+            st.session_state["track_b_functional_result"] = {
+                "signature": functional_signature,
+                "settings": functional_settings,
+                "training_ids": [
+                    item["spheroid"] for item in functional_items
+                ],
+                "rejected": functional_rejected,
+                "support": functional_support,
+                "selected_functional_weight": selected_functional_weight,
+                "effective_functional_weight": effective_functional_weight,
+                "future_t_h": functional_future_t.tolist(),
+                "functional_prediction": functional_prediction.tolist(),
+                "decelerating_baseline": functional_baseline.tolist(),
+                "selected_forecast": functional_blend.tolist(),
+            }
+        except ValueError as exc:
+            st.error(f"Functional twin could not run: {exc}")
+
+    functional_saved = st.session_state.get("track_b_functional_result")
+    if (
+        functional_saved is not None
+        and functional_saved["signature"] == functional_signature
+    ):
+        st.subheader("Condition-aware functional trajectory Twin")
+        st.caption(
+            "Uses complete trajectories from other quality-controlled spheroids "
+            "of the same condition, but uses only the target's revealed prefix. "
+            "An empirical support check reduces the functional contribution when "
+            "the prefix is unlike the training cohort."
+        )
+        f1, f2, f3 = st.columns(3)
+        f1.metric(
+            "Selected functional weight",
+            f"{functional_saved['selected_functional_weight']:.2f}",
+        )
+        f2.metric(
+            "Effective weight after OOD check",
+            f"{functional_saved['effective_functional_weight']:.2f}",
+        )
+        f3.metric(
+            "Training support ratio",
+            f"{functional_saved['support']['functional_support_ratio']:.2f}",
+        )
+        functional_chart = pd.DataFrame(
+            {
+                "OOD-aware selected forecast": functional_saved["selected_forecast"],
+                "Functional population trajectory": functional_saved[
+                    "functional_prediction"
+                ],
+                "Decelerating population baseline": functional_saved[
+                    "decelerating_baseline"
+                ],
+            },
+            index=pd.Index(
+                functional_saved["future_t_h"], name="future_time_h"
+            ),
+        )
+        st.line_chart(functional_chart)
+        st.caption(
+            f"Nested inner-LOO RMSE: "
+            f"{functional_saved['settings']['selected_inner_cv_spheroid_mean_rmse']:.4f}. "
+            f"Training spheroids: {', '.join(functional_saved['training_ids'])}."
+        )
+        st.caption(
+            "This is a point forecast. The support ratio is an empirical novelty "
+            "diagnostic, not a calibrated uncertainty interval or a conformal guarantee."
+        )
+        functional_export = {
+            "model_version": "condition_aware_functional_front_ood_v1",
+            "source_doi": "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c",
+            "condition": condition,
+            "spheroid": spheroid,
+            "origin_frame": int(origin),
+            "training_spheroids": functional_saved["training_ids"],
+            "nested_training_only_settings": functional_saved["settings"],
+            "support_diagnostics": functional_saved["support"],
+            "selected_functional_weight": functional_saved[
+                "selected_functional_weight"
+            ],
+            "effective_functional_weight": functional_saved[
+                "effective_functional_weight"
+            ],
+            "future_t_h": functional_saved["future_t_h"],
+            "selected_forecast": functional_saved["selected_forecast"],
+            "functional_prediction": functional_saved["functional_prediction"],
+            "decelerating_baseline": functional_saved["decelerating_baseline"],
+            "interval_type": "not_available_point_forecast_only",
+        }
+        st.download_button(
+            "Export functional twin result",
+            data=json.dumps(functional_export, indent=2),
+            file_name=f"functional_front_{condition}_{spheroid}_t{int(origin)}.json",
+            mime="application/json",
+            key="track_b_functional_export",
         )
 
     saved = st.session_state.get("track_b_result")
