@@ -20,11 +20,6 @@ on:
       - "scripts/evaluate_spatial_phenotypes.py"
       - "tests/test_spatial_phenotype.py"
       - "reports/PHASE15_SPATIAL_PHENOTYPE_DYNAMICS.md"
-      - "reports/PHASE16_BIOLOGICAL_PHENOTYPES.md"
-      - "src/digital_twin/oxygen_adaptation.py"
-      - "scripts/import_oxygen_adaptation_data.py"
-      - "tests/test_oxygen_adaptation.py"
-      - "data/external/oxygen_adaptation/**"
       - ".github/workflows/phase13-evaluation.yml"
   workflow_dispatch:
 
@@ -85,10 +80,8 @@ jobs:
         run: |
           python scripts/evaluate_spatial_phenotypes.py \
             --config configs/phase13_final_twin.yaml \
-            --out-dir reports/experiments/phase16
-      - name: Import published oxygen-zone biological reference
-        run: python scripts/import_oxygen_adaptation_data.py
-      - name: Upload Phase 13 and 16 scientific results
+            --out-dir reports/experiments/phase15
+      - name: Upload Phase 13 scientific results
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -97,8 +90,6 @@ jobs:
             reports/experiments/phase13/
             reports/experiments/phase14/
             reports/experiments/phase15/
-            reports/experiments/phase16/
-            data/processed/oxygen_adaptation_measurements.csv
             data/manifests/download_log.json
           if-no-files-found: warn
           retention-days: 30
