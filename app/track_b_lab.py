@@ -1067,7 +1067,10 @@ def render_track_b_lab() -> None:
             str(int(round(float(features["detached_components_count"][-1])))),
         )
         s9, s10 = st.columns(2)
-        s9.metric("Invasion burden / core area", _metric_text(features["invasion_burden_ratio"][-1]))
+        s9.metric(
+            "Invasion burden / core area",
+            _metric_text(features["invasion_burden_ratio"][-1]),
+        )
         directional_summary = dynamics.get("directional_front", {})
         latest_directionality = (
             directional_summary.get("directionality_index", [float("nan")])[-1]
