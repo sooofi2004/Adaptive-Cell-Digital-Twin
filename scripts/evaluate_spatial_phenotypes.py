@@ -22,6 +22,7 @@ from digital_twin.spatial_phenotype import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+FRAME_FLAGS = ("frame_edge_clipped", "core_touches_border", "invasion_burden_denominator_ok")
 
 
 def _json_safe(value: Any) -> Any:
@@ -97,7 +98,10 @@ def run_evaluation(config_path: Path, out_dir: Path) -> dict:
                             for name, values in spatial["features"].items()
                             if np.asarray(values).ndim == 1
                         },
-                        "frame_edge_clipped": bool(spatial["frame_edge_clipped"][frame_index]),
+                        **{
+                            name: bool(spatial[name][frame_index])
+                            for name in FRAME_FLAGS
+                        },
                     }
                 )
 
@@ -109,6 +113,7 @@ def run_evaluation(config_path: Path, out_dir: Path) -> dict:
                     series.t_h,
                     spatial["features"],
                     origin_index=origin,
+                    edge_censored=spatial["frame_edge_clipped"],
                 )
 
             cohort.append(
@@ -131,7 +136,14 @@ def run_evaluation(config_path: Path, out_dir: Path) -> dict:
                     },
                     "per_frame": feature_rows,
                     "prefix_dynamics_by_origin_frame": prefix_dynamics,
-                    "frame_edge_clipped": spatial["frame_edge_clipped"].tolist(),
+                    **{name: spatial[name].tolist() for name in FRAME_FLAGS},
+                    "invasion_burden_minimum_core_area_px2": spatial[
+                        "invasion_burden_minimum_core_area_px2"
+                    ],
+                    "n_thresholds_finite": {
+                        key: value.tolist()
+                        for key, value in spatial["n_thresholds_finite"].items()
+                    },
                     "interpretation": spatial["interpretation"],
                 }
             )
@@ -147,7 +159,7 @@ def run_evaluation(config_path: Path, out_dir: Path) -> dict:
         "front_roughness_cv",
     )
     descriptive = {}
-    for name in scalar_names + ("invasion_burden_ratio",):
+    for name in scalar_names + ("invasion_burden_ratio", "dispersed_texture_area_px2"):
         all_values = []
         uncensored_values = []
         censored_count = 0
@@ -220,6 +232,11 @@ def run_evaluation(config_path: Path, out_dir: Path) -> dict:
             "proof of biological absence or presence."
         ),
         "descriptive_last_frame_summary": descriptive,
+        "frame_flag_counts": {
+            name: int(sum(np.count_nonzero(item[name]) for item in cohort))
+            for name in FRAME_FLAGS
+        }
+        | {"n_frames": int(sum(item["n_frames"] for item in cohort))},
         "qc_audit": audit,
         "spheroids": cohort,
     }
@@ -245,7 +262,7 @@ def main() -> None:
     args = parser.parse_args()
     report = run_evaluation(args.config, args.out_dir)
     print(
-        f"Phase 15 spatial audit: {report['validation']['n_usable_spheroids']}/"
+        f"Phase 16 spatial audit: {report['validation']['n_usable_spheroids']}/"
         f"{report['validation']['n_audited_spheroids']} usable spheroids; "
         f"wrote {args.out_dir / 'spatial_phenotypes_real_evaluation.json'}"
     )

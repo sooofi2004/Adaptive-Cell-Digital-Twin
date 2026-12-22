@@ -1,6 +1,10 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
+from PIL import Image
+
+from digital_twin.data.spheroids import CONDITIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 pytest.importorskip("streamlit")
@@ -62,8 +66,77 @@ def test_mv3_front_twin_runs_headless_on_real_images():
     at.run(timeout=300)
 
     assert not at.exception, at.exception
-    assert any("Front-radius forecast" in item.value for item in at.subheader)
-    assert any(metric.label == "Twin 90% interval coverage" for metric in at.metric)
+    _assert_csidt_forecast(at)
+
+
+def _assert_csidt_forecast(at):
+    subheaders = [item.value for item in at.subheader]
+    assert "Current digital-twin state and parameter estimates" in subheaders
+    assert "Front-radius forecast" in subheaders
+    labels = {metric.label for metric in at.metric}
+    assert {"Phenotype regime", "Current core radius (px)"} <= labels
+
+
+def _write_synthetic_mv3(root: Path) -> None:
+    """Expanding speckled discs in the archive's folder layout; no measured data."""
+    yy, xx = np.mgrid[:160, :160]
+    for number in range(1, 5):
+        rng = np.random.default_rng(number)
+        folder = root / CONDITIONS["control"] / f"S{number}"
+        folder.mkdir(parents=True)
+        for frame in range(18):
+            radius = 24.0 + (14.0 + number) * (1.0 - np.exp(-frame / 9.0))
+            inside = np.hypot(yy - 80.0, xx - 80.0) <= radius
+            image = np.where(
+                inside, rng.normal(175.0, 18.0, inside.shape), rng.normal(180.0, 1.0, inside.shape)
+            )
+            Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)).save(
+                folder / f"t{frame:02d}.tif"
+            )
+
+
+def _track_b_only(root: str, app_dir: str):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, app_dir)
+    import track_b_lab
+
+    original = track_b_lab.DATA_ROOT, track_b_lab.ROOT
+    try:
+        track_b_lab.DATA_ROOT = Path(root)
+        track_b_lab.ROOT = Path(root)  # never read a local cache of real observations
+        track_b_lab.render_track_b_lab()
+    finally:
+        track_b_lab.DATA_ROOT, track_b_lab.ROOT = original
+
+
+def test_track_b_lab_runs_on_a_synthetic_archive(tmp_path):
+    """Exercises the live lab in CI, where the 0.85 GB image archive is absent."""
+    from streamlit.testing.v1 import AppTest
+
+    _write_synthetic_mv3(tmp_path)
+    at = AppTest.from_function(
+        _track_b_only, args=(str(tmp_path), str(ROOT / "app")), default_timeout=300
+    )
+    at.run()
+    assert not at.exception, at.exception
+    assert not at.error, at.error
+    next(button for button in at.button if button.key == "track_b_run").click()
+    at.run(timeout=300)
+    assert not at.exception, at.exception
+    _assert_csidt_forecast(at)
+
+    next(button for button in at.button if button.key == "track_b_spatial_run").click()
+    at.run(timeout=300)
+    assert not at.exception, at.exception
+    assert not at.error, at.error
+    labels = {metric.label for metric in at.metric}
+    assert {
+        "Invasion burden / core area",
+        "Dispersed texture area (px²)",
+        "Directionality permutation p",
+    } <= labels
 
 
 @needs_data

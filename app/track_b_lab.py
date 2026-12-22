@@ -24,6 +24,7 @@ from digital_twin.functional_front import (
     select_functional_front_blend_weight,
 )
 from digital_twin.spatial_phenotype import (
+    SPATIAL_FEATURE_VERSION,
     measure_spatial_phenotypes,
     summarize_spatial_dynamics,
 )
@@ -992,7 +993,7 @@ def render_track_b_lab() -> None:
         )
 
 
-    spatial_signature = ("spatial_phenotype_v1", condition, spheroid, int(origin))
+    spatial_signature = (SPATIAL_FEATURE_VERSION, condition, spheroid, int(origin))
     if st.button(
         "Run spatial phenotype and temporal dynamics",
         key="track_b_spatial_run",
@@ -1020,6 +1021,7 @@ def render_track_b_lab() -> None:
                 origin_index=int(origin),
                 min_segment=4,
                 bic_margin=6.0,
+                edge_censored=spatial["frame_edge_clipped"],
             )
             st.session_state["track_b_spatial_result"] = {
                 "signature": spatial_signature,
@@ -1078,6 +1080,34 @@ def render_track_b_lab() -> None:
             else float("nan")
         )
         s10.metric("Latest front directionality", _metric_text(latest_directionality))
+        s11, s12 = st.columns(2)
+        s11.metric(
+            "Dispersed texture area (px²)",
+            _metric_text(features["dispersed_texture_area_px2"][-1], ".0f"),
+        )
+        latest_p = directional_summary.get("directionality_permutation_p") or [float("nan")]
+        s12.metric("Directionality permutation p", _metric_text(latest_p[-1]))
+        flags = []
+        if not spatial["invasion_burden_denominator_ok"][-1]:
+            flags.append(
+                "the connected core is below a quarter of its frame-0 area, so the burden "
+                "ratio mainly reflects core loss"
+            )
+        if spatial["frame_edge_clipped"][-1]:
+            flags.append("the field of view truncates this frame (edge-censored)")
+        status = directional_summary.get("directionality_status") or ["ok"]
+        if status[-1] != "ok":
+            flags.append(f"front directionality: {status[-1].replace('_', ' ')}")
+        elif directional_summary["subpixel_motion"][-1]:
+            flags.append("the last front displacement is below one pixel in every measured sector")
+        if flags:
+            st.warning("Validity flags at the current origin: " + "; ".join(flags) + ".")
+        st.caption(
+            "Directionality weights outward sector velocities only, so noise alone gives a "
+            "non-zero index. A small permutation p means the sectors are not randomly "
+            "ordered; it does not correct for correlated neighbouring sectors or for "
+            "testing many intervals."
+        )
 
         shape_df = pd.DataFrame(
             {
@@ -1260,6 +1290,14 @@ def render_track_b_lab() -> None:
             "radial_bin_edges_r0": spatial["radial_bin_edges_r0"],
             "features": {
                 key: value.tolist() for key, value in spatial["features"].items()
+            },
+            **{
+                key: spatial[key].tolist()
+                for key in (
+                    "frame_edge_clipped",
+                    "core_touches_border",
+                    "invasion_burden_denominator_ok",
+                )
             },
             "threshold_sensitivity_sd": {
                 key: value.tolist()

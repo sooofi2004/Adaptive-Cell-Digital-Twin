@@ -71,7 +71,8 @@ The principal expansion parameters are:
 - (	au_{dec}): expansion deceleration time, in hours;
 - (t_{10}): derived time for normalized core radius to reach 1.10, with explicit censoring status.
 
-The conditional contraction parameters are (t_{dis}), (k_{dis}), and (ho_{floor}). They are not reported as data-identified when the post-event trajectory does not contain enough information to estimate them.
+The conditional contraction parameters are (t_{dis}), (k_{dis}), and (
+ho_{floor}). They are not reported as data-identified when the post-event trajectory does not contain enough information to estimate them.
 
 ### 3.1 Identifiability across sequential origins
 
@@ -108,7 +109,8 @@ The run produced 60 rows in `parameter_estimates_by_spheroid.csv`, one for every
 - local parameter standard deviations and correlations;
 - condition number and boundary-hit flag;
 - selected expansion/phenotype regime;
-- transition time, (k_{dis}), (ho_{floor}), and disintegration uncertainty where applicable;
+- transition time, (k_{dis}), (
+ho_{floor}), and disintegration uncertainty where applicable;
 - data-identifiability and prior-support flags.
 
 The CSV is an output artifact, not a claim that every reported point estimate is independently validated.
@@ -227,6 +229,11 @@ All dedicated Phase 13 workflow steps passed:
 7. Artifact upload.
 
 The repository CI for the evaluated code also passed on Python 3.12 and 3.13 (203 passed, 12 skipped in each environment; the skipped tests are dataset/optional-dependency cases in the generic CI job). The dedicated Phase 13 workflow installed the application dependency and downloaded the MV3 raw archive, so its Streamlit AppTest and image-dependent evaluation ran rather than being skipped.
+
+> Correction (Phase 16 audit): one of the two image-dependent AppTests,
+> `tests/test_app.py::test_mv3_front_twin_runs_headless_on_real_images`, also needs the MDCK
+> data, which that workflow did not download. That test was therefore skipped. The
+> evaluation and its numbers are not affected.
 
 The artifact contains:
 

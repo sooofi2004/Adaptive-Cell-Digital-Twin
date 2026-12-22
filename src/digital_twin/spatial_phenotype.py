@@ -4,6 +4,19 @@ All spatial measurements are 2-D bright-field image descriptors. They are not
 cell counts, single-cell tracks, physical density, or 3-D tissue measurements.
 The spheroid centre and radial scale are anchored to frame zero; no later frame
 is used to redefine the coordinate system.
+
+Version 3 relative to version 2 (additive unless stated):
+
+- ``dispersed_texture_area_px2`` is the numerator of ``invasion_burden_ratio``;
+  ``invasion_burden_denominator_ok`` flags frames whose connected core is too small
+  for the ratio to be interpretable. The ratio itself is never clipped or blanked.
+- ``core_touches_border`` and ``n_thresholds_finite`` are reported.
+- Definition change: a sector with no valid pixel has a missing (NaN) angular
+  occupancy instead of 0, and is left out of ``angular_occupancy_cv``.
+- Definition change: the directionality index and heading are missing (NaN) in
+  intervals with too few measurable sectors, instead of treating them as motionless.
+- Directional intervals carry a status, sub-pixel and edge-censor flags, and a
+  sector-permutation p-value.
 """
 from __future__ import annotations
 
@@ -15,7 +28,13 @@ from scipy.spatial import ConvexHull, QhullError
 
 from .data.spheroids import occupied_mask, textured
 
-SPATIAL_FEATURE_VERSION = "mv3_spatial_phenotype_v2"
+SPATIAL_FEATURE_VERSION = "mv3_spatial_phenotype_v3"
+# Assumed interpretability limit, not a biological threshold: below a quarter of the
+# frame-0 core area (half its radius) the burden ratio mainly reflects core loss.
+MIN_CORE_AREA_FRACTION_FRAME0 = 0.25
+# A heading needs at least half of the sectors; fewer cannot exclude one-sided coverage.
+MIN_VALID_SECTOR_FRACTION = 0.5
+DIRECTIONALITY_PERMUTATIONS = 999
 RADIAL_EDGES_R0 = (0.0, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0)
 FEATURE_KEYS = (
     "core_area_px2",
@@ -27,6 +46,7 @@ FEATURE_KEYS = (
     "core_eccentricity",
     "texture_positive_fraction",
     "invasion_burden_ratio",
+    "dispersed_texture_area_px2",
     "dispersed_texture_fraction",
     "detached_components_count",
     "max_detached_distance_px",
@@ -188,6 +208,7 @@ def _one_threshold(
     angular_occupancy = np.full((n_frames, n_sectors), np.nan, dtype=float)
     sector_radius = np.full((n_frames, n_sectors), np.nan, dtype=float)
     edge_clipped = np.zeros(n_frames, dtype=bool)
+    core_touches_border = np.zeros(n_frames, dtype=bool)
     yy, xx = np.indices(images.shape[1:])
     border_width = max(margin + 2, 2)
     edge_distances = (
@@ -233,6 +254,7 @@ def _one_threshold(
         scalar["dispersed_texture_fraction"][frame_index] = (
             float(np.count_nonzero(dispersed) / texture_count) if texture_count else 0.0
         )
+        scalar["dispersed_texture_area_px2"][frame_index] = float(np.count_nonzero(dispersed))
         core_area = int(np.count_nonzero(core))
         scalar["invasion_burden_ratio"][frame_index] = (
             float(np.count_nonzero(dispersed) / core_area) if core_area else np.nan
@@ -261,12 +283,13 @@ def _one_threshold(
                 float(np.count_nonzero(tex & region) / denominator) if denominator else np.nan
             )
 
-        sector_values = np.zeros(n_sectors, dtype=float)
+        sector_values = np.full(n_sectors, np.nan, dtype=float)
         for sector in range(n_sectors):
             sector_region = outer_annulus & (angle_sector == sector) & valid
             denominator = int(sector_denominator[sector])
             numerator = int(np.count_nonzero(tex & sector_region))
-            sector_values[sector] = numerator / denominator if denominator else 0.0
+            if denominator:
+                sector_values[sector] = numerator / denominator
         sector_radius[frame_index] = _sector_front_radii(
             tex,
             distance,
@@ -279,9 +302,10 @@ def _one_threshold(
         sector_available = np.isfinite(sector_radius[frame_index])
         angular_occupancy[frame_index] = sector_values
         if np.count_nonzero(tex & outer_annulus) >= minimum_sector_pixels * 4:
-            mean_sector = float(np.mean(sector_values))
+            measurable = sector_values[np.isfinite(sector_values)]
+            mean_sector = float(np.mean(measurable))
             scalar["angular_occupancy_cv"][frame_index] = (
-                float(np.std(sector_values) / mean_sector) if mean_sector > 1e-12 else 0.0
+                float(np.std(measurable) / mean_sector) if mean_sector > 1e-12 else 0.0
             )
         valid_radii = sector_radius[frame_index, sector_available]
         if valid_radii.size >= max(4, n_sectors // 3):
@@ -290,6 +314,7 @@ def _one_threshold(
                 float(np.std(valid_radii) / mean_radius) if mean_radius > 1e-12 else 0.0
             )
 
+        core_touches_border[frame_index] = bool(np.any(core & border))
         edge_clipped[frame_index] = bool(
             (float(np.mean(tex[border])) > 0.05)
             or scalar["extent_radius90_px"][frame_index] >= 0.95 * max_in_radius
@@ -301,6 +326,7 @@ def _one_threshold(
         "angular_occupancy_fraction": angular_occupancy,
         "sector_radius_q90_px": sector_radius,
         "edge_clipped": edge_clipped,
+        "core_touches_border": core_touches_border,
     }
 
 
@@ -440,10 +466,14 @@ def measure_spatial_phenotypes(
 
     features: dict[str, np.ndarray] = {}
     sensitivity: dict[str, np.ndarray] = {}
+    n_finite: dict[str, np.ndarray] = {}
     for key in FEATURE_KEYS:
         features[key], sensitivity[key] = _aggregate_thresholds(
             [result["scalar"][key] for result in threshold_results]
         )
+        n_finite[key] = np.sum(
+            [np.isfinite(result["scalar"][key]) for result in threshold_results], axis=0
+        ).astype(int)
     for key in ("radial_profile_fraction", "angular_occupancy_fraction", "sector_radius_q90_px"):
         features[key], sensitivity[key] = _aggregate_thresholds(
             [result[key] for result in threshold_results]
@@ -451,13 +481,25 @@ def measure_spatial_phenotypes(
     edge_clipped = np.any(
         np.stack([result["edge_clipped"] for result in threshold_results], axis=0), axis=0
     )
+    core_touches_border = np.any(
+        np.stack([result["core_touches_border"] for result in threshold_results], axis=0), axis=0
+    )
+    # The smallest core over the threshold perturbations must clear the limit.
+    minimum_core_area = MIN_CORE_AREA_FRACTION_FRAME0 * float(np.count_nonzero(baseline_mask))
+    smallest_core = np.min(
+        [result["scalar"]["core_area_px2"] for result in threshold_results], axis=0
+    )
     return {
         "version": SPATIAL_FEATURE_VERSION,
         "t_h": times,
         "features": features,
         "threshold_sensitivity_sd": sensitivity,
         "threshold_multipliers": thresholds.tolist(),
+        "n_thresholds_finite": n_finite,
+        "invasion_burden_denominator_ok": smallest_core >= minimum_core_area,
+        "invasion_burden_minimum_core_area_px2": minimum_core_area,
         "frame_edge_clipped": edge_clipped,
+        "core_touches_border": core_touches_border,
         "frame0_center_yx_px": [center_y, center_x],
         "initial_core_radius_px": initial_radius,
         "radial_bin_edges_r0": radial_edges.tolist(),
@@ -577,6 +619,39 @@ def detect_single_change_point(
     }
 
 
+def _directionality(weights: np.ndarray, sector_angles: np.ndarray) -> np.ndarray:
+    """|sum w exp(i theta)| / sum w along the last axis, for non-negative weights."""
+    vector = np.sum(weights * np.exp(1j * sector_angles), axis=-1)
+    return np.clip(np.abs(vector) / np.sum(weights, axis=-1), 0.0, 1.0)
+
+
+def directionality_permutation_p(
+    velocity: np.ndarray,
+    sector_angles: np.ndarray,
+    *,
+    n_permutations: int = DIRECTIONALITY_PERMUTATIONS,
+    seed: int = 0,
+) -> float:
+    """Chance of an index at least this large if the sector velocities had no angular order.
+
+    The measurable velocities are shuffled among the measurable sectors. Outward-only
+    weighting gives pure noise a non-zero index, so the index alone is not evidence of
+    a direction. Neighbouring sectors are treated as exchangeable; angular correlation
+    of the texture front makes this test anti-conservative.
+    """
+    values = np.asarray(velocity, dtype=float)
+    measurable = np.isfinite(values)
+    weights = np.maximum(values[measurable], 0.0)
+    if weights.size < 2 or np.sum(weights) <= 1e-12:
+        return float("nan")
+    angles = np.asarray(sector_angles, dtype=float)[measurable]
+    observed = _directionality(weights, angles)
+    rng = np.random.default_rng(seed)
+    shuffled = rng.permuted(np.tile(weights, (int(n_permutations), 1)), axis=1)
+    exceed = np.count_nonzero(_directionality(shuffled, angles) >= observed - 1e-12)
+    return float((exceed + 1) / (int(n_permutations) + 1))
+
+
 def summarize_spatial_dynamics(
     t_h: np.ndarray,
     features: Mapping[str, np.ndarray],
@@ -584,8 +659,14 @@ def summarize_spatial_dynamics(
     origin_index: int | None = None,
     min_segment: int = 4,
     bic_margin: float = 6.0,
+    edge_censored: np.ndarray | None = None,
 ) -> dict:
-    """Compute apparent velocities, accelerations, and change points from a prefix only."""
+    """Compute apparent velocities, accelerations, and change points from a prefix only.
+
+    ``edge_censored`` optionally marks frames whose field of view truncates the
+    spheroid. An interval is flagged when either of its frames is marked; its values are
+    kept, and the ``*_uncensored`` means leave it out.
+    """
     times = np.asarray(t_h, dtype=float)
     if (
         times.ndim != 1
@@ -603,6 +684,12 @@ def summarize_spatial_dynamics(
     ):
         raise ValueError("origin_index must select a prefix containing at least two observations")
     prefix_t = times[: end + 1]
+    interval_censored: np.ndarray | None = None
+    if edge_censored is not None:
+        censored = np.asarray(edge_censored)
+        if censored.shape != times.shape or censored.dtype != bool:
+            raise ValueError("edge_censored must be a boolean vector matching t_h")
+        interval_censored = censored[:end] | censored[1 : end + 1]
     result: dict[str, dict] = {}
     change_candidates = (
         "core_radius_px",
@@ -699,6 +786,9 @@ def summarize_spatial_dynamics(
             "time_midpoint_h": (0.5 * (prefix_t[:-1] + prefix_t[1:])).tolist(),
             "specific_area_growth_rate_per_h": area_rate.tolist(),
             "area_doubling_time_h": doubling.tolist(),
+            "interval_edge_censored": (
+                None if interval_censored is None else interval_censored.tolist()
+            ),
         })
 
     directional_front: dict[str, object] = {
@@ -711,9 +801,20 @@ def summarize_spatial_dynamics(
         "mean_directional_persistence_cosine": None,
         "n_persistence_pairs": 0,
         "minimum_directionality_for_heading": 0.15,
+        "minimum_valid_sectors": None,
+        "n_valid_sectors": [],
+        "n_outward_sectors": [],
+        "directionality_status": [],
+        "subpixel_motion": [],
+        "directionality_permutation_p": [],
+        "n_directionality_permutations": DIRECTIONALITY_PERMUTATIONS,
+        "interval_edge_censored": None,
+        "mean_directionality_index_uncensored": None,
         "interpretation": (
             "2-D apparent outer-annulus texture-front motion by image sector; "
-            "not individual-cell migration direction or speed"
+            "not individual-cell migration direction or speed. Only outward velocities are "
+            "weighted, so noise alone gives a non-zero index: read it with its permutation "
+            "p-value and flags"
         ),
     }
     if "sector_radius_q90_px" in features:
@@ -733,13 +834,25 @@ def summarize_spatial_dynamics(
         sector_angles = 2.0 * np.pi * (np.arange(n_sectors, dtype=float) + 0.5) / n_sectors
         directionality = np.full(end, np.nan, dtype=float)
         preferred = np.full(end, np.nan, dtype=float)
+        permutation_p = np.full(end, np.nan, dtype=float)
+        n_valid = np.count_nonzero(valid_pairs, axis=1)
+        minimum_valid_sectors = max(4, int(np.ceil(MIN_VALID_SECTOR_FRACTION * n_sectors)))
+        status: list[str] = []
         for interval in range(end):
             weights = positive_velocity[interval]
             total = float(np.sum(weights))
-            if total <= 1e-12:
+            if n_valid[interval] < minimum_valid_sectors:
+                status.append("insufficient_valid_sectors")
                 continue
+            if total <= 1e-12:
+                status.append("no_outward_motion")
+                continue
+            status.append("ok")
             vector = np.sum(weights * np.exp(1j * sector_angles))
             directionality[interval] = float(np.clip(abs(vector) / total, 0.0, 1.0))
+            permutation_p[interval] = directionality_permutation_p(
+                velocity[interval], sector_angles
+            )
             if directionality[interval] >= 0.15:
                 preferred[interval] = float(np.mod(np.angle(vector), 2.0 * np.pi) * 180.0 / np.pi)
 
@@ -750,6 +863,17 @@ def summarize_spatial_dynamics(
                 persistence[interval - 1] = float(np.cos(delta))
         finite_directionality = directionality[np.isfinite(directionality)]
         finite_persistence = persistence[np.isfinite(persistence)]
+        # Radii are read from a pixel grid: motion below one pixel is not resolved. The flag
+        # covers the measured sectors and is undefined (None) when too few were measured.
+        displacement = np.where(np.isfinite(velocity), np.abs(velocity) * dt_direction, 0.0)
+        subpixel = [
+            bool(row.max() < 1.0) if count >= minimum_valid_sectors else None
+            for row, count in zip(displacement, n_valid, strict=True)
+        ]
+        uncensored = directionality[
+            np.isfinite(directionality)
+            & (True if interval_censored is None else ~interval_censored)
+        ]
         directional_front.update({
             "time_midpoint_h": (0.5 * (prefix_t[:-1] + prefix_t[1:])).tolist(),
             "sector_front_velocity_px_per_h": velocity.tolist(),
@@ -763,6 +887,19 @@ def summarize_spatial_dynamics(
                 float(np.mean(finite_persistence)) if finite_persistence.size else None
             ),
             "n_persistence_pairs": int(finite_persistence.size),
+            "minimum_valid_sectors": minimum_valid_sectors,
+            "n_valid_sectors": n_valid.tolist(),
+            "n_outward_sectors": np.count_nonzero(positive_velocity, axis=1).tolist(),
+            "directionality_status": status,
+            "subpixel_motion": subpixel,
+            "directionality_permutation_p": permutation_p.tolist(),
+            "interval_edge_censored": (
+                None if interval_censored is None else interval_censored.tolist()
+            ),
+            "mean_directionality_index_uncensored": (
+                float(np.mean(uncensored))
+                if interval_censored is not None and uncensored.size else None
+            ),
         })
 
     return {

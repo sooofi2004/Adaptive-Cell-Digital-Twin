@@ -90,6 +90,20 @@ parameter-adaptive twin is promoted in none of 7 settings. Phase 8's rank zero c
 from that drift and from independent-pixel information that was 9–24× too optimistic. See
 [reports/PHASE10_PARAMETER_ESTIMATION.md](reports/PHASE10_PARAMETER_ESTIMATION.md).
 
+**Phases 11–16 (MV3 spheroids).** The default Track B forecast is the decelerating front
+law with the mean parameters of the other same-condition spheroids, anchored at the last
+observed radius. It has the lowest leave-one-spheroid-out error of ten methods:
+0.289 R0 against 0.416 for persistence (15 spheroids; paired reduction 0.128, 95 %
+bootstrap interval 0.074–0.181). The gain comes entirely from the control and
+MMP-inhibitor spheroids. In all five TGF-β spheroids it equals persistence (0.724 R0), and
+in four of them it misses the loss of the core. The sequential state-and-parameter twin (0.412) is not
+promoted; it is available for inference and comparison. Phase 16 adds descriptive image
+phenotypes with validity flags and a separate published oxygen-zone dataset; neither
+enters the forecast. See
+[reports/PHASE12_CANCER_SPHEROID_TWIN.md](reports/PHASE12_CANCER_SPHEROID_TWIN.md),
+[reports/PHASE13_FINAL_REPORT.md](reports/PHASE13_FINAL_REPORT.md) and
+[reports/PHASE16_BIOLOGICAL_PHENOTYPES.md](reports/PHASE16_BIOLOGICAL_PHENOTYPES.md).
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
@@ -110,6 +124,10 @@ account against the original project specification is in
 [docs/SPEC_COMPLIANCE.md](docs/SPEC_COMPLIANCE.md).
 
 ![Forecast error by horizon, Track A](reports/figures/forecast_rmse_by_horizon.png)
+
+Figures with captions, sample sizes, input checksums and commands for Tracks A and B and
+the oxygen dataset are in [reports/figures/research/](reports/figures/research/README.md)
+(`python scripts/generate_research_figures.py`).
 
 ## Repository layout
 
@@ -201,7 +219,7 @@ Research application (separate biological tracks):
 
 Track A runs the Fisher–KPP scenario laboratory and historical MDCK replay.
 Track B has two independent observables: MV3 image-derived front radii in pixels
-with a front-kinetics EnKF, and CAGA12-GFP normalized reporter intensity with
+with the anchored front-kinetics forecast described above, and CAGA12-GFP normalized reporter intensity with
 first-order signaling kinetics. The MV3 image archive is optional; the reporter
 view uses the checked-in fit table. To regenerate reporter fits from raw images
 and analysis tables, download the partial flow dataset with
