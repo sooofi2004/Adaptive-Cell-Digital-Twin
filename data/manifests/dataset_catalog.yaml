@@ -88,8 +88,9 @@ oxygen_adaptation_melanoma_spheroids:
     - ExpOA_WM983b.xlsx
   source_fields:
     - CellLine
-    - Condition
+    - Condition (numeric protocol code; mapped to author-defined oxygen scenarios)
     - Day
+    - Keep (analysis inclusion flag; source analysis uses Keep == 1)
     - OuterRadius
     - InhibitedRadius
     - NecroticRadius
@@ -98,6 +99,14 @@ oxygen_adaptation_melanoma_spheroids:
     - ExpID
     - Replicate
     - fname
+  author_condition_scenarios:
+    - normoxia_21pct_all_days
+    - hypoxia_2pct_all_days
+    - deoxygenation_21_to_2pct_after_day2
+    - reoxygenation_2_to_21pct_after_day2
+    - reoxygenation_2_to_21pct_after_day4
+  scenario_mapping_note: condition codes can map to multiple scenarios because baseline rows are shared; WM983 script defines three scenarios, WM164 and WM793b define five
+  author_analysis_filter: Keep == 1
   derived_observables:
     - necrotic_core_area_fraction_2d
     - growth_inhibited_region_area_fraction_2d
