@@ -20,6 +20,11 @@ The pinned commit is
 - [ExpOA_WM793b.xlsx](https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation/blob/4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4/1Data/ExpOA_WM793b.xlsx)
 - [ExpOA_WM983b.xlsx](https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation/blob/4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4/1Data/ExpOA_WM983b.xlsx)
 
+Condition-code mapping is transcribed from the matching upstream MATLAB analysis
+scripts for [WM164](https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation/blob/4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4/2Code/1FirstAnalysisExperimentalData/WM164_01_loaddata_savematfiles_plots.m),
+[WM793b](https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation/blob/4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4/2Code/1FirstAnalysisExperimentalData/WM793b_01_loaddata_savematfiles_plots.m),
+and [WM983b](https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation/blob/4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4/2Code/1FirstAnalysisExperimentalData/WM983b_01_loaddata_savematfiles_plots.m).
+
 These are processed radial measurements, not raw microscopy stacks. The
 import pipeline preserves the source radii and derives cross-sectional 2-D
 annular area ratios: necrotic core, growth-inhibited layer, and proliferative
