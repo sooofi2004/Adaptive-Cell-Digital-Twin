@@ -192,6 +192,8 @@ def test_replay_app_empty_then_one_step(tmp_path, data):
     at.button(key="online_next").click().run()
     assert not at.exception and not at.error
     assert at.metric[0].value == "6" and at.metric[2].value == "1"
+    at.checkbox(key="online_masks").check().run()
+    assert not at.exception and any("4TU archive" in item.value for item in at.info)
     at.slider(key="online_time_control/S1").set_value(4).run()
     assert at.metric[2].value == "0"
 
@@ -212,6 +214,13 @@ def test_real_track_b_online():
     at.button(key="online_next").click().run()
     assert at.metric[2].value == "15"
     at.selectbox(key="online_channel").select("speed").run()
+    if (root / "data/raw/a549_mv3/MV3_collagen_2.4").is_dir():
+        at.slider(key="online_time_tgf_beta/S2").set_value(17).run()
+        at.checkbox(key="online_masks").check().run()
+        assert any("no pixels" in item.value for item in at.warning)
+        settled = at.metric[2].value
+        at.radio(key="online_k").set_value(2.5).run()
+        assert not at.warning and at.metric[2].value == settled
     assert not at.error and not at.exception
 
 
@@ -228,3 +237,83 @@ def test_future_pixels_cannot_change_the_prefix(prior):
     replay(a, series[5:], {})
     replay(b, altered[5:], {})
     assert a.ledger == b.ledger and a.scores != b.scores
+
+
+def test_decimal_target_uses_clock_time_without_nearest_matching(prior):
+    twin = OnlineTwin("control/S1", prior)
+    twin.observe(frame(0))
+    twin.observe(frame(0.1))
+    short, nearby = twin.forecast([0.2, 0.2000001])
+    assert short["target"] == 0.3
+    assert nearby["target"] > 0.3
+    restored = OnlineTwin.load_checkpoint(twin.checkpoint(), through=0.1)
+    scores = restored.observe(frame(0.3))
+    assert len(scores) == 1 and scores[0]["issue_hash"] == digest(short)
+    assert "speed" in scores[0]["error"]
+    assert restored.observe(frame(0.3000001))[0]["issue_hash"] == digest(nearby)
+    with pytest.raises(ValueError):
+        twin.forecast([True])
+
+
+def test_rate_scoring_requires_the_forecast_window(prior):
+    twin = OnlineTwin("control/S1", prior)
+    replay(twin, map(frame, range(5)), {4: [3]})
+    due = twin.observe(frame(7))[0]
+    assert "radius" in due["error"]
+    for key in ("speed", "growth"):
+        assert due["actual"][key] is None
+        assert key not in due["error"]
+        assert twin.get_state()["observed"][key] is not None
+    twin.forecast([np.int64(1)])
+    assert "speed" in twin.observe(frame(8))[0]["error"]
+    assert (
+        OnlineTwin.load_checkpoint(twin.checkpoint(), through=8).checkpoint() == twin.checkpoint()
+    )
+
+
+def test_rate_scoring_overlapping_horizons(prior):
+    twin = OnlineTwin("control/S1", prior)
+    replay(twin, map(frame, range(5)), {4: [1]})
+    twin.observe(frame(4.5))
+    twin.forecast([0.5])
+    long, short = twin.observe(frame(5))
+    assert "speed" not in long["error"]
+    assert "speed" in short["error"]
+
+
+def test_overlap_preserves_missing_and_distinguishes_shrinkage():
+    from digital_twin.mv3_continuity import overlap
+
+    a = np.zeros((10, 10), bool)
+    b = a.copy()
+    a[2:6, 2:6] = True
+    assert overlap(a, b)["iou"] is None
+    b[3:5, 3:5] = True
+    assert overlap(a, b) == dict(iou=0.25, previous_retained=0.25, current_inside=1.0, shift_px=0.0)
+    assert overlap(a, np.roll(a, 5, axis=0))["iou"] == 0
+    with pytest.raises(ValueError):
+        overlap(a, b[:5])
+
+
+def test_inspection_is_prefix_only_and_checks_the_source(tmp_path, monkeypatch):
+    from PIL import Image
+
+    from digital_twin import mv3_continuity as qc
+
+    folder = tmp_path / frames.sp.CONDITIONS["control"] / "S1"
+    folder.mkdir(parents=True)
+    pixels = np.random.default_rng(42).integers(0, 255, (512, 512), dtype=np.uint8)
+    path = folder / "S1_s15t01.tif"
+    Image.fromarray(pixels).save(path)
+    obs = frame(0)
+    obs["source"] = qc.hashlib.sha256(pixels.tobytes()).hexdigest()
+    mask = np.zeros_like(pixels, bool)
+    mask[100:120, 100:120] = True
+    obs["values"]["radius"] = np.sqrt(mask.sum() / np.pi)
+    monkeypatch.setattr(qc.sp, "occupied_mask", lambda *a, **kw: mask)
+    rows = qc.continuity_rows(tmp_path, obs["uid"], [obs, frame(1)])
+    assert [next(rows)["area_fraction"] for _ in qc.THRESHOLDS] == [1.0, 1.0, 1.0]
+    with pytest.raises(ValueError, match="one source"):
+        next(rows)
+    with pytest.raises(ValueError, match="differs"):
+        qc.checked_frame(tmp_path, obs["uid"], {**obs, "source": "incorrect"})

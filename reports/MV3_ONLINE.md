@@ -91,6 +91,42 @@ The Phase 16 checks reproduced 56 spatial edge flags, 50 core-border flags and 4
 
 [Native-unit outcomes](experiments/mv3_online/loso/native_overall.csv). Adaptive RMSE was 18.52 px for connected radius, 28.18 px for extent, 10,972 px² for occupied texture, 2,510 px² for dispersed texture and 11,008 px² for connected area. Apparent speed RMSE was 5.74 px/h on 466 valid comparisons (13 spheroids). Sector error was 37.15 px on 5,981 paired sector readings (14 spheroids). Persistence beat the adaptive model on extent and dispersed area. Censoring changes the available sample by outcome.
 
+### Sensitivity of the measured event to segmentation
+
+After inspecting the S2 overlays, we repeated the measurement at the three
+thresholds already used for Phase 16 sensitivity analysis. This is a post-hoc
+diagnostic. No threshold was selected from these results. The cohort, nominal
+event, predictions, calibration and performance tables remain frozen.
+
+The table gives the first hour of two consecutive low-area observations after
+hour 8. Each threshold uses its own initial connected area as the denominator.
+A dash means no event through hour 25. None of the ten control or MMP-inhibitor
+spheroids met the criterion at any threshold.
+
+| TGF-β spheroid | k = 2.5 | k = 3.0 (nominal) | k = 3.5 | Nominal pairs with zero overlap, out of 25 |
+|---|---:|---:|---:|---:|
+| S1 | — | — | — | 0 |
+| S2 | 16 | 16 | 15 | 6 |
+| S3 | 20 | 16 | 12 | 1 |
+| S4 | 17 | 15 | 13 | 0 |
+| S5 | — | 18 | 17 | 0 |
+
+Three events persist at all three thresholds. The onset for S3 shifts by eight
+hours, and S5 has no event at k = 2.5. The one-hour timing error above therefore
+measures agreement with one segmentation convention. It cannot establish
+one-hour precision for a biological event.
+
+For each of 375 successive frame pairs per threshold, we compared the selected
+masks in the original image coordinates. At nominal k, seven pairs share no
+pixels, all in S2 and S3. At k = 2.5 and 3.5 the counts are zero and 17.
+These are repeated observations from the same 15 spheroids. Differences can
+reflect motion, fragmentation or a different component being selected. Mask
+overlap alone cannot distinguish them. The 16–17 h pair in TGF-β S2 is a useful
+case to inspect before annotating the component by hand.
+
+[All spheroids and thresholds](experiments/mv3_online/mask_continuity.csv) ·
+[How to reproduce and inspect the masks](../docs/MV3_ONLINE.md#inspect-the-measured-core)
+
 ## Transfer and next experiment
 
 In [exploratory leave-one-condition-out replay](experiments/mv3_online/loco/radius_overall.csv), the two other arms supplied a pooled prior. Inner calibration held out an entire remaining arm. Adaptive RMSE rose to 0.630 R₀ versus 0.483 for pooled deceleration and 0.416 for persistence, with 72.8% adaptive coverage. The TGF-β holdout reached 0.966 R₀ and 18.3% coverage. These three splits show poor transfer. An independent, pixel-calibrated batch with blinded serial masks and component tracking would test whether segmentation failure or real morphological change drives the largest errors.

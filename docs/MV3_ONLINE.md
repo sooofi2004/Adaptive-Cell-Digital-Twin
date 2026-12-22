@@ -32,6 +32,27 @@ to resume by selecting the same spheroid, uploading the JSON and clicking
 accidental changes and replay validates internal consistency. It cannot
 establish who supplied a file.
 
+## Inspect the measured core
+
+Select **Inspect source images and core masks** to compare the previous and
+current frames. For example, choose TGF-β S2 and move to hour 17. The source
+images must still be available locally. The app checks each decoded image hash
+and nominal connected area against its cached measurement. If the check fails,
+the measurements remain available and the overlay is withheld.
+
+Switch between k = 2.5, 3.0 and 3.5 to see how the segmentation changes.
+The display shows intersection divided by union, the fraction of the previous
+mask retained, and the distance between mask centroids in pixels. Empty masks
+have no defined overlap. These diagnostics leave forecast inputs unchanged.
+
+After preparing the data, run `python scripts/check_mv3_continuity.py` from the
+repository root to reproduce the [sensitivity table](../reports/experiments/mv3_online/mask_continuity.csv).
+The script verifies the nominal event hours against the LOSO results. The
+per-frame measurements remain in `runs/mv3_online/mask_transitions.csv`.
+`min_iou_hour` and `loss_hour` use elapsed hours. `onset_iou` compares the
+first low-area frame with the preceding frame. Blank event fields indicate
+that the criterion was never reached.
+
 ## Programmatic interface
 
 ```python
@@ -59,7 +80,11 @@ first, current)` with explicit irregular timestamps and uint8 greyscale frames.
 Keep the same reference for each series. On restart supply the original first
 image again when computing new features. No raw image is stored in the checkpoint.
 The engine accepts irregular times, with exact target matching and no backfill.
-The evaluation supports only the complete hourly release. A noninteger horizon
+Clock readings are added in decimal before exact matching, so 0.1 h plus
+0.2 h settles at 0.3 h. A speed or growth error requires the preceding
+observation to match the start of the predicted rate window. Gaps or extra
+intervening observations leave that rate unscored and preserve the matching
+point measurements. The evaluation supports only the complete hourly release. A noninteger horizon
 uses the next integer calibration bin and has no separate validation.
 
 ## Data, state and assumptions

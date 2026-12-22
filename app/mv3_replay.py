@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
+from digital_twin.mv3_continuity import NOMINAL, THRESHOLDS, checked_frame, overlap
 from digital_twin.mv3_folds import ORIGINS, fit_prior, split
 from digital_twin.mv3_frames import UNITS
 from digital_twin.mv3_online import OnlineTwin, digest
@@ -58,6 +59,56 @@ def _plot(states, issues, channel):
     plt.close(fig)
 
 
+def _inspect_masks(root: Path, uid: str, previous: dict, current: dict) -> None:
+    """Display only the two most recently revealed raw frames."""
+    raw = root / "data/raw/a549_mv3/MV3_collagen_2.4"
+    if not raw.is_dir():
+        st.info("The replay is available. To inspect masks, download the 4TU archive.")
+        return
+    try:
+        before = checked_frame(raw, uid, previous)
+        after = checked_frame(raw, uid, current)
+    except (OSError, ValueError, KeyError) as exc:
+        st.warning(f"Cannot verify the source images for this pair. {exc}")
+        return
+    k = st.radio(
+        "Texture threshold multiplier",
+        THRESHOLDS,
+        index=THRESHOLDS.index(NOMINAL),
+        horizontal=True,
+        key="online_k",
+    )
+    a, b = before.masks[k], after.masks[k]
+    details = overlap(a, b)
+    fig, panels = plt.subplots(1, 2, figsize=(8, 4.2), layout="constrained")
+    for panel, frame, mask in zip(panels, (before, after), (a, b), strict=True):
+        panel.imshow(frame.image, cmap="gray", vmin=0, vmax=255)
+        if mask.any():
+            panel.contour(mask, levels=[0.5], colors="#e65b00", linewidths=1.1)
+        panel.set_title(f"Hour {frame.hour}   ·   {int(mask.sum()):,} px²")
+        panel.axis("off")
+    st.pyplot(fig)
+    plt.close(fig)
+    st.caption(
+        "Orange outlines show the selected connected region. The forecast always uses "
+        "the nominal radius at k = 3.0. Changing this display leaves the ledger intact. "
+        "Images from van der Net, Rahman et al. · 4TU · CC BY 4.0."
+    )
+    if details["iou"] is None:
+        st.warning("At least one mask is empty. Overlap is unavailable.")
+        return
+    cols = st.columns(3)
+    cols[0].metric("Intersection / union", f"{details['iou']:.1%}")
+    cols[1].metric("Prior area retained", f"{details['previous_retained']:.1%}")
+    cols[2].metric("Centroid shift", f"{details['shift_px']:.1f} px")
+    if details["iou"] == 0:
+        st.warning("The masks share no pixels. Check whether the selected component changed.")
+    st.caption(
+        "Overlap uses the original image coordinates. Motion, focus and segmentation "
+        "can all affect it. These measures cannot confirm biological core loss."
+    )
+
+
 def render(root: Path = ROOT) -> None:
     st.subheader("Online MV3 replay")
     st.caption(
@@ -103,12 +154,13 @@ def render(root: Path = ROOT) -> None:
         twin = OnlineTwin(uid, prior)
         states = []
         saved_text = st.session_state.get("resume_state_" + uid)
+        resume_at = json.loads(saved_text)["payload"]["state"]["time"] if saved_text else None
         for i in range(end + 1):
             twin.observe(series[i])
             states.append(twin.get_state())
             if i >= 4 and i < 25:
                 twin.forecast(range(1, 26 - i))
-            if saved_text and i == json.loads(saved_text)["payload"]["state"]["time"]:
+            if i == resume_at:
                 twin = OnlineTwin.load_checkpoint(saved_text, through=i)
         s = states[-1]
         st.caption("Registered evaluation origin" if end in ORIGINS else "Exploratory replay hour")
@@ -139,6 +191,8 @@ def render(root: Path = ROOT) -> None:
                     ]
                 )
             )
+        if st.checkbox("Inspect source images and core masks", key="online_masks"):
+            _inspect_masks(root, uid, series[end - 1], series[end])
         with st.expander("Revealed observations, filtered parameters and QC"):
             st.dataframe(
                 pd.DataFrame(

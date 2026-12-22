@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections.abc import Iterable
 from copy import deepcopy
+from decimal import Decimal
 from math import exp, hypot, isfinite, pi, sqrt
 from pathlib import Path
 
@@ -34,11 +35,31 @@ def scale(key: str, r0: float) -> float:
     return r0**2 if "²" in UNITS[key] else r0
 
 
+def _target(origin: float, horizon: float) -> float:
+    """Add decimal clock readings without widening timestamp matching tolerances."""
+    if isinstance(origin, int) and isinstance(horizon, int):
+        return origin + horizon
+    return float(Decimal(str(origin)) + Decimal(str(horizon)))
+
+
+def _score_values(actual: dict, issue: dict, last: dict) -> dict:
+    """A rate is comparable only over the exact window used by the forecast."""
+    start = issue["origin"] if issue["horizon"] <= 1 else _target(issue["target"], -1)
+    if last["t"] == start:
+        return actual
+    return {**actual, **dict.fromkeys(RATES)}
+
+
 def _validate(obs: dict, uid: str, last: dict | None) -> None:
     if obs["uid"] != uid or obs["version"] != SPATIAL_FEATURE_VERSION or not obs["source"]:
         raise ValueError("incompatible measurement")
     t = obs["t"]
-    if not isfinite(t) or (t != 0 if last is None else t <= last["t"]):
+    if (
+        isinstance(t, bool)
+        or not isinstance(t, (int, float))
+        or not isfinite(t)
+        or (t != 0 if last is None else t <= last["t"])
+    ):
         raise ValueError("start at zero, then use strictly increasing hours")
     if "poor_focus" in obs["flags"] or (last and abs(obs["intensity"] - last["intensity"]) > 60):
         raise ValueError("unusable image focus or illumination")
@@ -144,6 +165,8 @@ class OnlineTwin:
         """Validate, settle all exact matches, then assimilate. Gaps never shift targets."""
         o = deepcopy(observation)
         last = self._history[-1] if self._history else None
+        if isinstance(o.get("t"), np.generic):
+            o["t"] = o["t"].item()
         _validate(o, self.uid, last)
         hist = [*self._history, o]
         r0 = hist[0]["values"]["radius"]
@@ -152,16 +175,17 @@ class OnlineTwin:
         for (_, target), issue in self._issued.items():
             if target != o["t"]:
                 continue
+            observed = _score_values(actual, issue, last)
             errors = {
-                k: v - actual[k]
+                k: v - observed[k]
                 for k, v in issue["prediction"].items()
-                if v is not None and actual[k] is not None
+                if v is not None and observed[k] is not None
             }
             due.append(
                 dict(
                     origin=issue["origin"],
                     target=target,
-                    actual=actual,
+                    actual=observed,
                     error=errors,
                     flags=o["flags"],
                     issue_hash=digest(issue),
@@ -267,14 +291,20 @@ class OnlineTwin:
         if not self._history:
             raise ValueError("observe a frame before forecasting")
         t = self._state["time"]
-        hours = list(horizons)
+        hours = [h.item() if isinstance(h, np.generic) else h for h in horizons]
         if not hours or any(
-            not isfinite(h) or h <= 0 or t + h <= t or t + h > self._prior["end"] for h in hours
+            isinstance(h, bool)
+            or not isinstance(h, (int, float))
+            or not isfinite(h)
+            or h <= 0
+            or not t < _target(t, h) <= self._prior["end"]
+            for h in hours
         ):
             raise ValueError("positive horizons within the training window required")
         records = []
         for h in hours:
-            key = t, t + h
+            target = _target(t, h)
+            key = t, target
             if key not in self._issued:
                 pred = self._prediction(h, True)
                 fixed = self._prediction(h, False)
@@ -283,7 +313,7 @@ class OnlineTwin:
                         self._state["observed"]["radius"],
                         t,
                         self._prior["phi"],
-                        [t + h],
+                        [target],
                         "decelerating",
                     )[0, 0]
                 )
@@ -297,7 +327,7 @@ class OnlineTwin:
                 record = dict(
                     uid=self.uid,
                     origin=t,
-                    target=t + h,
+                    target=target,
                     horizon=h,
                     prediction=pred,
                     frozen=fixed,
