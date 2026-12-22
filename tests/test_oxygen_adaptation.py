@@ -14,7 +14,7 @@ from digital_twin.oxygen_adaptation import (
 def _source_frame() -> pd.DataFrame:
     return pd.DataFrame({
         "CellLine": ["WM983", "WM164", "WM793"],
-        "Condition": [17, 11, 3],
+        "Condition": [8, 17, 3],
         "Day": [2, 4, 6],
         "Keep": [1, 1, 1],
         "OuterRadius": [100.0, 120.0, 90.0],
