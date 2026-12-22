@@ -93,7 +93,7 @@ oxygen_adaptation_melanoma_spheroids:
     - InhibitedRadius
     - NecroticRadius
     - PIMOuterRadius
-    - PIMInnerRadius
+    - PIMInnerRadius (optional in source workbook; missing values are not imputed)
     - ExpID
     - Replicate
     - fname
@@ -105,5 +105,7 @@ oxygen_adaptation_melanoma_spheroids:
     - proliferative_rim_thickness_um
     - inhibited_layer_thickness_um
     - pimonidazole_band_width_um
+  optional_source_fields:
+    - PIMInnerRadius
   suitability: independent biological reference for oxygen-zone and radial phenotype measurements; not merged with MV3 and not used for longitudinal MV3 forecasting
   limitations: processed radial tables, not raw microscopy; area ratios are 2-D geometric proxies, not cell fractions or 3-D volume fractions; source sample identity across days must be audited before longitudinal use
