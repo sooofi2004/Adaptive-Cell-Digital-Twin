@@ -82,9 +82,10 @@ f_{rim}=(R_{out}^2-R_{inh}^2)/R_{out}^2.
 
 For valid pimonidazole radii
 (0\le R_{PIM,in}\le R_{PIM,out}\le R_{out}), it also derives the
-pimonidazole-labelled band area ratio and band width. Invalid radial order
-is flagged; affected derived fields remain missing and are not clipped or
-imputed.
+pimonidazole-labelled band area ratio and band width. Invalid radial order is flagged; affected derived fields remain missing and are
+not clipped or imputed. If the optional PIM inner-radius column is absent from a
+workbook, PIM-derived outputs remain missing for that source rather than being
+fabricated. The import summary records workbook headers and source availability.
 
 These are 2-D geometric proxies, not cellular fractions, oxygen concentrations,
 viability scores or 3-D volume fractions. The source workbooks are processed
