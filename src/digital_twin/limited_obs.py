@@ -129,6 +129,11 @@ class ObsSetting:
         return self.n_obs(shape) / (self.every * dt_h)
 
 
+def settings_from_config(entries: list[dict]) -> list[ObsSetting]:
+    """Observation settings from the ``settings`` list of the Phase 7 config."""
+    return [ObsSetting(**e) for e in entries]
+
+
 class ObservationStream:
     """Chronological access to simulated observations of one experiment.
 
