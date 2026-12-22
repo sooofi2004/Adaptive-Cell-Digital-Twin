@@ -163,3 +163,68 @@ def test_real_replay():
     resumed = OnlineTwin.load_checkpoint(twin.checkpoint(), through=8)
     replay(resumed, cohort[key][9:], {12: [3]})
     assert len(resumed.scores) == 7
+
+
+def _render_replay(app_dir, root):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, app_dir)
+    from mv3_replay import render
+
+    render(Path(root))
+
+
+def test_replay_app_empty_then_one_step(tmp_path, data):
+    pytest.importorskip("streamlit")
+    from streamlit.testing.v1 import AppTest
+
+    app = Path(__file__).resolve().parents[1] / "app"
+    at = AppTest.from_function(_render_replay, args=(str(app), str(tmp_path)), default_timeout=45)
+    at.run()
+    assert at.info and not at.exception
+    cache = tmp_path / "data/processed/mv3_online.json"
+    cache.parent.mkdir(parents=True)
+    cache.write_text(json.dumps({"series": data}))
+    at.run()
+    assert not at.exception and not at.error
+    assert at.metric[0].value == "5" and at.metric[2].value == "0"
+    at.button(key="online_next").click().run()
+    assert not at.exception and not at.error
+    assert at.metric[0].value == "6" and at.metric[2].value == "1"
+    at.slider(key="online_time_control/S1").set_value(4).run()
+    assert at.metric[2].value == "0"
+
+
+def test_real_track_b_online():
+    pytest.importorskip("streamlit")
+    from streamlit.testing.v1 import AppTest
+
+    root = Path(__file__).resolve().parents[1]
+    if not (root / "data/processed/mv3_online.json").exists():
+        pytest.skip("run scripts/prepare_mv3.py after downloading 4TU")
+    at = AppTest.from_file(str(root / "app/mv3_replay.py"), default_timeout=90)
+    at.run()
+    assert not at.error and not at.exception
+    at.selectbox(key="online_uid").select("tgf_beta/S2").run()
+    at.slider(key="online_time_tgf_beta/S2").set_value(8).run()
+    assert at.metric[2].value == "10"
+    at.button(key="online_next").click().run()
+    assert at.metric[2].value == "15"
+    at.selectbox(key="online_channel").select("speed").run()
+    assert not at.error and not at.exception
+
+
+def test_future_pixels_cannot_change_the_prefix(prior):
+    a = OnlineTwin("control/S1", prior)
+    b = OnlineTwin(a.uid, prior)
+    series = [frame(t) for t in range(26)]
+    altered = deepcopy(series)
+    for o in altered[5:]:
+        o["values"]["radius"] *= 5
+    replay(a, series[:5], {4: [1, 6]})
+    replay(b, altered[:5], {4: [1, 6]})
+    assert a.checkpoint() == b.checkpoint()
+    replay(a, series[5:], {})
+    replay(b, altered[5:], {})
+    assert a.ledger == b.ledger and a.scores != b.scores

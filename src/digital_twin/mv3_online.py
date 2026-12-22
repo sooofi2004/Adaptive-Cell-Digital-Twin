@@ -65,6 +65,9 @@ def _derived(obs: dict, last: dict | None, r0: float) -> dict:
         v[rate] = None
         if last and not censored(last) and not censored(obs):
             v[rate] = (v[key] - last["values"][key]) / (obs["t"] - last["t"])
+    if censored(obs):
+        for sector in SECTORS:
+            v[sector] = None
     return v
 
 
@@ -190,11 +193,24 @@ class OnlineTwin:
                 gain = 25 / (25 + sigma**2)
                 acceleration = gain * a * (actual["speed"] - previous)
                 acceleration_sd = sqrt(gain) * sigma
+        sensitivity = dict(o["sd"])
+        sensitivity["speed"] = speed_sd
+        sensitivity["growth"] = None
+        if actual["growth"] is not None:
+            sensitivity["growth"] = hypot(o["sd"]["occupied"], last["sd"]["occupied"]) / dt
+        sensitivity["core"] = 2 * pi * actual["radius"] * o["sd"]["radius"]
+        sensitivity["integrity"] = (
+            0.0
+            if last is None
+            else 2
+            * actual["integrity"]
+            * hypot(o["sd"]["radius"] / actual["radius"], hist[0]["sd"]["radius"] / r0)
+        )
         state = dict(
             uid=self.uid,
             time=o["t"],
             observed=actual,
-            sd=o["sd"],
+            sd=sensitivity,
             flags=o["flags"],
             filtered=params,
             speed_sd=speed_sd,

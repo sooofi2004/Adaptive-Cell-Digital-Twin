@@ -1,0 +1,189 @@
+"""Chronological MV3 replay, also usable independently of the MDCK downloads."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import pandas as pd
+import streamlit as st
+
+from digital_twin.mv3_folds import ORIGINS, fit_prior, split
+from digital_twin.mv3_frames import UNITS
+from digital_twin.mv3_online import OnlineTwin, digest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@st.cache_data(show_spinner="Cross-fitting prediction intervals on training spheroids…")
+def _training_prior(training: dict, uid: str) -> dict:
+    return fit_prior(training, uid)
+
+
+def _plot(states, issues, channel):
+    fig, ax = plt.subplots(figsize=(8, 3.3), layout="constrained")
+    ax.plot(
+        [s["time"] for s in states],
+        [s["observed"][channel] for s in states],
+        "o-",
+        ms=4,
+        c="#24334a",
+        label="Revealed",
+    )
+    if issues:
+        times = [r["target"] for r in issues]
+        if channel == "radius":
+            ax.plot(
+                times, [r["baseline"] for r in issues], c="#bb5128", label="Decelerating • default"
+            )
+        values = [r["prediction"][channel] for r in issues]
+        if all(v is not None for v in values):
+            ax.plot(times, values, c="#007b73", label="Adaptive • experimental")
+            if all(channel in r["interval90"] for r in issues):
+                limits = [r["interval90"][channel] for r in issues]
+                ax.fill_between(
+                    times,
+                    *zip(*limits, strict=True),
+                    alpha=0.16,
+                    color="#007b73",
+                    label="Empirical 90% band",
+                )
+        else:
+            st.info("This channel has no valid forecast at this origin. Check the QC flags.")
+    ax.axvline(states[-1]["time"], color="#777", ls="--", lw=1)
+    ax.set(xlim=(0, 25), xlabel="Hours since first frame", ylabel=f"{channel} ({UNITS[channel]})")
+    ax.legend(frameon=False, fontsize=8, ncol=2)
+    st.pyplot(fig)
+    plt.close(fig)
+
+
+def render(root: Path = ROOT) -> None:
+    st.subheader("Online MV3 replay")
+    st.caption(
+        "Historical 4TU images · no live microscope. Hours 0–25, sampled hourly. "
+        "The model sees only the selected prefix. Bands pool training residuals across "
+        "conditions at registered origins 4, 8, 12 and 16 h. Coverage elsewhere is exploratory."
+    )
+    cache = root / "data/processed/mv3_online.json"
+    if not cache.is_file():
+        st.info("Prepare the MV3 measurements once from the repository root.")
+        st.code("python scripts/download_datasets.py a549_mv3\npython scripts/prepare_mv3.py")
+        return
+    try:
+        data = json.loads(cache.read_text())["series"]
+        if not data:
+            raise ValueError("No eligible MV3 series")
+        uid = st.selectbox("Condition / spheroid", sorted(data), key="online_uid")
+        series = data[uid]
+        prior = _training_prior(split(data, uid), uid)
+        key = "online_time_" + uid
+        if key not in st.session_state:
+            st.session_state[key] = 4
+        uploaded = st.file_uploader(
+            "Resume a JSON checkpoint for this spheroid", type="json", key="resume_" + uid
+        )
+        if uploaded and st.button("Resume saved replay"):
+            source = uploaded.getvalue().decode()
+            payload = json.loads(source)["payload"]
+            hour = payload["state"]["time"]
+            if (
+                payload["uid"] != uid
+                or hour not in range(4, 26)
+                or payload["prior"] != prior
+                or payload["history"] != series[: int(hour) + 1]
+            ):
+                raise ValueError("Checkpoint does not match these measurements and fold")
+            saved = OnlineTwin.load_checkpoint(source, through=hour)
+            st.session_state["resume_state_" + uid] = saved.checkpoint()
+            st.session_state[key] = int(hour)
+        if st.button("Reveal next hour", disabled=st.session_state[key] >= 25, key="online_next"):
+            st.session_state[key] += 1
+        end = st.slider("Last revealed hour", 4, 25, key=key)
+        twin = OnlineTwin(uid, prior)
+        states = []
+        saved_text = st.session_state.get("resume_state_" + uid)
+        for i in range(end + 1):
+            twin.observe(series[i])
+            states.append(twin.get_state())
+            if i >= 4 and i < 25:
+                twin.forecast(range(1, 26 - i))
+            if saved_text and i == json.loads(saved_text)["payload"]["state"]["time"]:
+                twin = OnlineTwin.load_checkpoint(saved_text, through=i)
+        s = states[-1]
+        st.caption("Registered evaluation origin" if end in ORIGINS else "Exploratory replay hour")
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Visible frames", end + 1)
+        col2.metric("Segmented core", s["core_status"])
+        col3.metric("Settled forecasts", len(twin.scores))
+        channel = st.selectbox("Trajectory", list(UNITS), key="online_channel")
+        ledger = twin.ledger
+        current = [f for f in ledger if f["origin"] == end]
+        _plot(states, current, channel)
+        st.caption(
+            "Radius is connected area-equivalent radius. Extent is the texture q90. "
+            "Speed is apparent extent change. Integrity is segmented area / initial area. "
+            "Gaps are missing or censored. Apparent core loss may reflect segmentation."
+        )
+        if current:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        dict(
+                            hour=r["target"],
+                            adaptive=r["prediction"][channel],
+                            interval=r["interval90"].get(channel),
+                            **({"decelerating": r["baseline"]} if channel == "radius" else {}),
+                        )
+                        for r in current
+                    ]
+                )
+            )
+        with st.expander("Revealed observations, filtered parameters and QC"):
+            st.dataframe(
+                pd.DataFrame(
+                    [dict(hour=r["time"], **r["observed"], flags=r["flags"]) for r in states]
+                )
+            )
+            st.json(s)
+        st.markdown("#### Previously issued forecasts scored on arrival")
+        issued = {digest(f): f for f in ledger}
+        rows = []
+        for score in twin.scores:
+            f = issued[score["issue_hash"]]
+            actual = score["actual"][channel]
+            error = score["error"].get(channel)
+            rows.append(
+                dict(
+                    origin=f["origin"],
+                    target=f["target"],
+                    observed=actual,
+                    adaptive=f["prediction"][channel],
+                    absolute_error=abs(error) if error is not None else None,
+                    flags=score["flags"],
+                    **(
+                        {"default_absolute_error": abs(f["baseline"] - actual)}
+                        if channel == "radius"
+                        else {}
+                    ),
+                )
+            )
+        if rows:
+            st.dataframe(pd.DataFrame(rows[::-1]))
+        else:
+            st.info("Reveal the next hour to score this forecast.")
+        st.download_button(
+            "Save checkpoint", twin.checkpoint(), "mv3-replay.json", "application/json"
+        )
+        st.download_button(
+            "Export ledger and scores",
+            json.dumps(dict(ledger=ledger, scores=twin.scores)),
+            "mv3-ledger.json",
+            "application/json",
+        )
+    except (ValueError, TypeError, KeyError, IndexError, OSError) as exc:
+        st.error(f"Cannot replay these measurements or checkpoint. {exc}")
+
+
+if __name__ == "__main__":
+    render()

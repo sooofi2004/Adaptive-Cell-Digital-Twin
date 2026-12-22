@@ -175,7 +175,28 @@ def score(df: pd.DataFrame, directory: Path, ref: Path | None) -> None:
     ]:
         save(aggregate(df, ["channel", "model", *groups]), "native_" + suffix)
     radius = df[df.channel == "radius"].copy()
-    save(events(radius), "events")
+    event_rows = events(radius)
+    save(event_rows, "events")
+    event_metrics = []
+    for model, group in event_rows.groupby("model"):
+        observed = group.observed_h.notna()
+        predicted = group.predicted_h.notna()
+        tp = observed & predicted
+        event_metrics.append(
+            dict(
+                model=model,
+                n=len(group),
+                tp=tp.sum(),
+                fp=(~observed & predicted).sum(),
+                fn=(observed & ~predicted).sum(),
+                tn=(~observed & ~predicted).sum(),
+                sensitivity=predicted[observed].mean(),
+                specificity=(~predicted[~observed]).mean(),
+                precision=observed[predicted].mean(),
+                timing_mae_h=(group.predicted_h - group.observed_h).abs()[tp].mean(),
+            )
+        )
+    save(pd.DataFrame(event_metrics), "event_metrics")
     radius["ae"] /= radius.r0
     radius["sq"] /= radius.r0**2
     radius["score"] /= radius.r0
@@ -203,6 +224,12 @@ def score(df: pd.DataFrame, directory: Path, ref: Path | None) -> None:
         extra = historic[~historic.model.isin(radius.model.unique())].copy()
         radius = pd.concat([radius, extra], ignore_index=True)
     save(paired(radius), "paired")
+    excluded = []
+    for origin in SCHEDULE:
+        block = radius[radius.origin != origin]
+        means = block.groupby(["model", "uid"]).sq.mean().pow(0.5).groupby("model").mean()
+        excluded.append(dict(drop_origin_h=origin, **means.to_dict()))
+    save(pd.DataFrame(excluded), "leave_origin_out")
     for groups, suffix in [
         ([], "overall"),
         (["condition"], "condition"),
@@ -276,6 +303,45 @@ def main():
     from plot_mv3_online import draw
 
     draw(RUN, OUT)
+    final = []
+    for uid, series in data.items():
+        obs = series[-1]
+        if "spatial_edge" not in obs["flags"]:
+            final.append(
+                dict(
+                    condition=condition(uid),
+                    uid=uid,
+                    burden=obs["burden"],
+                    dispersed_px2=obs["values"]["dispersed"],
+                )
+            )
+    pd.DataFrame(final).to_csv(OUT / "last_uncensored.csv", index=False)
+    summary = pd.read_csv(OUT / "loso/radius_overall.csv").set_index("model")
+    pair = pd.read_csv(OUT / "loso/paired.csv").set_index("comparator").loc[BASE]
+    a = summary.loc["online"]
+    counts = {
+        flag: sum(flag in o["flags"] for rows in data.values() for o in rows)
+        for flag in ("edge", "spatial_edge", "extent_censored", "core_border", "weak_denominator")
+    }
+    lines = [
+        "# Evaluation summary",
+        "",
+        f"{len(data)} held-out spheroids, {int(a.n)} scored radius targets. "
+        f"Adaptive RMSE {a.rmse:.4f} R₀, decelerating RMSE {summary.loc[BASE, 'rmse']:.4f} R₀. "
+        f"Paired difference {pair.reduction:.4f} R₀ (95% interval "
+        f"{pair.low:.4f} to {pair.high:.4f}). "
+        f"Adaptive coverage {a.coverage:.1%}, mean width {a.width:.4f} R₀.",
+        "",
+        "## Frame flags",
+        "",
+        "| Flag | Frames |",
+        "|---|---:|",
+        *[f"| {k} | {v} |" for k, v in counts.items()],
+        "",
+        "See [the protocol](protocol.md) for definitions and [the implementation report]"
+        "(../../MV3_ONLINE.md) for interpretation.",
+    ]
+    (OUT / "summary.md").write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

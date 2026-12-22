@@ -351,6 +351,11 @@ def _select_texture_forecast_settings(root: str, condition: str, target: str):
 
 def render_track_b_lab() -> None:
     st.header("Track B · MV3 cancer spheroid digital twin")
+    if st.toggle("Online replay with checkpoint and forecast ledger", key="mv3_online"):
+        from mv3_replay import render
+
+        render(ROOT)
+        return
     st.caption(
         "Sequential Cancer Spheroid Invasion Digital Twin (CSIDT). It estimates the "
         "current phenotype and supported invasion parameters from revealed image frames, "

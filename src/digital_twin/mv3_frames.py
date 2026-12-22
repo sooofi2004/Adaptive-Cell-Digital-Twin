@@ -42,7 +42,13 @@ def measure(uid: str, t: float, first: np.ndarray, image: np.ndarray) -> dict:
     At zero the reference is repeated to satisfy their two-image minimum.
     Discard batch QC and time derivatives. Neither copy becomes a new observation.
     """
-    if first.shape != image.shape or image.ndim != 2 or image.dtype != np.uint8:
+    if (
+        first.shape != image.shape
+        or image.ndim != 2
+        or image.dtype != np.uint8
+        or first.dtype != np.uint8
+        or (t == 0 and not np.array_equal(first, image))
+    ):
         raise ValueError("expected matching uint8 grey images")
     pair = np.stack((first, image))
     obs, _ = sp.extract_frame_observations(pair, **SETTINGS, k_perturbations=OFFSETS)
@@ -69,6 +75,10 @@ def measure(uid: str, t: float, first: np.ndarray, image: np.ndarray) -> dict:
     flags = []
     if o.extent_censored or result["frame_edge_clipped"][-1]:
         flags.append("edge")
+    if result["frame_edge_clipped"][-1]:
+        flags.append("spatial_edge")
+    if o.extent_censored:
+        flags.append("extent_censored")
     if result["core_touches_border"][-1]:
         flags.append("core_border")
     if not result["invasion_burden_denominator_ok"][-1]:

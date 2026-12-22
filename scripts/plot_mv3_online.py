@@ -124,3 +124,20 @@ def draw(run: Path, out: Path) -> None:
     panel.legend(frameon=False)
     fig.savefig(out / "replay.png", dpi=145)
     plt.close(fig)
+
+    # Diagnostic image contours stay with the local run rather than the Git tree.
+    from digital_twin.data import spheroids as sp
+
+    fig, axes = plt.subplots(2, 3, figsize=(10, 6.8), layout="constrained")
+    raw = Path(__file__).resolve().parents[1] / "data/raw/a549_mv3/MV3_collagen_2.4"
+    for j, condition in enumerate(("control", "tgf_beta")):
+        series = sp.load_series(raw, condition, "S2")
+        for panel, i in zip(axes[j], (0, 12, 25), strict=True):
+            image = series.frames[i]
+            panel.imshow(image, cmap="gray")
+            panel.contour(sp.occupied_mask(image), levels=[0.5], colors="orange", linewidths=0.7)
+            panel.set_title(f"{condition} S2  /  {i} h")
+            panel.axis("off")
+    fig.suptitle("Connected mask • 4TU 10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c · CC BY 4.0")
+    fig.savefig(run / "overlay.png", dpi=135)
+    plt.close(fig)
