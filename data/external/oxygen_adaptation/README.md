@@ -8,7 +8,12 @@ time-dependent oxygen availability**, *PLOS Computational Biology* (2023),
 DOI: [10.1371/journal.pcbi.1010833](https://doi.org/10.1371/journal.pcbi.1010833).
 
 The published article is distributed under CC BY 4.0. The source workbooks were
-retrieved from the authors' public repository at the pinned upstream commit
+retrieved from the authors' public repository at the pinned upstream commit. The
+upstream repository does not include a separate LICENSE file at that revision;
+the article licence should not be assumed to independently settle every reuse
+question for the workbook files. Confirm dataset reuse/redistribution terms with
+the authors before incorporating these files into a separate public release.
+The pinned commit is
 `4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4`:
 
 - [ExpOA_WM164.xlsx](https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation/blob/4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4/1Data/ExpOA_WM164.xlsx)
