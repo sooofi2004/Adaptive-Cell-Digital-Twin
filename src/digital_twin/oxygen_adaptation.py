@@ -165,7 +165,7 @@ def summarize_oxygen_measurements(frame: pd.DataFrame) -> dict:
             "time_days": None if pd.isna(day) else float(day),
             "n_rows": int(len(subset)),
             "n_valid_radial_order": int(subset["radial_order_valid"].sum()),
-                "n_valid_pimonidazole_band": int(subset["pimonidazole_band_order_valid"].sum()),
+            "n_valid_pimonidazole_band": int(subset["pimonidazole_band_order_valid"].sum()),
             "n_rows_with_pimonidazole_inner_radius_column": int(
                 subset["source_has_pimonidazole_inner_radius"].sum()
             ),
