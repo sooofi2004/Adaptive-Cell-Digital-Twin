@@ -71,3 +71,24 @@ def test_summary_reports_validity_counts_and_group_sizes():
     assert summary["n_valid_radial_order"] == 3
     assert summary["n_valid_pimonidazole_band"] == 3
     assert len(summary["grouped_descriptive_summaries"]) == 3
+
+
+
+def test_absent_optional_pimonidazole_inner_radius_is_not_imputed():
+    source = _source_frame().drop(columns=["PIMInnerRadius"])
+    result = canonicalize_oxygen_measurements(source, source_file="no-pim-inner.xlsx")
+    assert result["source_has_pimonidazole_inner_radius"].eq(False).all()
+    assert not result["pimonidazole_band_order_valid"].any()
+    assert result["pimonidazole_band_area_fraction_2d"].isna().all()
+    assert result["pimonidazole_band_width_um"].isna().all()
+
+
+def test_source_headers_with_whitespace_and_case_variants_are_normalized():
+    source = _source_frame().rename(columns={
+        "PIMInnerRadius": " piminnerradius ",
+        "OuterRadius": " outerradius ",
+    })
+    result = canonicalize_oxygen_measurements(source)
+    assert result["source_has_pimonidazole_inner_radius"].all()
+    assert result["radial_order_valid"].all()
+    assert result["pimonidazole_band_order_valid"].all()
