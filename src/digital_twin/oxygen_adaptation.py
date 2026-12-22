@@ -17,8 +17,8 @@ REQUIRED_COLUMNS = (
     "InhibitedRadius",
     "NecroticRadius",
     "PIMOuterRadius",
-    "PIMInnerRadius",
 )
+OPTIONAL_COLUMNS = ("PIMInnerRadius",)
 
 
 def canonicalize_oxygen_measurements(
@@ -27,14 +27,23 @@ def canonicalize_oxygen_measurements(
     source_file: str = "",
 ) -> pd.DataFrame:
     """Rename source fields, validate radial nesting, and derive 2-D area proxies."""
-    missing = [name for name in REQUIRED_COLUMNS if name not in frame.columns]
+    # Normalize harmless header whitespace/case differences while preserving source data.
+    normalized = {str(column).strip().casefold(): column for column in frame.columns}
+    source_names = {
+        name: normalized.get(name.casefold())
+        for name in REQUIRED_COLUMNS + OPTIONAL_COLUMNS
+    }
+    missing = [name for name in REQUIRED_COLUMNS if source_names[name] is None]
     if missing:
-        raise ValueError(f"oxygen-adaptation table is missing required columns: {missing}")
+        raise ValueError(
+            "oxygen-adaptation table is missing required columns: "
+            f"{missing}; available columns: {list(frame.columns)!r}"
+        )
 
     out = pd.DataFrame(index=frame.index)
-    out["cell_line"] = frame["CellLine"].astype("string").str.strip()
-    out["condition"] = frame["Condition"].astype("string").str.strip()
-    out["time_days"] = pd.to_numeric(frame["Day"], errors="coerce")
+    out["cell_line"] = frame[source_names["CellLine"]].astype("string").str.strip()
+    out["condition"] = frame[source_names["Condition"]].astype("string").str.strip()
+    out["time_days"] = pd.to_numeric(frame[source_names["Day"]], errors="coerce")
 
     numeric_columns = {
         "outer_radius_um": "OuterRadius",
@@ -44,15 +53,21 @@ def canonicalize_oxygen_measurements(
         "pimonidazole_inner_radius_um": "PIMInnerRadius",
     }
     for canonical, source in numeric_columns.items():
-        out[canonical] = pd.to_numeric(frame[source], errors="coerce")
+        source_name = source_names[source]
+        if source_name is None:
+            out[canonical] = np.nan
+        else:
+            out[canonical] = pd.to_numeric(frame[source_name], errors="coerce")
+    out["source_has_pimonidazole_inner_radius"] = source_names["PIMInnerRadius"] is not None
 
     for source, target in (
         ("fname", "source_filename"),
         ("ExpID", "experiment_id"),
         ("Replicate", "replicate_id"),
     ):
-        if source in frame.columns:
-            out[target] = frame[source].astype("string")
+        source_name = normalized.get(source.casefold())
+        if source_name is not None:
+            out[target] = frame[source_name].astype("string")
 
     out["source_file"] = source_file
     out["source_row"] = np.arange(len(frame), dtype=int)
@@ -150,7 +165,10 @@ def summarize_oxygen_measurements(frame: pd.DataFrame) -> dict:
             "time_days": None if pd.isna(day) else float(day),
             "n_rows": int(len(subset)),
             "n_valid_radial_order": int(subset["radial_order_valid"].sum()),
-            "n_valid_pimonidazole_band": int(subset["pimonidazole_band_order_valid"].sum()),
+                "n_valid_pimonidazole_band": int(subset["pimonidazole_band_order_valid"].sum()),
+            "n_rows_with_pimonidazole_inner_radius_column": int(
+                subset["source_has_pimonidazole_inner_radius"].sum()
+            ),
         }
         for metric in metrics:
             values = pd.to_numeric(subset[metric], errors="coerce").dropna()
@@ -162,6 +180,12 @@ def summarize_oxygen_measurements(frame: pd.DataFrame) -> dict:
         "n_conditions": int(frame["condition"].nunique(dropna=True)),
         "n_valid_radial_order": int(frame["radial_order_valid"].sum()),
         "n_valid_pimonidazole_band": int(frame["pimonidazole_band_order_valid"].sum()),
+        "n_rows_with_pimonidazole_inner_radius_column": int(
+            frame["source_has_pimonidazole_inner_radius"].sum()
+        ),
+        "n_rows_without_pimonidazole_inner_radius_column": int(
+            (~frame["source_has_pimonidazole_inner_radius"]).sum()
+        ),
         "grouped_descriptive_summaries": groups,
         "interpretation": (
             "Published processed radial measurements. Derived annular ratios are 2-D "
