@@ -142,6 +142,33 @@ Remaining limitations:
 - Texture is not a cell label. None of these features was validated against manual
   segmentation, fluorescence or cell counts.
 
+### Result on the real MV3 images
+
+Workflow run [51126003781](https://github.com/sooofi2004/Adaptive-Cell-Digital-Twin/actions/runs/51126003781)
+(commit `ae85aef`, `configs/phase13_final_twin.yaml`; numbers printed by
+`scripts/report_spatial_phenotypes.py`): 15 of 17 spheroids usable, 390 frames. Of these,
+56 are edge-clipped, 50 have a core that touches the border and 45 have a core below the
+denominator threshold.
+
+Medians at the last frame, spheroids that are not edge-clipped there:
+
+| Feature | Control (n = 3 of 5) | MMP inhibitor (n = 5 of 5) | TGF-β (n = 4 of 5) |
+|---|---|---|---|
+| Invasion-burden ratio | 0.059 | 0.132 | 4.08 |
+| Dispersed texture area (px²) | 4696 | 7533 | 4338 |
+| Angular occupancy CV | 0.461 | 0.272 | 0.604 |
+| Front roughness CV | 0.117 | 0.213 | 0.157 |
+
+- **The high TGF-β burden ratio reflects core loss.** The dispersed area itself is not
+  larger than in the control. The ratio alone must not be read as more invasion.
+- **No clear evidence of directed front motion.** Over 240 hourly intervals (15 spheroids,
+  up to frame 16) the index is at least 0.15 in 224 (93 %), about what noise gives (90 %).
+  The permutation p is at most 0.05 in 19 (7.9 %; 5 % expected by chance), and intervals
+  within a spheroid are not independent.
+
+These are descriptive summaries of three to five spheroids per condition. No test was
+planned or made.
+
 ## Audit of the oxygen dataset
 
 `python scripts/import_oxygen_adaptation_data.py` reads 511 rows (WM164 168, WM793b 219,
