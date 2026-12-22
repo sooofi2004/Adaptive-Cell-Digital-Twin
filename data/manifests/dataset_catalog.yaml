@@ -80,6 +80,7 @@ oxygen_adaptation_melanoma_spheroids:
   source_repository: https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation
   source_commit: 4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4
   article_licence: CC BY 4.0
+  dataset_repository_license: no separate LICENSE file found at pinned source commit; confirm workbook redistribution terms with authors
   status: three processed source workbooks vendored under data/external/oxygen_adaptation/raw/
   source_files:
     - ExpOA_WM164.xlsx
