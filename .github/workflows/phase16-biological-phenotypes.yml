@@ -41,6 +41,8 @@ jobs:
           python scripts/import_oxygen_adaptation_data.py
           test -s data/processed/oxygen_adaptation_measurements.csv
           test -s reports/experiments/phase16/oxygen_adaptation_import_summary.json
+      - name: Download and checksum-verify MV3 raw images
+        run: python scripts/download_datasets.py a549_mv3
       - name: Evaluate prefix-only MV3 spatial phenotypes
         run: |
           python scripts/evaluate_spatial_phenotypes.py \
