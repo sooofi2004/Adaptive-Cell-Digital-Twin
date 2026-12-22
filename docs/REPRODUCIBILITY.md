@@ -53,6 +53,8 @@ Run times are wall-clock on that machine, often with another job sharing the two
 | 10 | real identifiability | `e50219f` | same | bootstrap 0 | `PYTHONPATH=src python scripts/phase10_identifiability.py --part {windows,loo_fits,bootstrap,profiles}` | 245–650 s each | `phase10/real/` |
 | 10 | leave-one-out, 152 records | `7d109b4` | same + `phase7_limited_obs.yaml` | masks/noise 0–2 | `PYTHONPATH=src python scripts/phase10_loo.py --part main --settings …` | 5 562 s + 5 043 s (2 processes) | `phase10/loo/` |
 | 10 | tables, figures | later commits (no computation changed) | — | — | `phase10_summary.py all`; `phase10_figures.py` | < 1 min | `phase10/*/tables.md`, `reports/figures/phase10/` |
+| 16 | identifiability with Fisher matrices (read by the app's Scenario Lab) | script unchanged since `0082f95` | `mdck.yaml` | 3 synthetic replicates | `python scripts/identifiability_analysis.py --out reports/experiments/identifiability_fisher/identifiability.json` | ~4 min | `identifiability_fisher/identifiability.json` |
+| 16 | research figures 1–3, 6, 7 | commit that adds the figures | registered Phase 2, 5 and 12 tables | bootstrap 0 | `python scripts/generate_research_figures.py` | < 1 min | `reports/figures/research/` |
 
 `$C` is the cache directory. Checkpoints (`checkpoints/*.pkl`) are not committed; the
 training records hold the configuration, seed, losses, gradient norms and validation curve
@@ -77,6 +79,14 @@ needed to retrain them.
   output.
 - **Seeded twin.** The same seed gives identical twin runs
   (`tests/test_reproducibility.py`).
+- **Identifiability re-run.** The Phase 3 record lacks the Fisher matrices that the
+  current code needs. The re-run agrees with it within 0.9 % for all within-window
+  quantities and 3 % for the synthetic errors and between-experiment correlations; profile
+  cost increases close to zero differ more in relative terms. The Phase 3 file is kept.
+  `configs/hybrid_identifiability.yaml` (registered Phase 8 protocol) still names the
+  Phase 3 file, so repeating that run needs the new record as its source.
+- **MV3 default forecasts.** Recomputed from `spheroid_radius_px.csv`, they match the
+  registered Phase 12 errors within 1.4e-4 R0 (checked each time Figure 1 is drawn).
 - **Continuous integration.** `.github/workflows/ci.yml` runs `ruff check .` and
   `pytest -q -rs` on Python 3.12 and 3.13 without downloading data: 91 tests run and 11
   dataset tests skip. Locally, with the data present, 102 pass.
