@@ -2,7 +2,8 @@
 
 The source consists of processed radial measurements, not raw microscopy images.
 Derived area fractions are 2-D cross-sectional geometric proxies, not cell fractions
-or 3-D volume fractions.
+or 3-D volume fractions. Source Keep flags and author-specified condition/scenario
+membership are preserved so excluded rows are not silently included in analysis.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ REQUIRED_COLUMNS = (
     "CellLine",
     "Condition",
     "Day",
+    "Keep",
     "OuterRadius",
     "InhibitedRadius",
     "NecroticRadius",
@@ -20,13 +22,58 @@ REQUIRED_COLUMNS = (
 )
 OPTIONAL_COLUMNS = ("PIMInnerRadius",)
 
+# Memberships are transcribed from the authors' cell-line-specific MATLAB
+# analysis scripts. Condition codes may belong to more than one scenario because
+# baseline measurements are shared between the scenario comparisons.
+SCENARIO_CONDITION_CODES = {
+    "WM164": {
+        "normoxia_21pct_all_days": (17, 18, 19, 15, 16),
+        "hypoxia_2pct_all_days": (1, 2, 3, 4),
+        "deoxygenation_21_to_2pct_after_day2": (17, 11, 12, 13, 14),
+        "reoxygenation_2_to_21pct_after_day2": (1, 5, 6, 7, 8),
+        "reoxygenation_2_to_21pct_after_day4": (1, 2, 9, 10),
+    },
+    "WM793": {
+        "normoxia_21pct_all_days": (17, 18, 19, 15, 16),
+        "hypoxia_2pct_all_days": (1, 2, 3, 4),
+        "deoxygenation_21_to_2pct_after_day2": (17, 11, 12, 13, 14),
+        "reoxygenation_2_to_21pct_after_day2": (1, 5, 6, 7, 8),
+        "reoxygenation_2_to_21pct_after_day4": (1, 2, 9, 10),
+    },
+    "WM983": {
+        "normoxia_21pct_all_days": (17, 18, 19, 15, 16),
+        "hypoxia_2pct_all_days": (1, 2, 3, 4),
+        "deoxygenation_21_to_2pct_after_day2": (17, 11, 12, 13, 14),
+    },
+}
+
+
+def _scenario_memberships(cell_line: object, condition_code: object) -> str:
+    """Return all author-script scenarios containing a cell-line/condition code."""
+    if pd.isna(cell_line) or pd.isna(condition_code):
+        return "unmapped"
+    cell_key = str(cell_line).strip()
+    try:
+        numeric_code = float(condition_code)
+    except (TypeError, ValueError):
+        return "unmapped"
+    if not np.isfinite(numeric_code) or not numeric_code.is_integer():
+        return "unmapped"
+    code = int(numeric_code)
+    memberships = [
+        scenario
+        for scenario, codes in SCENARIO_CONDITION_CODES.get(cell_key, {}).items()
+        if code in codes
+    ]
+    return ";".join(memberships) if memberships else "unmapped"
+
 
 def canonicalize_oxygen_measurements(
     frame: pd.DataFrame,
     *,
     source_file: str = "",
 ) -> pd.DataFrame:
-    """Rename source fields, validate radial nesting, and derive 2-D area proxies."""
+    """Normalize source headers, preserve Keep/QC, and derive 2-D area proxies."""
     # Normalize harmless header whitespace/case differences while preserving source data.
     normalized = {str(column).strip().casefold(): column for column in frame.columns}
     source_names = {
@@ -42,8 +89,17 @@ def canonicalize_oxygen_measurements(
 
     out = pd.DataFrame(index=frame.index)
     out["cell_line"] = frame[source_names["CellLine"]].astype("string").str.strip()
-    out["condition"] = frame[source_names["Condition"]].astype("string").str.strip()
+    out["condition_code"] = (
+        frame[source_names["Condition"]].astype("string").str.strip()
+    )
+    # Keep the original canonical field as an alias for compatibility with the first
+    # Phase 16 importer; its values remain source codes, not semantic condition labels.
+    out["condition"] = out["condition_code"]
     out["time_days"] = pd.to_numeric(frame[source_names["Day"]], errors="coerce")
+
+    keep = pd.to_numeric(frame[source_names["Keep"]], errors="coerce")
+    out["source_keep_flag"] = keep
+    out["included_in_author_analysis"] = keep.eq(1).fillna(False).astype(bool)
 
     numeric_columns = {
         "outer_radius_um": "OuterRadius",
@@ -69,6 +125,12 @@ def canonicalize_oxygen_measurements(
         if source_name is not None:
             out[target] = frame[source_name].astype("string")
 
+    code_numeric = pd.to_numeric(out["condition_code"], errors="coerce")
+    out["scenario_memberships"] = [
+        _scenario_memberships(cell, code)
+        for cell, code in zip(out["cell_line"], code_numeric, strict=True)
+    ]
+
     out["source_file"] = source_file
     out["source_row"] = np.arange(len(frame), dtype=int)
 
@@ -77,9 +139,10 @@ def canonicalize_oxygen_measurements(
     necrotic = out["necrotic_core_radius_um"].to_numpy(dtype=float)
     pim_outer = out["pimonidazole_outer_radius_um"].to_numpy(dtype=float)
     pim_inner = out["pimonidazole_inner_radius_um"].to_numpy(dtype=float)
+    keep_mask = out["included_in_author_analysis"].to_numpy(dtype=bool)
 
     outer_valid = np.isfinite(outer) & (outer > 0.0)
-    radial_valid = (
+    radial_geometry_valid = (
         outer_valid
         & np.isfinite(inhibited)
         & np.isfinite(necrotic)
@@ -87,7 +150,7 @@ def canonicalize_oxygen_measurements(
         & (necrotic <= inhibited)
         & (inhibited <= outer)
     )
-    pimonidazole_valid = (
+    pimonidazole_geometry_valid = (
         outer_valid
         & np.isfinite(pim_outer)
         & np.isfinite(pim_inner)
@@ -95,7 +158,15 @@ def canonicalize_oxygen_measurements(
         & (pim_inner <= pim_outer)
         & (pim_outer <= outer)
     )
-    out["measurement_valid"] = outer_valid
+
+    # The paper's own analysis code filters AllData.Keep == 1 before analysis.
+    # Keep geometric QC separate from eligibility in that analysis cohort.
+    radial_valid = keep_mask & radial_geometry_valid
+    pimonidazole_valid = keep_mask & pimonidazole_geometry_valid
+    out["outer_radius_valid"] = outer_valid
+    out["radial_geometry_valid"] = radial_geometry_valid
+    out["pimonidazole_band_geometry_valid"] = pimonidazole_geometry_valid
+    out["measurement_valid"] = keep_mask & outer_valid
     out["radial_order_valid"] = radial_valid
     out["pimonidazole_band_order_valid"] = pimonidazole_valid
 
@@ -138,8 +209,17 @@ def canonicalize_oxygen_measurements(
 
 
 def summarize_oxygen_measurements(frame: pd.DataFrame) -> dict:
-    """Return descriptive cell-line/condition/day summaries with validity counts."""
-    required = {"cell_line", "condition", "time_days", "outer_radius_um"}
+    """Summarize only author-kept rows, while auditing every source row."""
+    required = {
+        "cell_line",
+        "condition_code",
+        "scenario_memberships",
+        "time_days",
+        "outer_radius_um",
+        "included_in_author_analysis",
+        "radial_order_valid",
+        "pimonidazole_band_order_valid",
+    }
     missing = sorted(required.difference(frame.columns))
     if missing:
         raise ValueError(f"canonical oxygen table is missing columns: {missing}")
@@ -154,16 +234,21 @@ def summarize_oxygen_measurements(frame: pd.DataFrame) -> dict:
         "proliferative_rim_thickness_um",
         "inhibited_layer_thickness_um",
     )
+    included = frame.loc[frame["included_in_author_analysis"]].copy()
     groups = []
-    grouped = frame.groupby(
-        ["cell_line", "condition", "time_days"], dropna=False, sort=True
+    grouped = included.groupby(
+        ["cell_line", "condition_code", "time_days"], dropna=False, sort=True
     )
-    for (cell_line, condition, day), subset in grouped:
+    for (cell_line, condition_code, day), subset in grouped:
         row = {
             "cell_line": None if pd.isna(cell_line) else str(cell_line),
-            "condition": None if pd.isna(condition) else str(condition),
+            "condition_code": None if pd.isna(condition_code) else str(condition_code),
+            "condition": None if pd.isna(condition_code) else str(condition_code),
+            "scenario_memberships": sorted(
+                set(subset["scenario_memberships"].astype(str))
+            ),
             "time_days": None if pd.isna(day) else float(day),
-            "n_rows": int(len(subset)),
+            "n_rows_author_kept": int(len(subset)),
             "n_valid_radial_order": int(subset["radial_order_valid"].sum()),
             "n_valid_pimonidazole_band": int(subset["pimonidazole_band_order_valid"].sum()),
             "n_rows_with_pimonidazole_inner_radius_column": int(
@@ -174,23 +259,35 @@ def summarize_oxygen_measurements(frame: pd.DataFrame) -> dict:
             values = pd.to_numeric(subset[metric], errors="coerce").dropna()
             row[f"{metric}_median"] = float(values.median()) if len(values) else None
         groups.append(row)
+
     return {
-        "n_rows": int(len(frame)),
+        "n_source_rows": int(len(frame)),
+        "n_author_kept_rows": int(frame["included_in_author_analysis"].sum()),
+        "n_excluded_by_source_keep_flag": int((~frame["included_in_author_analysis"]).sum()),
         "n_cell_lines": int(frame["cell_line"].nunique(dropna=True)),
-        "n_conditions": int(frame["condition"].nunique(dropna=True)),
-        "n_valid_radial_order": int(frame["radial_order_valid"].sum()),
-        "n_valid_pimonidazole_band": int(frame["pimonidazole_band_order_valid"].sum()),
+        "n_condition_codes": int(frame["condition_code"].nunique(dropna=True)),
+        "n_valid_radial_order_author_kept": int(frame["radial_order_valid"].sum()),
+        "n_valid_pimonidazole_band_author_kept": int(
+            frame["pimonidazole_band_order_valid"].sum()
+        ),
         "n_rows_with_pimonidazole_inner_radius_column": int(
             frame["source_has_pimonidazole_inner_radius"].sum()
         ),
         "n_rows_without_pimonidazole_inner_radius_column": int(
             (~frame["source_has_pimonidazole_inner_radius"]).sum()
         ),
+        "n_unmapped_scenario_rows_author_kept": int(
+            (
+                frame["included_in_author_analysis"]
+                & frame["scenario_memberships"].eq("unmapped")
+            ).sum()
+        ),
         "grouped_descriptive_summaries": groups,
         "interpretation": (
-            "Published processed radial measurements. Derived annular ratios are 2-D "
-            "geometric proxies, not cell fractions or 3-D tissue volume fractions. "
-            "The output is descriptive and does not infer a longitudinal trajectory "
-            "or a causal treatment effect."
+            "Published processed radial measurements. Source Keep==1 inclusion is "
+            "applied as in the authors' MATLAB analysis. Scenario memberships are "
+            "multi-valued when baseline conditions are shared. Derived annular ratios "
+            "are 2-D geometric proxies, not cell fractions or 3-D tissue volume fractions. "
+            "No longitudinal trajectory or causal treatment effect is inferred."
         ),
     }
