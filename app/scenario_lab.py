@@ -86,7 +86,9 @@ def _run_scenario_twin(
             f"scenario grid {latent_frames.shape[1:]} does not match Track A grid "
             f"{reference_shape}; build synthetic inputs with make_initial_condition_like"
         )
-    ident_path = ROOT / "reports/experiments/phase3/identifiability.json"
+    # Same analysis as phase3/identifiability.json, rerun with the script version that
+    # also stores the Fisher matrices the subspace estimate needs.
+    ident_path = ROOT / "reports/experiments/identifiability_fisher/identifiability.json"
     ident = json.loads(ident_path.read_text())
     subspace = estimate_parameter_subspace(
         ident, fold.train, setting, latent_frames.shape[1:], fold.obs_sd,
