@@ -1066,6 +1066,18 @@ def render_track_b_lab() -> None:
             "Detached components",
             str(int(round(float(features["detached_components_count"][-1])))),
         )
+        s9, s10 = st.columns(2)
+        s9.metric(
+            "Invasion burden / core area",
+            _metric_text(features["invasion_burden_ratio"][-1]),
+        )
+        directional_summary = dynamics.get("directional_front", {})
+        latest_directionality = (
+            directional_summary.get("directionality_index", [float("nan")])[-1]
+            if directional_summary.get("directionality_index")
+            else float("nan")
+        )
+        s10.metric("Latest front directionality", _metric_text(latest_directionality))
 
         shape_df = pd.DataFrame(
             {
@@ -1084,6 +1096,22 @@ def render_track_b_lab() -> None:
         )
         st.markdown("**Observed effective core area**")
         st.line_chart(area_df)
+        area_growth = dynamics.get("area_growth", {})
+        area_growth_values = area_growth.get("specific_area_growth_rate_per_h", [])
+        doubling_values = area_growth.get("area_doubling_time_h", [])
+        ag1, ag2 = st.columns(2)
+        ag1.metric(
+            "Latest specific area growth (h⁻¹)",
+            _metric_text(area_growth_values[-1]) if area_growth_values else "not estimable",
+        )
+        ag2.metric(
+            "Projected area doubling time (h)",
+            _metric_text(doubling_values[-1]) if doubling_values else "not estimable",
+        )
+        st.caption(
+            "Area growth and doubling time refer to projected connected-core image area; "
+            "they are not cell-number doubling or a direct proliferation assay."
+        )
 
         radial_edges = spatial["radial_bin_edges_r0"]
         radial_labels = [
@@ -1116,6 +1144,29 @@ def render_track_b_lab() -> None:
         st.caption(
             "The angular sectors quantify image-plane anisotropy around the initial centre. "
             "They do not track individual cells or establish a preferred migration direction."
+        )
+        directional_front = dynamics.get("directional_front", {})
+        sector_velocity = np.asarray(
+            directional_front.get("sector_front_velocity_px_per_h", []), dtype=float
+        )
+        if sector_velocity.ndim == 2 and sector_velocity.shape[0] > 0:
+            direction_velocity_df = pd.DataFrame(
+                {"Apparent sector-front velocity (px/h)": sector_velocity[-1]},
+                index=pd.Index(sector_labels, name="angle_sector"),
+            )
+            st.markdown("**Apparent front velocity by direction**")
+            st.bar_chart(direction_velocity_df)
+            st.caption(
+                "Velocity is estimated from successive q90 outer-annulus texture radii. "
+                "It is an image-boundary velocity, not single-cell migration speed."
+            )
+        st.metric(
+            "Mean directional persistence (cosine)",
+            _metric_text(
+                directional_front.get("mean_directional_persistence_cosine")
+                if directional_front.get("mean_directional_persistence_cosine") is not None
+                else float("nan")
+            ),
         )
 
         st.subheader("Stage 2 · Temporal invasion dynamics")

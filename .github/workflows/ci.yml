@@ -31,3 +31,8 @@ jobs:
       # so this job runs the synthetic, protocol and unit tests only.
       - name: Tests
         run: pytest -q -rs
+      - name: Import published oxygen-zone reference measurements
+        run: |
+          python scripts/import_oxygen_adaptation_data.py
+          test -s data/processed/oxygen_adaptation_measurements.csv
+          test -s reports/experiments/phase16/oxygen_adaptation_import_summary.json

@@ -9,7 +9,9 @@
   predict_gbm       the first patients of the 19.5 GB PREDICT-GBM archive, read as a
                     stream and stopped early (MIT licence, Hugging Face)
 
-Nothing is redistributed by this repository; see data/manifests/ for licences.
+Large third-party raw archives are fetched on demand. Small processed reference
+tables are vendored only with provenance notes; see data/manifests/ for source
+and licensing information.
 """
 
 from __future__ import annotations

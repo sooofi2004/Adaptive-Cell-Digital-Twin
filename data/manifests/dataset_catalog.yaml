@@ -72,3 +72,50 @@ predict_gbm:
     temporal: one pre-operative state and one follow-up (recurrence) per patient, with surgery and
       therapy in between; not a dense longitudinal series
   suitability: recurrence-pattern benchmark for growth models; MRI labels are not cell density
+
+
+oxygen_adaptation_melanoma_spheroids:
+  track: B_reference
+  paper: Murphy et al., PLOS Computational Biology 2023, doi:10.1371/journal.pcbi.1010833
+  source_repository: https://github.com/ryanmurphy42/Murphy2022SpheroidOxygenAdaptation
+  source_commit: 4ccd486c7f7a4071047ee5f82d96b66a1d59f9c4
+  article_licence: CC BY 4.0
+  dataset_repository_license: no separate LICENSE file found at pinned source commit; confirm workbook redistribution terms with authors
+  status: three processed source workbooks vendored under data/external/oxygen_adaptation/raw/
+  source_files:
+    - ExpOA_WM164.xlsx
+    - ExpOA_WM793b.xlsx
+    - ExpOA_WM983b.xlsx
+  source_fields:
+    - CellLine
+    - Condition (numeric protocol code; mapped to author-defined oxygen scenarios)
+    - Day
+    - Keep (analysis inclusion flag; source analysis uses Keep == 1)
+    - OuterRadius
+    - InhibitedRadius
+    - NecroticRadius
+    - PIMOuterRadius
+    - PIMInnerRadius (optional in source workbook; missing values are not imputed)
+    - ExpID
+    - Replicate
+    - fname
+  author_condition_scenarios:
+    - normoxia_21pct_all_days
+    - hypoxia_2pct_all_days
+    - deoxygenation_21_to_2pct_after_day2
+    - reoxygenation_2_to_21pct_after_day2
+    - reoxygenation_2_to_21pct_after_day4
+  scenario_mapping_note: condition codes can map to multiple scenarios because baseline rows are shared; WM983 script defines three scenarios, WM164 and WM793b define five
+  author_analysis_filter: Keep == 1
+  derived_observables:
+    - necrotic_core_area_fraction_2d
+    - growth_inhibited_region_area_fraction_2d
+    - proliferative_rim_area_fraction_2d
+    - pimonidazole_band_area_fraction_2d
+    - proliferative_rim_thickness_um
+    - inhibited_layer_thickness_um
+    - pimonidazole_band_width_um
+  optional_source_fields:
+    - PIMInnerRadius
+  suitability: independent biological reference for oxygen-zone and radial phenotype measurements; not merged with MV3 and not used for longitudinal MV3 forecasting
+  limitations: processed radial tables, not raw microscopy; area ratios are 2-D geometric proxies, not cell fractions or 3-D volume fractions; source sample identity across days must be audited before longitudinal use
