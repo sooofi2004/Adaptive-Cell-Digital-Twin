@@ -104,6 +104,13 @@ enters the forecast. See
 [reports/PHASE13_FINAL_REPORT.md](reports/PHASE13_FINAL_REPORT.md) and
 [reports/PHASE16_BIOLOGICAL_PHENOTYPES.md](reports/PHASE16_BIOLOGICAL_PHENOTYPES.md).
 
+**Online MV3 replay.** Track B now also supports chronological scoring of all due
+forecasts, empirical intervals and resumable checkpoints. On 15 held-out spheroids
+the adaptive profile averaged 0.214 R₀ versus 0.289 for deceleration. The paired
+interval includes zero and performance worsened in two arms. The existing default
+remains unchanged. [Run the replay](docs/MV3_ONLINE.md) or inspect the
+[results and limitations](reports/MV3_ONLINE.md).
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and

@@ -1,0 +1,5 @@
+model,n,tp,fp,fn,tn,sensitivity,specificity,precision,timing_mae_h
+frozen,15,2,1,2,10,0.5,0.909090909,0.666666667,3.5
+online,15,2,1,2,10,0.5,0.909090909,0.666666667,1
+persistence,15,0,0,4,11,0,1,,
+repo_decelerating,15,0,0,4,11,0,1,,
