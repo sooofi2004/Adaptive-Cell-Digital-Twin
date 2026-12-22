@@ -68,9 +68,9 @@ def test_required_columns_are_enforced():
 def test_summary_reports_validity_counts_and_group_sizes():
     result = canonicalize_oxygen_measurements(_source_frame())
     summary = summarize_oxygen_measurements(result)
-    assert summary["n_rows"] == 3
-    assert summary["n_valid_radial_order"] == 3
-    assert summary["n_valid_pimonidazole_band"] == 3
+    assert summary["n_source_rows"] == 3
+    assert summary["n_valid_radial_order_author_kept"] == 3
+    assert summary["n_valid_pimonidazole_band_author_kept"] == 3
     assert len(summary["grouped_descriptive_summaries"]) == 3
 
 
@@ -117,7 +117,7 @@ def test_source_condition_codes_have_nonexclusive_author_scenario_membership():
     source = _source_frame()
     result = canonicalize_oxygen_measurements(source)
     wm164 = result.loc[result["cell_line"] == "WM164"].iloc[0]
-    wm983 = result.loc[result["cell_line"] == "WM983b"].iloc[0]
+    wm983 = result.loc[result["cell_line"] == "WM983"].iloc[0]
     assert wm164["scenario_memberships"] == (
         "normoxia_21pct_all_days;deoxygenation_21_to_2pct_after_day2"
     )
