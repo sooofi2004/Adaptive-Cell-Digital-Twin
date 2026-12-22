@@ -62,11 +62,12 @@ image-QC observations and are not interpreted as biological outcomes.
 
 ## Independent biological reference dataset: oxygen-zone melanoma spheroids
 
-Three public processed workbooks for WM164, WM793b and WM983b melanoma
-spheroids are vendored under `data/external/oxygen_adaptation/raw/`. They
-include outer, growth-inhibited, necrotic and pimonidazole-labelled radial
-measurements in micrometres, along with cell-line, condition, day, experiment
-and replicate metadata.
+Three processed workbooks for WM164, WM793b and WM983b melanoma spheroids are
+vendored under `data/external/oxygen_adaptation/raw/`. They contain outer,
+growth-inhibited and necrotic radial measurements in micrometres, together with
+cell-line, condition code, day, experiment, replicate and source `Keep` fields.
+The importer applies the authors' `Keep == 1` rule before cohort summaries,
+while retaining all source rows and flags in the CSV audit.
 
 For validated radial ordering
 (0\le R_{nec}\le R_{inh}\le R_{out}), the importer derives the 2-D
@@ -85,7 +86,11 @@ For valid pimonidazole radii
 pimonidazole-labelled band area ratio and band width. Invalid radial order is flagged; affected derived fields remain missing and are
 not clipped or imputed. If the optional PIM inner-radius column is absent from a
 workbook, PIM-derived outputs remain missing for that source rather than being
-fabricated. The import summary records workbook headers and source availability.
+fabricated. The import summary records workbook headers and source availability. Condition
+codes are mapped to author-defined oxygen scenarios using each cell line's
+MATLAB script. Codes can belong to more than one scenario because baseline
+conditions are shared; WM983's source script defines three scenarios, whereas
+WM164 and WM793b define five.
 
 These are 2-D geometric proxies, not cellular fractions, oxygen concentrations,
 viability scores or 3-D volume fractions. The source workbooks are processed
