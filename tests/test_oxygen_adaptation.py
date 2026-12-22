@@ -13,9 +13,10 @@ from digital_twin.oxygen_adaptation import (
 
 def _source_frame() -> pd.DataFrame:
     return pd.DataFrame({
-        "CellLine": ["WM983b", "WM164", "WM793b"],
-        "Condition": ["control", "deoxygenation", "control"],
+        "CellLine": ["WM983", "WM164", "WM793"],
+        "Condition": [17, 11, 3],
         "Day": [2, 4, 6],
+        "Keep": [1, 1, 1],
         "OuterRadius": [100.0, 120.0, 90.0],
         "InhibitedRadius": [70.0, 80.0, 60.0],
         "NecroticRadius": [30.0, 40.0, 20.0],
@@ -78,6 +79,7 @@ def test_absent_optional_pimonidazole_inner_radius_is_not_imputed():
     source = _source_frame().drop(columns=["PIMInnerRadius"])
     result = canonicalize_oxygen_measurements(source, source_file="no-pim-inner.xlsx")
     assert result["source_has_pimonidazole_inner_radius"].eq(False).all()
+    assert result["included_in_author_analysis"].all()
     assert not result["pimonidazole_band_order_valid"].any()
     assert result["pimonidazole_band_area_fraction_2d"].isna().all()
     assert result["pimonidazole_band_width_um"].isna().all()
@@ -92,3 +94,31 @@ def test_source_headers_with_whitespace_and_case_variants_are_normalized():
     assert result["source_has_pimonidazole_inner_radius"].all()
     assert result["radial_order_valid"].all()
     assert result["pimonidazole_band_order_valid"].all()
+
+
+
+def test_source_keep_flag_is_applied_before_derived_summaries():
+    source = _source_frame()
+    source.loc[1, "Keep"] = 0
+    result = canonicalize_oxygen_measurements(source)
+    excluded = result.loc[1]
+    assert not excluded["included_in_author_analysis"]
+    assert excluded["radial_geometry_valid"]
+    assert not excluded["radial_order_valid"]
+    assert np.isnan(excluded["necrotic_core_area_fraction_2d"])
+    assert not excluded["pimonidazole_band_order_valid"]
+    summary = summarize_oxygen_measurements(result)
+    assert summary["n_source_rows"] == 3
+    assert summary["n_author_kept_rows"] == 2
+    assert summary["n_excluded_by_source_keep_flag"] == 1
+
+
+def test_source_condition_codes_have_nonexclusive_author_scenario_membership():
+    source = _source_frame()
+    result = canonicalize_oxygen_measurements(source)
+    wm164 = result.loc[result["cell_line"] == "WM164"].iloc[0]
+    wm983 = result.loc[result["cell_line"] == "WM983b"].iloc[0]
+    assert wm164["scenario_memberships"] == (
+        "normoxia_21pct_all_days;deoxygenation_21_to_2pct_after_day2"
+    )
+    assert wm983["scenario_memberships"] == "unmapped"
