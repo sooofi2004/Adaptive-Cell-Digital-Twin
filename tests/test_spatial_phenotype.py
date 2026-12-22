@@ -37,7 +37,7 @@ def test_spatial_features_have_expected_shapes_and_bounded_descriptors():
     frames, times = _synthetic_series()
     result = measure_spatial_phenotypes(frames, times, margin=8)
     features = result["features"]
-    assert result["version"] == "mv3_spatial_phenotype_v1"
+    assert result["version"] == "mv3_spatial_phenotype_v2"
     assert result["coordinate_system"] == "fixed_frame0_core_centroid_and_radius"
     assert features["core_area_px2"].shape == (len(times),)
     assert features["invasion_burden_ratio"].shape == (len(times),)
