@@ -30,6 +30,9 @@ def import_tables(input_dir: Path, output_csv: Path, summary_json: Path) -> dict
         source = pd.read_excel(path, sheet_name="Sheet1", engine="openpyxl")
         header_audit[filename] = {
             "columns": [str(column) for column in source.columns],
+            "keep_column_present": any(
+                str(column).strip().casefold() == "keep" for column in source.columns
+            ),
             "pimonidazole_inner_radius_column_present": any(
                 str(column).strip().casefold() == "piminnerradius"
                 for column in source.columns
@@ -75,9 +78,10 @@ def main() -> None:
     summary = import_tables(args.input_dir, args.output, args.summary)
     print(
         "Imported "
-        f"{summary['n_rows']} oxygen-zone measurement rows; "
-        f"{summary['n_valid_radial_order']} passed radial-order QC and "
-        f"{summary['n_valid_pimonidazole_band']} passed PIM-band QC."
+        f"{summary['n_source_rows']} source rows; "
+        f"{summary['n_author_kept_rows']} retained by Keep==1; "
+        f"{summary['n_valid_radial_order_author_kept']} passed radial-order QC; "
+        f"{summary['n_valid_pimonidazole_band_author_kept']} have a valid PIM band."
     )
 
 
