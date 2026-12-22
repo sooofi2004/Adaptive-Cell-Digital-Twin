@@ -17,8 +17,13 @@ retrieved from the authors' public repository at the pinned upstream commit
 
 These are processed radial measurements, not raw microscopy stacks. The
 import pipeline preserves the source radii and derives cross-sectional 2-D
-annular area ratios: necrotic core, growth-inhibited layer, proliferative rim,
-and the pimonidazole-labelled band.
+annular area ratios: necrotic core, growth-inhibited layer, and proliferative
+rim. The pimonidazole-labelled band is derived only in workbook rows where both
+PIM radii are supplied.
+
+Some source workbooks/rows may omit the PIM inner radius. Such measurements are
+marked unavailable and remain missing; the importer never infers or imputes the
+missing boundary.
 
 The ratios are geometrical area proxies only. They are not percentages of cells,
 not direct viability measurements, and not 3-D volume fractions. Pimonidazole
