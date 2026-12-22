@@ -24,10 +24,22 @@ def import_tables(input_dir: Path, output_csv: Path, summary_json: Path) -> dict
         )
 
     tables = []
+    header_audit = {}
     for filename in EXPECTED_FILES:
         path = input_dir / filename
         source = pd.read_excel(path, sheet_name="Sheet1", engine="openpyxl")
-        tables.append(canonicalize_oxygen_measurements(source, source_file=filename))
+        header_audit[filename] = {
+            "columns": [str(column) for column in source.columns],
+            "pimonidazole_inner_radius_column_present": any(
+                str(column).strip().casefold() == "piminnerradius"
+                for column in source.columns
+            ),
+        }
+        try:
+            canonical = canonicalize_oxygen_measurements(source, source_file=filename)
+        except ValueError as exc:
+            raise ValueError(f"{filename}: {exc}") from exc
+        tables.append(canonical)
 
     combined = pd.concat(tables, ignore_index=True)
     output_csv.parent.mkdir(parents=True, exist_ok=True)
@@ -35,6 +47,8 @@ def import_tables(input_dir: Path, output_csv: Path, summary_json: Path) -> dict
     combined.to_csv(output_csv, index=False)
     summary = summarize_oxygen_measurements(combined)
     summary["source_workbooks"] = list(EXPECTED_FILES)
+    summary["source_header_audit"] = header_audit
+    summary["missing_optional_fields_are_not_imputed"] = True
     summary["output_csv"] = str(output_csv)
     summary_json.write_text(json.dumps(summary, indent=2, allow_nan=False))
     return summary
