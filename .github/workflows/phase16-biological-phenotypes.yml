@@ -1,0 +1,58 @@
+name: Phase 16 biological phenotype validation
+
+on:
+  pull_request:
+    branches:
+      - research/final-data-adaptive-digital-twin
+    paths:
+      - "src/digital_twin/spatial_phenotype.py"
+      - "src/digital_twin/oxygen_adaptation.py"
+      - "scripts/evaluate_spatial_phenotypes.py"
+      - "scripts/import_oxygen_adaptation_data.py"
+      - "tests/test_spatial_phenotype.py"
+      - "tests/test_oxygen_adaptation.py"
+      - "data/external/oxygen_adaptation/**"
+      - "data/manifests/dataset_catalog.yaml"
+      - ".github/workflows/phase16-biological-phenotypes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  biological-phenotype-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,app,gbm]"
+      - name: Lint
+        run: ruff check .
+      - name: Unit and app integration tests
+        run: pytest -q -rs
+      - name: Import the published oxygen-zone reference tables
+        run: |
+          python scripts/import_oxygen_adaptation_data.py
+          test -s data/processed/oxygen_adaptation_measurements.csv
+          test -s reports/experiments/phase16/oxygen_adaptation_import_summary.json
+      - name: Evaluate prefix-only MV3 spatial phenotypes
+        run: |
+          python scripts/evaluate_spatial_phenotypes.py \
+            --config configs/phase13_final_twin.yaml \
+            --out-dir reports/experiments/phase16
+      - name: Upload reproducible Phase 16 outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase16-biological-phenotypes
+          path: |
+            data/processed/oxygen_adaptation_measurements.csv
+            reports/experiments/phase16/
+          if-no-files-found: warn
+          retention-days: 30

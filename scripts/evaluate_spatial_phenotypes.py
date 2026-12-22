@@ -147,28 +147,47 @@ def run_evaluation(config_path: Path, out_dir: Path) -> dict:
         "front_roughness_cv",
     )
     descriptive = {}
-    for name in scalar_names:
-        values = [
-            float(np.asarray(item["features"][name], dtype=float)[-1])
-            for item in cohort
-            if np.isfinite(np.asarray(item["features"][name], dtype=float)[-1])
-        ]
+    for name in scalar_names + ("invasion_burden_ratio",):
+        all_values = []
+        uncensored_values = []
+        censored_count = 0
+        for item in cohort:
+            value = float(np.asarray(item["features"][name], dtype=float)[-1])
+            if not np.isfinite(value):
+                continue
+            all_values.append(value)
+            if bool(item["frame_edge_clipped"][-1]):
+                censored_count += 1
+            else:
+                uncensored_values.append(value)
         descriptive[name] = {
-            "n_usable_spheroids_with_value": len(values),
-            "median_last_frame": float(np.median(values)) if values else None,
+            "n_uncensored_last_frame": len(uncensored_values),
+            "n_edge_censored_last_frame": censored_count,
+            "median_last_frame": (
+                float(np.median(uncensored_values)) if uncensored_values else None
+            ),
             "range_last_frame": (
-                [float(np.min(values)), float(np.max(values))] if values else None
+                [float(np.min(uncensored_values)), float(np.max(uncensored_values))]
+                if uncensored_values else None
+            ),
+            "median_last_frame_all_usable_sensitivity": (
+                float(np.median(all_values)) if all_values else None
+            ),
+            "range_last_frame_all_usable_sensitivity": (
+                [float(np.min(all_values)), float(np.max(all_values))]
+                if all_values else None
             ),
         }
 
     report = {
-        "phase": 15,
+        "phase": 16,
         "feature_version": SPATIAL_FEATURE_VERSION,
         "dataset": "MV3 bright-field spheroids in 2.4 mg/mL collagen",
         "source_doi": "10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c",
         "measurement_scope": (
-            "2-D image morphology and texture distribution; not cell count, cell density, "
-            "single-cell tracking, or 3-D morphology"
+            "2-D image morphology and texture distribution; invasion_burden_ratio is "
+            "dispersed texture pixel area divided by connected-core pixel area, not cell "
+            "count, cell density, single-cell tracking, or 3-D morphology"
         ),
         "coordinate_system": (
             "centre and scale estimated from each spheroid frame zero, then held fixed"
@@ -195,6 +214,11 @@ def run_evaluation(config_path: Path, out_dir: Path) -> dict:
             "model_fitting": "none; descriptive feature extraction only",
             "promotion": False,
         },
+        "descriptive_summary_policy": (
+            "Primary last-frame medians/ranges exclude edge-censored frames; all-usable "
+            "values are retained as a sensitivity summary. Edge status is image-QC, not "
+            "proof of biological absence or presence."
+        ),
         "descriptive_last_frame_summary": descriptive,
         "qc_audit": audit,
         "spheroids": cohort,
@@ -216,7 +240,7 @@ def main() -> None:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=ROOT / "reports/experiments/phase15",
+        default=ROOT / "reports/experiments/phase16",
     )
     args = parser.parse_args()
     report = run_evaluation(args.config, args.out_dir)

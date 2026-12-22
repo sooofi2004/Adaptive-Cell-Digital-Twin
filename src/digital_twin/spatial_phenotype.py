@@ -15,7 +15,7 @@ from scipy.spatial import ConvexHull, QhullError
 
 from .data.spheroids import occupied_mask, textured
 
-SPATIAL_FEATURE_VERSION = "mv3_spatial_phenotype_v1"
+SPATIAL_FEATURE_VERSION = "mv3_spatial_phenotype_v2"
 RADIAL_EDGES_R0 = (0.0, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0)
 FEATURE_KEYS = (
     "core_area_px2",
@@ -26,6 +26,7 @@ FEATURE_KEYS = (
     "core_aspect_ratio",
     "core_eccentricity",
     "texture_positive_fraction",
+    "invasion_burden_ratio",
     "dispersed_texture_fraction",
     "detached_components_count",
     "max_detached_distance_px",
@@ -136,6 +137,31 @@ def _shape_descriptors(mask: np.ndarray) -> dict[str, float]:
     }
 
 
+def _sector_front_radii(
+    texture_mask: np.ndarray,
+    distance: np.ndarray,
+    angle_sector: np.ndarray,
+    valid: np.ndarray,
+    outer_annulus: np.ndarray,
+    *,
+    n_sectors: int,
+    minimum_pixels: int,
+) -> np.ndarray:
+    """Compute q90 radii using only valid outer-annulus texture pixels."""
+    radii = np.full(n_sectors, np.nan, dtype=float)
+    texture = np.asarray(texture_mask, dtype=bool)
+    valid_mask = np.asarray(valid, dtype=bool)
+    outer_mask = np.asarray(outer_annulus, dtype=bool)
+    angles = np.asarray(angle_sector)
+    distances = np.asarray(distance, dtype=float)
+    for sector in range(n_sectors):
+        mask = texture & valid_mask & outer_mask & (angles == sector)
+        pixels = distances[mask]
+        if pixels.size >= minimum_pixels:
+            radii[sector] = float(np.quantile(pixels, 0.90))
+    return radii
+
+
 def _one_threshold(
     images: np.ndarray,
     *,
@@ -207,6 +233,10 @@ def _one_threshold(
         scalar["dispersed_texture_fraction"][frame_index] = (
             float(np.count_nonzero(dispersed) / texture_count) if texture_count else 0.0
         )
+        core_area = int(np.count_nonzero(core))
+        scalar["invasion_burden_ratio"][frame_index] = (
+            float(np.count_nonzero(dispersed) / core_area) if core_area else np.nan
+        )
         scalar["max_detached_distance_px"][frame_index] = (
             float(np.max(distance[dispersed])) if np.any(dispersed) else 0.0
         )
@@ -232,16 +262,21 @@ def _one_threshold(
             )
 
         sector_values = np.zeros(n_sectors, dtype=float)
-        sector_available = np.zeros(n_sectors, dtype=bool)
         for sector in range(n_sectors):
             sector_region = outer_annulus & (angle_sector == sector) & valid
             denominator = int(sector_denominator[sector])
             numerator = int(np.count_nonzero(tex & sector_region))
             sector_values[sector] = numerator / denominator if denominator else 0.0
-            pixels = distance[tex & (angle_sector == sector)]
-            if pixels.size >= minimum_sector_pixels:
-                sector_radius[frame_index, sector] = float(np.quantile(pixels, 0.90))
-                sector_available[sector] = True
+        sector_radius[frame_index] = _sector_front_radii(
+            tex,
+            distance,
+            angle_sector,
+            valid,
+            outer_annulus,
+            n_sectors=n_sectors,
+            minimum_pixels=minimum_sector_pixels,
+        )
+        sector_available = np.isfinite(sector_radius[frame_index])
         angular_occupancy[frame_index] = sector_values
         if np.count_nonzero(tex & outer_annulus) >= minimum_sector_pixels * 4:
             mean_sector = float(np.mean(sector_values))
@@ -576,6 +611,7 @@ def summarize_spatial_dynamics(
         "dispersed_texture_fraction",
         "angular_occupancy_cv",
         "front_roughness_cv",
+        "invasion_burden_ratio",
     )
     for name in change_candidates:
         if name not in features:
@@ -630,6 +666,105 @@ def summarize_spatial_dynamics(
             }
         result[name] = item
 
+    area_growth: dict[str, object] = {
+        "time_midpoint_h": [],
+        "specific_area_growth_rate_per_h": [],
+        "area_doubling_time_h": [],
+        "definition": "d(log(projected connected-core area))/dt",
+        "interpretation": (
+            "2-D projected image-area growth; not cell-number doubling or a "
+            "validated biological proliferation rate"
+        ),
+    }
+    if "core_area_px2" in features:
+        area = np.asarray(features["core_area_px2"], dtype=float)
+        if area.shape != times.shape:
+            raise ValueError("feature 'core_area_px2' must match t_h")
+        prefix_area = area[: end + 1]
+        valid_area = (
+            np.isfinite(prefix_area[:-1])
+            & np.isfinite(prefix_area[1:])
+            & (prefix_area[:-1] > 0.0)
+            & (prefix_area[1:] > 0.0)
+        )
+        dt_area = np.diff(prefix_t)
+        area_rate = np.full(end, np.nan, dtype=float)
+        area_rate[valid_area] = (
+            np.log(prefix_area[1:][valid_area]) - np.log(prefix_area[:-1][valid_area])
+        ) / dt_area[valid_area]
+        doubling = np.full(end, np.nan, dtype=float)
+        positive = np.isfinite(area_rate) & (area_rate > 0.0)
+        doubling[positive] = np.log(2.0) / area_rate[positive]
+        area_growth.update({
+            "time_midpoint_h": (0.5 * (prefix_t[:-1] + prefix_t[1:])).tolist(),
+            "specific_area_growth_rate_per_h": area_rate.tolist(),
+            "area_doubling_time_h": doubling.tolist(),
+        })
+
+    directional_front: dict[str, object] = {
+        "time_midpoint_h": [],
+        "sector_front_velocity_px_per_h": [],
+        "directionality_index": [],
+        "preferred_direction_deg": [],
+        "directional_persistence_cosine": [],
+        "mean_directionality_index": None,
+        "mean_directional_persistence_cosine": None,
+        "n_persistence_pairs": 0,
+        "minimum_directionality_for_heading": 0.15,
+        "interpretation": (
+            "2-D apparent outer-annulus texture-front motion by image sector; "
+            "not individual-cell migration direction or speed"
+        ),
+    }
+    if "sector_radius_q90_px" in features:
+        radii = np.asarray(features["sector_radius_q90_px"], dtype=float)
+        if radii.ndim != 2 or radii.shape[0] != times.size or radii.shape[1] < 4:
+            raise ValueError("feature 'sector_radius_q90_px' must have shape (time, sectors>=4)")
+        prefix_radii = radii[: end + 1]
+        dt_direction = np.diff(prefix_t)[:, None]
+        valid_pairs = np.isfinite(prefix_radii[:-1]) & np.isfinite(prefix_radii[1:])
+        velocity = np.full((end, radii.shape[1]), np.nan, dtype=float)
+        expanded_dt = np.broadcast_to(dt_direction, valid_pairs.shape)
+        velocity[valid_pairs] = (
+            (prefix_radii[1:] - prefix_radii[:-1])[valid_pairs] / expanded_dt[valid_pairs]
+        )
+        positive_velocity = np.where(np.isfinite(velocity) & (velocity > 0.0), velocity, 0.0)
+        n_sectors = radii.shape[1]
+        sector_angles = 2.0 * np.pi * (np.arange(n_sectors, dtype=float) + 0.5) / n_sectors
+        directionality = np.full(end, np.nan, dtype=float)
+        preferred = np.full(end, np.nan, dtype=float)
+        for interval in range(end):
+            weights = positive_velocity[interval]
+            total = float(np.sum(weights))
+            if total <= 1e-12:
+                continue
+            vector = np.sum(weights * np.exp(1j * sector_angles))
+            directionality[interval] = float(np.clip(abs(vector) / total, 0.0, 1.0))
+            if directionality[interval] >= 0.15:
+                preferred[interval] = float(np.mod(np.angle(vector), 2.0 * np.pi) * 180.0 / np.pi)
+
+        persistence = np.full(max(end - 1, 0), np.nan, dtype=float)
+        for interval in range(1, end):
+            if np.isfinite(preferred[interval - 1]) and np.isfinite(preferred[interval]):
+                delta = np.deg2rad(preferred[interval] - preferred[interval - 1])
+                persistence[interval - 1] = float(np.cos(delta))
+        finite_directionality = directionality[np.isfinite(directionality)]
+        finite_persistence = persistence[np.isfinite(persistence)]
+        directional_front.update({
+            "time_midpoint_h": (0.5 * (prefix_t[:-1] + prefix_t[1:])).tolist(),
+            "sector_front_velocity_px_per_h": velocity.tolist(),
+            "directionality_index": directionality.tolist(),
+            "preferred_direction_deg": preferred.tolist(),
+            "directional_persistence_cosine": persistence.tolist(),
+            "mean_directionality_index": (
+                float(np.mean(finite_directionality)) if finite_directionality.size else None
+            ),
+            "mean_directional_persistence_cosine": (
+                float(np.mean(finite_persistence)) if finite_persistence.size else None
+            ),
+            "n_persistence_pairs": int(finite_persistence.size),
+        })
+
     return {
         "origin_index": int(end),
         "origin_time_h": float(prefix_t[-1]),
@@ -638,8 +773,11 @@ def summarize_spatial_dynamics(
         "minimum_segment_frames": int(min_segment),
         "bic_improvement_required": float(bic_margin),
         "series": result,
+        "area_growth": area_growth,
+        "directional_front": directional_front,
         "interpretation": (
-            "finite-difference apparent image-phenotype rates; detected slope changes "
-            "are descriptive candidates, not validated biological regime transitions"
+            "finite-difference apparent image-phenotype rates; area doubling refers to "
+            "projected image area; directional outputs describe the image front, not "
+            "single-cell motion; detected slope changes are descriptive candidates"
         ),
     }

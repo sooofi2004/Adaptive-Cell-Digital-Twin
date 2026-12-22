@@ -40,6 +40,7 @@ def test_spatial_features_have_expected_shapes_and_bounded_descriptors():
     assert result["version"] == "mv3_spatial_phenotype_v1"
     assert result["coordinate_system"] == "fixed_frame0_core_centroid_and_radius"
     assert features["core_area_px2"].shape == (len(times),)
+    assert features["invasion_burden_ratio"].shape == (len(times),)
     assert features["radial_profile_fraction"].shape == (len(times), 8)
     assert features["angular_occupancy_fraction"].shape == (len(times), 12)
     assert features["sector_radius_q90_px"].shape == (len(times), 12)
@@ -117,3 +118,79 @@ def test_spatial_and_temporal_functions_reject_invalid_inputs():
     features = {"core_radius_px": np.arange(12, dtype=float)}
     with pytest.raises(ValueError, match="origin_index"):
         summarize_spatial_dynamics(times, features, origin_index=12)
+
+
+
+def test_front_roughness_radius_ignores_texture_inside_the_outer_annulus():
+    from digital_twin.spatial_phenotype import _sector_front_radii
+
+    shape = (100, 100)
+    yy, xx = np.indices(shape)
+    distance = np.hypot(yy - 50.0, xx - 50.0)
+    angle = np.mod(np.arctan2(yy - 50.0, xx - 50.0), 2.0 * np.pi)
+    n_sectors = 12
+    sectors = np.minimum(
+        np.floor(angle * n_sectors / (2.0 * np.pi)).astype(int), n_sectors - 1
+    )
+    valid = np.ones(shape, dtype=bool)
+    outer = (distance >= 15.0) & (distance <= 45.0)
+    baseline = outer & (distance >= 22.0) & (distance <= 26.0)
+    perturbed = baseline | ((distance >= 2.0) & (distance <= 12.0))
+    r0 = _sector_front_radii(
+        baseline, distance, sectors, valid, outer, n_sectors=n_sectors, minimum_pixels=5
+    )
+    r1 = _sector_front_radii(
+        perturbed, distance, sectors, valid, outer, n_sectors=n_sectors, minimum_pixels=5
+    )
+    assert np.allclose(r0, r1, equal_nan=True)
+
+
+def test_specific_area_growth_rate_and_projected_area_doubling_time():
+    times = np.arange(8, dtype=float)
+    areas = 100.0 * np.exp(0.12 * times)
+    result = summarize_spatial_dynamics(
+        times,
+        {"core_radius_px": np.sqrt(areas / np.pi), "core_area_px2": areas},
+        origin_index=5,
+    )
+    growth = result["area_growth"]
+    assert np.allclose(growth["specific_area_growth_rate_per_h"], 0.12)
+    assert np.allclose(growth["area_doubling_time_h"], np.log(2.0) / 0.12)
+    assert len(growth["time_midpoint_h"]) == 5
+
+
+def test_directional_front_metrics_detect_a_persistent_single_sector_front():
+    times = np.arange(8, dtype=float)
+    radii = np.full((8, 12), 20.0)
+    radii[:, 0] += 0.8 * times
+    result = summarize_spatial_dynamics(
+        times,
+        {"core_radius_px": 20.0 + 0.1 * times, "sector_radius_q90_px": radii},
+        origin_index=5,
+    )
+    directional = result["directional_front"]
+    assert np.allclose(np.asarray(directional["sector_front_velocity_px_per_h"])[:, 0], 0.8)
+    assert np.allclose(np.asarray(directional["directionality_index"]), 1.0)
+    assert np.allclose(np.asarray(directional["directional_persistence_cosine"]), 1.0)
+    assert directional["n_persistence_pairs"] == 4
+
+
+def test_directional_and_area_outputs_are_prefix_only():
+    times = np.arange(8, dtype=float)
+    areas = 100.0 * np.exp(0.05 * times)
+    radii = np.full((8, 12), 20.0)
+    radii[:, 2] += 0.25 * times
+    altered_areas = areas.copy()
+    altered_areas[6:] *= 10.0
+    altered_radii = radii.copy()
+    altered_radii[6:] += 30.0
+    first = summarize_spatial_dynamics(
+        times, {"core_area_px2": areas, "sector_radius_q90_px": radii}, origin_index=5
+    )
+    second = summarize_spatial_dynamics(
+        times,
+        {"core_area_px2": altered_areas, "sector_radius_q90_px": altered_radii},
+        origin_index=5,
+    )
+    assert first["area_growth"] == second["area_growth"]
+    assert first["directional_front"] == second["directional_front"]
