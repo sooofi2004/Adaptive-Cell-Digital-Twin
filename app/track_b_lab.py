@@ -1099,7 +1099,7 @@ def render_track_b_lab() -> None:
         if status[-1] != "ok":
             flags.append(f"front directionality: {status[-1].replace('_', ' ')}")
         elif directional_summary["subpixel_motion"][-1]:
-            flags.append("the last front displacement is below one pixel in every sector")
+            flags.append("the last front displacement is below one pixel in every measured sector")
         if flags:
             st.warning("Validity flags at the current origin: " + "; ".join(flags) + ".")
         st.caption(

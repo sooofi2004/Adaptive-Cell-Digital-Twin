@@ -863,8 +863,13 @@ def summarize_spatial_dynamics(
                 persistence[interval - 1] = float(np.cos(delta))
         finite_directionality = directionality[np.isfinite(directionality)]
         finite_persistence = persistence[np.isfinite(persistence)]
-        # Radii are read from a pixel grid: motion below one pixel is not resolved.
+        # Radii are read from a pixel grid: motion below one pixel is not resolved. The flag
+        # covers the measured sectors and is undefined (None) when too few were measured.
         displacement = np.where(np.isfinite(velocity), np.abs(velocity) * dt_direction, 0.0)
+        subpixel = [
+            bool(row.max() < 1.0) if count >= minimum_valid_sectors else None
+            for row, count in zip(displacement, n_valid, strict=True)
+        ]
         uncensored = directionality[
             np.isfinite(directionality)
             & (True if interval_censored is None else ~interval_censored)
@@ -886,7 +891,7 @@ def summarize_spatial_dynamics(
             "n_valid_sectors": n_valid.tolist(),
             "n_outward_sectors": np.count_nonzero(positive_velocity, axis=1).tolist(),
             "directionality_status": status,
-            "subpixel_motion": (np.max(displacement, axis=1) < 1.0).tolist(),
+            "subpixel_motion": subpixel,
             "directionality_permutation_p": permutation_p.tolist(),
             "interval_edge_censored": (
                 None if interval_censored is None else interval_censored.tolist()

@@ -261,6 +261,7 @@ def test_directionality_is_missing_when_too_few_sectors_are_measurable():
     assert np.all(np.isnan(front["directionality_index"]))
     assert np.all(np.isnan(front["preferred_direction_deg"]))
     assert front["mean_directionality_index"] is None
+    assert front["subpixel_motion"] == [None] * 3
 
 
 def test_static_and_subpixel_fronts_are_flagged():
