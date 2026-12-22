@@ -4,11 +4,15 @@ on:
   pull_request:
     branches:
       - research/final-data-adaptive-digital-twin
+      - research/phase16-biological-phenotypes
     paths:
       - "src/digital_twin/spatial_phenotype.py"
       - "src/digital_twin/oxygen_adaptation.py"
+      - "src/digital_twin/figure_data.py"
+      - "app/**"
       - "scripts/evaluate_spatial_phenotypes.py"
       - "scripts/import_oxygen_adaptation_data.py"
+      - "scripts/generate_research_figures.py"
       - "tests/test_spatial_phenotype.py"
       - "tests/test_oxygen_adaptation.py"
       - "data/external/oxygen_adaptation/**"
@@ -48,6 +52,14 @@ jobs:
           python scripts/evaluate_spatial_phenotypes.py \
             --config configs/phase13_final_twin.yaml \
             --out-dir reports/experiments/phase16
+      - name: Report the phenotype summary
+        run: python scripts/report_spatial_phenotypes.py
+      - name: Draw the phenotype figures from this run
+        run: python scripts/generate_research_figures.py --only fig4 fig5
+      - name: Tests that need the raw images and MDCK fields
+        run: |
+          python scripts/download_datasets.py mdck
+          pytest -q -rs tests/test_app.py tests/test_cancer_spheroid_twin.py
       - name: Upload reproducible Phase 16 outputs
         if: always()
         uses: actions/upload-artifact@v4
@@ -56,5 +68,6 @@ jobs:
           path: |
             data/processed/oxygen_adaptation_measurements.csv
             reports/experiments/phase16/
+            reports/figures/research/
           if-no-files-found: warn
           retention-days: 30
