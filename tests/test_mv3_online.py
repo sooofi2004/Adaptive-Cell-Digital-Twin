@@ -189,6 +189,12 @@ def test_replay_app_empty_then_one_step(tmp_path, data):
     at.run()
     assert not at.exception and not at.error
     assert at.metric[0].value == "5" and at.metric[2].value == "0"
+    at.selectbox(key="search_lead").select(6).run()
+    assert "Hour 10" in at.metric[3].label
+    assert len(at.dataframe[0].value) == 4
+    at.checkbox(key="online_search").uncheck().run()
+    assert len(at.metric) == 3
+    at.checkbox(key="online_search").check().run()
     at.button(key="online_next").click().run()
     assert not at.exception and not at.error
     assert at.metric[0].value == "6" and at.metric[2].value == "1"
@@ -317,3 +323,105 @@ def test_inspection_is_prefix_only_and_checks_the_source(tmp_path, monkeypatch):
         next(rows)
     with pytest.raises(ValueError, match="differs"):
         qc.checked_frame(tmp_path, obs["uid"], {**obs, "source": "incorrect"})
+
+
+@pytest.fixture(scope="module")
+def search_prior(data):
+    uid = "control/S1"
+    return fit_prior(split(data, uid), uid, search=True)
+
+
+def test_search_bank_and_prefix_ranking(data, search_prior):
+    from digital_twin.mv3_search import build_index, predict
+
+    uid = "control/S1"
+    training = split(data, uid)
+    with pytest.raises(ValueError):
+        build_index(data, uid)
+    with pytest.raises(ValueError):
+        build_index(training, uid, transfer=True)
+    with pytest.raises(ValueError):
+        build_index(dict(list(training.items())[:3]), uid)
+    index = search_prior["search"]
+    prefix = data[uid][:5]
+    result = predict(index, prefix)
+    assert [r["uid"] for r in result["matches"]] == sorted(training)
+    assert all(r["distance"] == 0 for r in result["matches"])
+    mutated = deepcopy(index)
+    mutated["bank"]["control/S2"]["x"][5][0] += 5
+    later = predict(mutated, prefix)
+    assert later["matches"] == result["matches"]
+    assert (
+        later["forecasts"][0]["candidates"]["neighbors"]
+        != (result["forecasts"][0]["candidates"]["neighbors"])
+    )
+    mutated["bank"]["control/S2"]["x"][4][0] += 1
+    assert predict(mutated, prefix)["matches"][-1]["uid"] == "control/S2"
+    contaminated = deepcopy(search_prior)
+    contaminated["search"]["bank"][uid] = {}
+    with pytest.raises(ValueError):
+        OnlineTwin(uid, contaminated)
+
+
+def test_search_ledger_and_nested_policy(data, search_prior):
+    uid = "control/S1"
+    modified = deepcopy(data)
+    modified[uid][5]["values"]["radius"] += 100
+    assert fit_prior(split(modified, uid), uid, search=True) == search_prior
+    a = replay(OnlineTwin(uid, search_prior), data[uid][:5], {4: [1, 3, 4, 8, 9, 21]})
+    b = replay(OnlineTwin(uid, search_prior), modified[uid][:5], {4: [1, 3, 4, 8, 9, 21]})
+    assert a.checkpoint() == b.checkpoint()
+    c = OnlineTwin.load_checkpoint(a.checkpoint(), through=4)
+    for f in c.ledger:
+        s = f["search"]
+        assert s["risk"][s["model"]] == min(s["risk"].values())
+        assert s["radius"] == s["candidates"][s["model"]]
+        assert s["band"][0] <= s["radius"] <= s["band"][1]
+        assert s["candidates"]["profile"] == pytest.approx(f["frozen"]["radius"])
+        assert s["candidates"]["decelerating"] == pytest.approx(f["baseline"])
+        assert s["radial"]["status"] == "updated"
+    assert c.ledger[0]["search"]["risk"] == c.ledger[1]["search"]["risk"]
+    before = c.ledger
+    due = c.observe(modified[uid][5])[0]
+    assert due["error"]["selected_radius"] == before[0]["search"]["radius"] - 145
+    assert c.ledger == before and not a.scores
+    assert "search" not in a.forecast([1.5])[0]
+    a.observe(frame(5.5))
+    assert "search" not in a.forecast([1])[0]
+
+
+def test_search_rate_freezes_and_binds(data, search_prior):
+    from digital_twin.mv3_search import predict
+
+    index = search_prior["search"]
+    rows = deepcopy(data["control/S1"][:5])
+    rows[-1]["flags"] = ["edge"]
+    assert predict(index, rows)["radial"]["status"] == "frozen"
+    rows[-1]["flags"] = []
+    for i, o in enumerate(rows):
+        o["values"]["radius"] = 40 + 30 * i
+        o["sd"]["radius"] = 0.01
+    result = predict(index, rows)
+    assert result["radial"]["status"] == "bounded"
+    assert result["radial"]["rate"] == pytest.approx(0.24)
+    rows[2]["t"] = 2.5
+    with pytest.raises(ValueError):
+        predict(index, rows)
+
+
+def test_external_search_cohort_checks(data):
+    import runpy
+
+    script = Path(__file__).resolve().parents[1] / "scripts/evaluate_mv3_search.py"
+    check = runpy.run_path(str(script))["check_external"]
+    uid = "control/new"
+    rows = [frame(t, uid) for t in range(26)]
+    with pytest.raises(ValueError, match="overlapping source"):
+        check(data, {uid: rows})
+    for i, r in enumerate(rows):
+        r["source"] = f"external-{i}"
+    check(data, {uid: rows})
+    with pytest.raises(ValueError, match="complete"):
+        check(data, {uid: rows[:-1]})
+    with pytest.raises(ValueError, match="overlapping IDs"):
+        check(data, data)

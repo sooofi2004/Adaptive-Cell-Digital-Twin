@@ -155,3 +155,88 @@ The independent unit is a spheroid, with five examples per treatment and no
 verified batch identifiers. The largest connected component can switch identity.
 Edge censoring, compressed images and small denominators limit interpretation.
 The adaptive profile is experimental. Keep the existing decelerating default.
+
+## Similarity search and model selection
+
+Choose **radius** and leave **Search similar spheroids and select a radius
+model** enabled. Pick a lead, inspect the training errors and expand the
+reference histories. Reveal the next hour to compare the original estimates
+with the actual measurements. Export scored rows to CSV or save the complete
+JSON checkpoint. Turn off search to resume checkpoints from the earlier app.
+Search-enabled checkpoints include derived training profiles. Treat them as
+research data. No external service receives the search query.
+
+In Python, pass `search=True` to `fit_prior` in the example above. Each hourly
+issue from hour 4 through 24 then includes `issue["search"]` with radius,
+band, alternatives, ranking, training errors and local parameter diagnostics.
+The score includes `error["selected_radius"]` in pixels. The selected forecast
+is an additional radius comparison. Other channels retain their existing
+predictions. Missing hours or fractional leads disable this comparison.
+A minimum of four training references is required.
+
+### Method
+
+- Search the same-condition bank, excluding the query. Divide radius and
+  extent by each series' initial radius, and occupied and dispersed areas by
+  its square. Rank by root mean square difference of log(1 + normalized
+  value) over all four channels and revealed hours. On a censored pair,
+  halve the last three differences. This retains flagged radius measurements
+  and can make a clipped reference seem closer. Ties use sample ID. Distances
+  are descriptive, with no established cutoff for a good match.
+- For the neighbor candidate add the mean normalized radius change of the
+  nearest two training records to the current query radius in its own scale.
+  Training outcomes enter only after ranking. The group profile uses every
+  same-condition reference. Keep predictions nonnegative.
+- For the reduced radial hypothesis use q = (R/R₀)², dq/dt = v and
+  dv/dt = −v/4 with hours as the time unit. Fit v on at most five contiguous
+  uncensored observations with propagated SD max(0.02, 2Rσ/R₀²), ignoring
+  uncertainty in the reference scale. Use a zero-mean prior SD of 0.08/h and
+  cap at three prior SDs. With fewer than three points or information below
+  the prior precision, freeze v at zero. Forecast max(0, q + 4v(1−exp(−h/4)))
+  and map back to radius. This permits apparent expansion or shrinkage.
+  The four-hour damping time is fixed. These images do not identify a
+  biological diffusion or reaction coefficient.
+- Compare these three models, deceleration and persistence at each origin
+  and lead group (1–3, 4–8, 9+ h). Use the lowest mean inner held-out
+  spheroid RMSE in R₀ units. Different leads can switch models, so the curve
+  may jump. The multichannel adaptive profile remains a separate comparator.
+- For each held-out calibration sample, repeat selection on the remaining
+  training samples only. Use its selected model's absolute error at each
+  origin and lead. The empirical 90th percentile with upward rounding is
+  the maximum of four residuals in LOSO. The resulting band is uncertain.
+  The app displays the selected band numerically and shades the adaptive
+  model's own band separately. See [measured coverage](../reports/MV3_SEARCH.md).
+
+### Offline presentation
+
+After preparing the MV3 cache, run both commands from the repository root.
+
+```bash
+python scripts/evaluate_mv3_search.py
+python scripts/export_mv3_demo.py
+```
+
+Open `runs/mv3_search/MV3-Demo.html` in a browser with JavaScript enabled.
+The Persian presentation embeds the four evaluated origins for all 15
+spheroids and the recorded Python decisions. It needs no server or network.
+The future measurements are in the file and remain hidden in the chart until
+revealed. Use the Python app for live recomputation and checkpoint recovery.
+The HTML source in `app/` is a template. The export verifies each replay
+against the evaluated cohort. The underlying data are attributed above.
+
+For a short demonstration, start at control/S3, hour 12, lead 6. Explain the
+two closest references, reveal the result, then switch to tgf_beta/S1 at the
+same settings. Discuss why similar prefixes may diverge. End with the full
+held-out comparison. See [results](../reports/MV3_SEARCH.md).
+
+### Scoring an independent cohort
+
+`python scripts/evaluate_mv3_search.py --external PATH.json` expects a
+`series` mapping with unique `condition/sample` IDs, the same three known
+condition names, and complete hourly observations from hour 0 to 25 in
+the format returned by `mv3_frames.reveal`. Verify acquisition, timing,
+pixel scale, image processing and specimen provenance independently first.
+The runner rejects overlapping IDs and decoded-image hashes, applies the
+same prefix eligibility rule and uses only the original cohort for training.
+It writes under `runs/mv3_search/external/`. Hashes cannot establish that
+two experiments are independent. No external performance is claimed here.

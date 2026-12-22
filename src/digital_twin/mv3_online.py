@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from .mv3_frames import SECTORS, UNITS, censored, direction
+from .mv3_search import predict
 from .spatial_phenotype import SPATIAL_FEATURE_VERSION
 from .spheroid_twin import anchored_forecast
 
@@ -142,6 +143,9 @@ class OnlineTwin:
     def __init__(self, uid: str, prior: dict):
         if not uid or uid != prior["target"] or uid in prior["training"] + prior["calibration"]:
             raise ValueError("target in training or calibration, or wrong fold")
+        index = prior.get("search")
+        if index and (index["target"] != uid or sorted(index["bank"]) != sorted(prior["training"])):
+            raise ValueError("search index does not match training fold")
         self.uid = uid
         self._prior = deepcopy(prior)
         self._config = digest(prior)
@@ -181,6 +185,8 @@ class OnlineTwin:
                 for k, v in issue["prediction"].items()
                 if v is not None and observed[k] is not None
             }
+            if "search" in issue:
+                errors["selected_radius"] = issue["search"]["radius"] - observed["radius"]
             due.append(
                 dict(
                     origin=issue["origin"],
@@ -301,6 +307,14 @@ class OnlineTwin:
             for h in hours
         ):
             raise ValueError("positive horizons within the training window required")
+        snapshot = None
+        if (
+            "search" in self._prior
+            and 4 <= t < 25
+            and all(o["t"] == i for i, o in enumerate(self._history))
+            and any(float(h).is_integer() for h in hours)
+        ):
+            snapshot = predict(self._prior["search"], self._history)
         records = []
         for h in hours:
             target = _target(t, h)
@@ -339,6 +353,12 @@ class OnlineTwin:
                     flags=self._state["flags"],
                     sources=[[o["t"], o["source"]] for o in self._history],
                 )
+                if snapshot and float(h).is_integer():
+                    record["search"] = dict(
+                        **snapshot["forecasts"][int(h) - 1],
+                        matches=snapshot["matches"],
+                        radial=snapshot["radial"],
+                    )
                 self._issued[key] = record
             records.append(self._issued[key])
         return deepcopy(records)

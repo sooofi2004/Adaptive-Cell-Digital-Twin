@@ -8,6 +8,7 @@ import numpy as np
 
 from .mv3_frames import OFFSETS, SETTINGS
 from .mv3_online import PRIMARY, OnlineTwin, digest, replay, scale
+from .mv3_search import build_index
 from .spheroid_twin import fit_curve
 
 ORIGINS = (4, 8, 12, 16)
@@ -69,7 +70,7 @@ def _balanced_quantile(clusters: dict[str, list[float]]) -> float:
     raise ValueError("no residuals")
 
 
-def fit_prior(train: Cohort, target: str, transfer: bool = False) -> dict:
+def fit_prior(train: Cohort, target: str, transfer: bool = False, *, search: bool = False) -> dict:
     """Pass only outer training data. No target arrays, residuals or scalers enter."""
     if target in train or (transfer and any(condition(k) == condition(target) for k in train)):
         raise ValueError("outer holdout in training data")
@@ -102,4 +103,6 @@ def fit_prior(train: Cohort, target: str, transfer: bool = False) -> dict:
             for h, channels in residuals.items()
         },
     )
+    if search:
+        prior["search"] = build_index(train, target, transfer)
     return prior

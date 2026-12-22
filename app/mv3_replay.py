@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @st.cache_data(show_spinner="Cross-fitting prediction intervals on training spheroids…")
-def _training_prior(training: dict, uid: str) -> dict:
-    return fit_prior(training, uid)
+def _training_prior(training: dict, uid: str, search: bool) -> dict:
+    return fit_prior(training, uid, search=search)
 
 
 def _plot(states, issues, channel):
@@ -38,6 +38,15 @@ def _plot(states, issues, channel):
             ax.plot(
                 times, [r["baseline"] for r in issues], c="#bb5128", label="Decelerating • default"
             )
+            if all("search" in r for r in issues):
+                ax.plot(
+                    times,
+                    [r["search"]["radius"] for r in issues],
+                    c="#6846b5",
+                    marker=".",
+                    ls="--",
+                    label="Selected • experimental",
+                )
         values = [r["prediction"][channel] for r in issues]
         if all(v is not None for v in values):
             ax.plot(times, values, c="#007b73", label="Adaptive • experimental")
@@ -48,7 +57,7 @@ def _plot(states, issues, channel):
                     *zip(*limits, strict=True),
                     alpha=0.16,
                     color="#007b73",
-                    label="Empirical 90% band",
+                    label="Adaptive 90% band",
                 )
         else:
             st.info("This channel has no valid forecast at this origin. Check the QC flags.")
@@ -109,6 +118,63 @@ def _inspect_masks(root: Path, uid: str, previous: dict, current: dict) -> None:
     )
 
 
+def _search_panel(issues, prefix, training):
+    st.markdown("#### Similar spheroids and forecast selection")
+    lead = st.selectbox("Hours ahead", [int(i["horizon"]) for i in issues], key="search_lead")
+    record = next(i for i in issues if i["horizon"] == lead)
+    result = record["search"]
+    lo, hi = result["band"]
+    cols = st.columns(3)
+    cols[0].metric(f"Hour {int(record['target'])} · selected", f"{result['radius']:.1f} px")
+    cols[1].metric("Model", result["model"].capitalize())
+    cols[2].metric("Empirical band", f"{lo:.1f}–{hi:.1f} px")
+    st.caption(
+        "Experimental radius forecast. Selection uses held-out training errors at this origin "
+        "for leads 1–3, 4–8 or 9+ hours. Four references give very uncertain interval widths. "
+        "Changing the lead only inspects the existing ledger."
+    )
+    a, b = st.columns(2)
+    a.markdown("**Nearest prefixes**")
+    a.dataframe(pd.DataFrame(result["matches"]), hide_index=True)
+    b.markdown("**Model comparison**")
+    b.dataframe(
+        pd.DataFrame(
+            [
+                dict(model=k, px=v, inner_RMSE=result["risk"][k])
+                for k, v in result["candidates"].items()
+            ]
+        ).sort_values("inner_RMSE"),
+        hide_index=True,
+    )
+    st.caption(
+        "Smaller distances mean closer four-channel histories. Flagged counts hours with an "
+        "edge or quality flag in either series. The neighbors candidate uses the top two. "
+        "Inner RMSE is in initial-radius units. The default remains deceleration."
+    )
+    with st.expander("Compare reference histories and inspect the radial estimate"):
+        options = [m["uid"] for m in result["matches"]]
+        chosen = st.multiselect("Reference spheroids", options, default=options[:2])
+        fig, ax = plt.subplots(figsize=(7, 2.7), layout="constrained")
+        for name in [prefix[0]["uid"], *chosen]:
+            rows = training[name][: len(prefix)] if name in training else prefix
+            radii = [o["values"]["radius"] for o in rows]
+            ax.plot(
+                [o["t"] for o in rows],
+                [r / radii[0] for r in radii],
+                label=name,
+                lw=1.5 if name in training else 3,
+            )
+        ax.set(xlabel="Revealed hour", ylabel="Radius / initial radius")
+        ax.legend(frameon=False, ncol=2, fontsize=8)
+        st.pyplot(fig)
+        plt.close(fig)
+        p = result["radial"]
+        st.write(
+            f"Relative area rate {p['rate']:+.3f} per hour · local SD {p['sd']:.3f} · {p['status']}"
+        )
+        st.caption("A frozen estimate uses zero drift. This describes the segmented image area.")
+
+
 def render(root: Path = ROOT) -> None:
     st.subheader("Online MV3 replay")
     st.caption(
@@ -127,7 +193,15 @@ def render(root: Path = ROOT) -> None:
             raise ValueError("No eligible MV3 series")
         uid = st.selectbox("Condition / spheroid", sorted(data), key="online_uid")
         series = data[uid]
-        prior = _training_prior(split(data, uid), uid)
+        search = st.checkbox(
+            "Search similar spheroids and select a radius model",
+            value=True,
+            help="Turn off to resume a legacy checkpoint.",
+            key="online_search",
+        )
+        training = split(data, uid)
+        prior = _training_prior(training, uid, search)
+        resume_key = f"resume_state_{uid}_{search}"
         key = "online_time_" + uid
         if key not in st.session_state:
             st.session_state[key] = 4
@@ -146,14 +220,14 @@ def render(root: Path = ROOT) -> None:
             ):
                 raise ValueError("Checkpoint does not match these measurements and fold")
             saved = OnlineTwin.load_checkpoint(source, through=hour)
-            st.session_state["resume_state_" + uid] = saved.checkpoint()
+            st.session_state[resume_key] = saved.checkpoint()
             st.session_state[key] = int(hour)
         if st.button("Reveal next hour", disabled=st.session_state[key] >= 25, key="online_next"):
             st.session_state[key] += 1
         end = st.slider("Last revealed hour", 4, 25, key=key)
         twin = OnlineTwin(uid, prior)
         states = []
-        saved_text = st.session_state.get("resume_state_" + uid)
+        saved_text = st.session_state.get(resume_key)
         resume_at = json.loads(saved_text)["payload"]["state"]["time"] if saved_text else None
         for i in range(end + 1):
             twin.observe(series[i])
@@ -177,6 +251,8 @@ def render(root: Path = ROOT) -> None:
             "Speed is apparent extent change. Integrity is segmented area / initial area. "
             "Gaps are missing or censored. Apparent core loss may reflect segmentation."
         )
+        if channel == "radius" and current and "search" in current[0]:
+            _search_panel(current, series[: end + 1], training)
         if current:
             st.dataframe(
                 pd.DataFrame(
@@ -185,6 +261,11 @@ def render(root: Path = ROOT) -> None:
                             hour=r["target"],
                             adaptive=r["prediction"][channel],
                             interval=r["interval90"].get(channel),
+                            **(
+                                {"selected": r["search"]["radius"], "model": r["search"]["model"]}
+                                if channel == "radius" and "search" in r
+                                else {}
+                            ),
                             **({"decelerating": r["baseline"]} if channel == "radius" else {}),
                         )
                         for r in current
@@ -216,6 +297,15 @@ def render(root: Path = ROOT) -> None:
                     absolute_error=abs(error) if error is not None else None,
                     flags=score["flags"],
                     **(
+                        dict(
+                            selected=f["search"]["radius"],
+                            model=f["search"]["model"],
+                            selected_absolute_error=abs(score["error"]["selected_radius"]),
+                        )
+                        if channel == "radius" and "search" in f
+                        else {}
+                    ),
+                    **(
                         {"default_absolute_error": abs(f["baseline"] - actual)}
                         if channel == "radius"
                         else {}
@@ -223,7 +313,14 @@ def render(root: Path = ROOT) -> None:
                 )
             )
         if rows:
-            st.dataframe(pd.DataFrame(rows[::-1]))
+            scored = pd.DataFrame(rows[::-1])
+            st.dataframe(scored)
+            st.download_button(
+                "Download scored rows",
+                scored.to_csv(index=False),
+                f"mv3-{channel}-scores.csv",
+                "text/csv",
+            )
         else:
             st.info("Reveal the next hour to score this forecast.")
         st.download_button(

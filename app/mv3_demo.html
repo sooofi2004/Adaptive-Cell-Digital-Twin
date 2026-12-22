@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>دوقلوی دیجیتال MV3 | بازپخش پژوهشی</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f5f3;
+      color: #132f39;
+      font:
+        15px/1.8 Tahoma,
+        Arial,
+        sans-serif;
+    }
+    main {
+      width: min(1140px, 94%);
+      margin: 22px auto;
+    }
+    header,
+    section,
+    .block {
+      border-radius: 18px;
+      padding: 20px 24px;
+    }
+    header {
+      background: #113643;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(23px, 3vw, 34px);
+      line-height: 1.55;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    header p {
+      color: #c7e4e6;
+    }
+    .tag {
+      color: #86e6cd;
+      font: 700 13px monospace;
+      letter-spacing: 2px;
+    }
+    section,
+    .block {
+      background: white;
+      border: 1px solid #dfe7e5;
+      margin-top: 12px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1.4fr auto;
+      align-items: end;
+      gap: 20px;
+    }
+    label,
+    small,
+    .sub,
+    footer {
+      color: #506871;
+      font-size: 13px;
+    }
+    select,
+    button,
+    input {
+      width: 100%;
+      font: inherit;
+      accent-color: #007d6c;
+    }
+    select,
+    button {
+      padding: 9px 14px;
+      border: 1px solid #c9d7d4;
+      background: white;
+      color: #163943;
+      border-radius: 10px;
+      height: 46px;
+    }
+    button {
+      color: white;
+      background: #006e60;
+      border-color: #006e60;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0b504c;
+    }
+    input {
+      display: block;
+      height: 35px;
+    }
+    .grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1.8fr 1fr;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin: 14px 0 0;
+      gap: 14px;
+    }
+    .kpis b {
+      display: block;
+      font:
+        600 24px/1.4 Arial,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .green {
+      color: #007667;
+    }
+    .rust {
+      color: #ac501f;
+    }
+    .muted {
+      color: #657b84;
+    }
+    #chart {
+      display: block;
+      width: 100%;
+      height: auto;
+      direction: ltr;
+    }
+    .legend {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      justify-content: center;
+    }
+    .legend span:before {
+      content: "●";
+      padding-left: 4px;
+    }
+    #score {
+      background: #e8f5f0;
+      padding: 10px 14px;
+      margin-top: 13px;
+      border-radius: 10px;
+      color: #08544b;
+      min-height: 46px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 6px 0;
+    }
+    th,
+    td {
+      text-align: right;
+      padding: 5px;
+      border-bottom: 1px solid #edf1ef;
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      font-size: 12px;
+      color: #49626b;
+    }
+    td:last-child,
+    th:last-child {
+      text-align: left;
+    }
+    tr.active {
+      background: #e4f6ef;
+      color: #006e60;
+      font-weight: bold;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #dfe7e5;
+      margin: 16px 0;
+    }
+    footer {
+      padding: 16px 4px;
+    }
+    a {
+      color: #006e60;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    @media (max-width: 850px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .controls {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      header {
+        display: block;
+      }
+      main {
+        margin: 10px auto;
+      }
+      section,
+      .block,
+      header {
+        padding: 14px;
+      }
+      .kpis b {
+        font-size: 20px;
+      }
+      .kpis {
+        gap: 6px;
+      }
+      label,
+      small {
+        font-size: 12px;
+      }
+      button {
+        padding: 6px;
+      }
+    }
+    @media print {
+      body {
+        background: white;
+        font-size: 12px;
+      }
+      main {
+        width: 100%;
+        margin: 0;
+      }
+      header {
+        background: white;
+        color: #113643;
+        padding: 0;
+      }
+      header p,
+      .tag {
+        color: #274e5b;
+      }
+      .controls {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      button,
+      input {
+        display: none;
+      }
+      .block,
+      section {
+        padding: 10px 14px;
+      }
+      table {
+        font-size: 12px;
+      }
+      .grid {
+        grid-template-columns: 1.65fr 1fr;
+      }
+      details {
+        display: none;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <h1>دوقلوی دیجیتال اسفروئید MV3</h1>
+        <p>بازپخش داده‌های واقعی میکروسکوپی | ۱۵ نمونه در سه گروه آزمایشی</p>
+      </div>
+      <div class="tag" dir="ltr">MV3 &nbsp; / &nbsp; TRACK B</div>
+    </header>
+    <section class="controls">
+      <label>نمونهٔ مورد بررسی<select id="sample" dir="ltr"></select></label>
+      <label>آخرین ساعت مشاهده<select id="origin"></select></label>
+      <label
+        >پیش‌بینی برای <strong id="leadText"></strong
+        ><input type="range" min="1" value="6" id="lead" dir="ltr"
+      /></label>
+      <button id="reveal">نمایش نتیجهٔ واقعی</button>
+    </section>
+    <div class="grid">
+      <div class="block">
+        <h2>شعاع هستهٔ تصویری <small>بر حسب پیکسل</small></h2>
+        <div class="kpis">
+          <div><small>شعاع فعلی</small><b id="now"></b></div>
+          <div class="green"><small id="forecastLabel"></small><b id="next"></b></div>
+          <div><small>بازهٔ تجربی مدل</small><b dir="ltr" style="text-align: right" id="band"></b></div>
+        </div>
+        <svg id="chart" role="img" aria-label="نمودار مشاهدات و پیش‌بینی شعاع بر حسب ساعت"></svg>
+        <div class="legend">
+          <span>مشاهده</span><span class="green">انتخاب موتور</span><span class="rust">مدل پایه</span
+          ><span id="actualKey" style="color: #8051aa">نتیجهٔ واقعی</span>
+        </div>
+        <div id="score" aria-live="polite"></div>
+        <hr />
+        <h2>جست‌وجوی نمونه‌های مشابه</h2>
+        <p class="sub">
+          مقایسهٔ شعاع، گستره، مساحت بافت و بخش پراکنده تا ساعت مشاهده. فاصلهٔ کمتر نشان‌دهندهٔ شباهت بیشتر
+          است.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>رتبه</th>
+              <th>نمونه</th>
+              <th>ساعت‌های دارای هشدار</th>
+              <th>فاصله</th>
+            </tr>
+          </thead>
+          <tbody id="matching"></tbody>
+        </table>
+      </div>
+      <div class="block">
+        <h2>چرا این مدل انتخاب شد؟</h2>
+        <p id="choice"></p>
+        <p class="sub">
+          موتور برای هر بازهٔ زمانی، مدلی را با کمترین خطای اعتبارسنجی روی چهار نمونهٔ آموزشی انتخاب
+          می‌کند.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>مدل</th>
+              <th>شعاع (px)</th>
+              <th>خطا (R₀)</th>
+            </tr>
+          </thead>
+          <tbody id="models"></tbody>
+        </table>
+        <p class="sub">
+          خطا میانگین RMSE هر نمونه بر حسب شعاع اولیه است. مدل مشابهت از دو همسایهٔ نزدیک استفاده می‌کند.
+        </p>
+        <hr />
+        <h2>تخمین تغییر مساحت نسبی</h2>
+        <p id="rate"></p>
+        <p class="sub">در صورت کافی نبودن اطلاعات معتبر، موتور تغییر را موقتاً صفر فرض می‌کند.</p>
+        <hr />
+        <h2>ارزیابی روی نمونه‌های کنارگذاشته‌شده</h2>
+        <p id="metrics"></p>
+        <p class="sub" id="limits"></p>
+      </div>
+    </div>
+    <section>
+      <details>
+        <summary>راهنمای ارائه و حدود تفسیر</summary>
+        <p>
+          یک نمونه و ساعت مشاهده را انتخاب کنید. افق پیش‌بینی را تغییر دهید و به رتبهٔ نمونه‌های مشابه و
+          مدل منتخب توجه کنید. بعد نتیجهٔ واقعی را نمایش دهید. با تغییر زمان مشاهده، مدل از اطلاعات تازه
+          استفاده می‌کند. مسیر سبز چند پیش‌بینی با افق‌های متفاوت از یک مبدأ مشترک است.
+        </p>
+        <p>
+          داده‌های این نسخه خروجی ذخیره‌شدهٔ موتور پایتون هستند. مشاهدات آینده فقط بعد از انتخاب نمایش
+          نتیجه روی نمودار ظاهر می‌شوند. هر اسفروئید در نوبت خود از آموزش حذف شده است. این آزمون،
+          اعتبارسنجی بالینی یا مستقل نیست. تغییر قطعه‌بندی تصویر می‌تواند هسته را کوچک‌تر نشان دهد.
+        </p>
+      </details>
+    </section>
+    <footer>
+      تصاویر پژوهشی van der Net، Rahman و همکاران ·
+      <a href="https://doi.org/10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c">4TU · CC BY 4.0</a> ·
+      محاسبات از ویژگی‌های استخراج‌شدهٔ تصاویر ·
+      <a href="https://github.com/sooofi2004/Adaptive-Cell-Digital-Twin/pull/24">کد و گزارش</a>
+    </footer>
+  </main>
+  <script>
+    "use strict";
+    const { data, metrics } = MV3_EXPORT_DATA;
+    const $ = (id) => document.getElementById(id),
+      fmt = (x, n = 1) => x.toFixed(n);
+    const names = {
+      decelerating: "کاهش سرعت",
+      persistence: "مقدار آخر",
+      profile: "میانگین گروه",
+      neighbors: "مشابهت",
+      radial: "شعاعی",
+    };
+    let revealed = false;
+    for (const uid of Object.keys(data)) $("sample").add(new Option(uid, uid));
+    $("sample").value = "control/S3";
+    for (const t of [4, 8, 12, 16]) $("origin").add(new Option("ساعت " + t, t));
+    $("origin").value = 12;
+    function chart(r, t, h, F) {
+      const w = 660,
+        H = 315,
+        L = 52,
+        R = 635,
+        B = 267,
+        T = 26,
+        x = (i) => L + ((R - L) * i) / 25;
+      const yMax =
+        Math.ceil(
+          (1.09 *
+            Math.max(
+              ...r.slice(0, t + 1 + (revealed ? h : 0)),
+              ...F.flatMap((f) => [f.radius, f.candidates.decelerating]),
+            )) /
+            20,
+        ) * 20;
+      const y = (v) => B - (v / yMax) * (B - T);
+      const line = (a, b, c, d, s, extra = "") =>
+        '<line x1="' +
+        a +
+        '" y1="' +
+        b +
+        '" x2="' +
+        c +
+        '" y2="' +
+        d +
+        '" stroke="' +
+        s +
+        '" ' +
+        extra +
+        "/>";
+      const txt = (a, b, z) =>
+        '<text x="' +
+        a +
+        '" y="' +
+        b +
+        '" text-anchor="middle" fill="#536976" font-size="16">' +
+        z +
+        "</text>";
+      let el =
+        '<rect x="' +
+        x(t) +
+        '" y="' +
+        T +
+        '" width="' +
+        (R - x(t)) +
+        '" height="' +
+        (B - T) +
+        '" fill="#f0faf7"/>';
+      for (let i = 0; i <= 4; i++)
+        el +=
+          line(L, y((i * yMax) / 4), R, y((i * yMax) / 4), "#dce6e6") +
+          txt(24, y((i * yMax) / 4) + 5, (i * yMax) / 4);
+      for (let i = 0; i <= 25; i += 5) el += txt(x(i), B + 25, i);
+      el +=
+        txt(343, H - 1, "ساعت") +
+        line(x(t), T, x(t), B, "#7f9298", 'stroke-dasharray="4 4"') +
+        txt(x(t), T - 8, "t = " + t);
+      function path(a, i, color, dash = "") {
+        const points = a.map((v, j) => x(j + i) + "," + y(v)).join(" ");
+        el +=
+          '<polyline points="' +
+          points +
+          '" fill="none" stroke="' +
+          color +
+          '" stroke-width="3.6" stroke-linejoin="round" stroke-dasharray="' +
+          dash +
+          '"/>';
+      }
+      path(r.slice(0, t + 1), 0, "#132f39");
+      path([r[t], ...F.map((f) => f.candidates.decelerating)], t, "#b2501f", "7 5");
+      path([r[t], ...F.map((f) => f.radius)], t, "#007667");
+      if (revealed) path(r.slice(t, t + h + 1), t, "#8051aa", "4 3");
+      el += line(x(t + h), T, x(t + h), B, "#9fbbb4", 'stroke-dasharray="3 4"');
+      function dot(i, v, c) {
+        el +=
+          '<circle cx="' +
+          x(i) +
+          '" cy="' +
+          y(v) +
+          '" r="6" fill="' +
+          c +
+          '" stroke="white" stroke-width="2"/>';
+      }
+      dot(t, r[t], "#132f39");
+      dot(t + h, F[h - 1].radius, "#007667");
+      if (revealed) dot(t + h, r[t + h], "#8051aa");
+      $("chart").setAttribute("viewBox", "0 0 " + w + " " + H);
+      $("chart").innerHTML = el;
+    }
+    function render() {
+      const u = data[$("sample").value],
+        r = u.radius,
+        t = +$("origin").value;
+      $("lead").max = 25 - t;
+      const h = +$("lead").value,
+        c = u.cases[t],
+        f = c.forecasts[h - 1];
+      $("leadText").textContent = h + " ساعت بعد";
+      $("now").textContent = fmt(r[t]);
+      $("next").textContent = fmt(f.radius);
+      $("forecastLabel").textContent = "پیش‌بینی ساعت " + (t + h);
+      $("band").textContent = f.band.map((x) => fmt(x)).join(" – ");
+      $("choice").textContent =
+        names[f.model] + " · افق " + (h <= 3 ? "۱ تا ۳" : h <= 8 ? "۴ تا ۸" : "۹ به بالا") + " ساعت";
+      $("matching").innerHTML = c.matches
+        .map(
+          (m, i) =>
+            "<tr><td>" +
+            (i + 1) +
+            '</td><td dir="ltr">' +
+            m.uid +
+            "</td><td>" +
+            m.flagged +
+            "</td><td>" +
+            fmt(m.distance, 3) +
+            "</td></tr>",
+        )
+        .join("");
+      $("models").innerHTML = Object.keys(f.risk)
+        .sort((a, b) => f.risk[a] - f.risk[b])
+        .map(
+          (k) =>
+            '<tr class="' +
+            (k === f.model ? "active" : "") +
+            '"><td>' +
+            names[k] +
+            "</td><td>" +
+            fmt(f.candidates[k]) +
+            "</td><td>" +
+            fmt(f.risk[k], 4) +
+            "</td></tr>",
+        )
+        .join("");
+      $("rate").textContent =
+        c.rate.status === "frozen"
+          ? "تخمین ثابت مانده است."
+          : fmt(c.rate.rate * 100) +
+            "٪ از مساحت اولیه در ساعت، با انحراف معیار " +
+            fmt(c.rate.sd * 100) +
+            "٪" +
+            (c.rate.status === "bounded" ? " (محدود شده)" : "");
+      $("actualKey").hidden = !revealed;
+      $("reveal").textContent = revealed ? "پنهان کردن نتیجه" : "نمایش نتیجهٔ واقعی";
+      $("score").textContent = revealed
+        ? "شعاع واقعی در ساعت " +
+          (t + h) +
+          " برابر " +
+          fmt(r[t + h]) +
+          " پیکسل است. خطای مطلق موتور " +
+          fmt(Math.abs(f.radius - r[t + h])) +
+          " و خطای مدل پایه " +
+          fmt(Math.abs(f.candidates.decelerating - r[t + h])) +
+          " پیکسل است."
+        : "برای سنجش پیش‌بینی، نتیجهٔ واقعی را نمایش دهید.";
+      const a = metrics.loso;
+      $("metrics").textContent =
+        "در " +
+        a.n +
+        " پیش‌بینی، خطای موتور " +
+        fmt(a.selected, 3) +
+        "، مدل پایه " +
+        fmt(a.decelerating, 3) +
+        " و میانگین گروه " +
+        fmt(a.profile, 3) +
+        " برابر شعاع اولیه بود.";
+      $("limits").textContent =
+        "پوشش بازهٔ ۹۰ درصدی تنها " +
+        fmt(a.coverage * 100) +
+        "٪ بود. با حذف کامل یک گروه از آموزش، میانگین خطای موتور به " +
+        fmt(metrics.loco.selected, 3) +
+        " رسید. مدل پایه همچنان پیش‌فرض است.";
+      chart(r, t, h, c.forecasts);
+    }
+    for (const id of ["sample", "origin", "lead"])
+      $(id).oninput = () => {
+        revealed = false;
+        render();
+      };
+    $("reveal").onclick = () => {
+      revealed = !revealed;
+      render();
+    };
+    render();
+  </script>
+</html>
