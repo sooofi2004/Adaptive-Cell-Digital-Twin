@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digital_twin.mv3_comparison import compare
+from digital_twin.mv3_external import prepare_external
 from digital_twin.mv3_folds import SCHEDULE, condition, fit_prior, split
 from digital_twin.mv3_frames import eligibility
 from digital_twin.mv3_online import OnlineTwin, digest, encode, replay
@@ -33,6 +35,8 @@ def check_external(data, targets):
         if [o["t"] for o in series] != list(range(26)) or any(o["uid"] != uid for o in series):
             raise ValueError("expected complete hourly series")
         hashes = {o["source"] for o in series}
+        if len(hashes) != len(series):
+            raise ValueError("repeated source image within a series")
         if seen.intersection(hashes):
             raise ValueError("overlapping source images")
         seen.update(hashes)
@@ -126,6 +130,10 @@ def evaluate(data, targets, mode, report, run):
     table = pd.DataFrame(summary)
     table.to_csv(report / f"{mode}.csv", index=False, float_format="%.9g")
     units = table[table.group == "uid"]
+    if len(units) < 2:
+        print(table.head(4).to_string(index=False))
+        print("Single specimen. No resampling inference.")
+        return
     rng = np.random.default_rng(42)
     pairs = []
     for method in (*MODELS, "adaptive"):
@@ -138,18 +146,38 @@ def evaluate(data, targets, mode, report, run):
             )
         )
     pd.DataFrame(pairs).to_csv(report / f"{mode}_paired.csv", index=False, float_format="%.9g")
+    summary, sensitivity = compare(df)
+    profile = next(p for p in pairs if p["method"] == "profile")
+    summary["paired_95"] = [profile["low"], profile["high"]]
+    summary["positive_lower_bound"] = bool(profile["low"] > 0)
+    (report / f"{mode}_comparison.json").write_text(
+        json.dumps(summary, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
+    sensitivity.to_csv(report / f"{mode}_sensitivity.csv", index=False, float_format="%.9g")
     print(table.head(4).to_string(index=False))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--external", type=Path, help="Disjoint MV3 feature JSON, same schema")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--images", type=Path, help="Independent study CSV with raw frame paths")
+    source.add_argument("--external", type=Path, help="Disjoint MV3 feature JSON, same schema")
     args = parser.parse_args()
-    cohort = json.loads((ROOT / "data/processed/mv3_online.json").read_text())["series"]
-    if args.external:
-        other = json.loads(args.external.read_text())["series"]
+    cache = json.loads((ROOT / "data/processed/mv3_online.json").read_text())
+    cohort = cache["series"]
+    if args.external or args.images:
+        source_data = (
+            prepare_external(args.images, ROOT / "data/raw/a549_mv3/MV3_collagen_2.4", cache)
+            if args.images
+            else json.loads(args.external.read_text())
+        )
+        other = source_data["series"]
         check_external(cohort, other)
-        evaluate(cohort, other, "external", RUN / "external", RUN)
+        run = RUN / "external" / digest({"training": cohort, "targets": other})
+        run.mkdir(parents=True, exist_ok=True)
+        (run / "input.json").write_text(encode(source_data))
+        evaluate(cohort, other, "external", run / "external", run)
+        print(run / "external")
     else:
         for mode in ("loso", "loco"):
             evaluate(cohort, cohort, mode, REPORT, RUN)

@@ -6,6 +6,10 @@ group profile reached 0.212. The selector's nominal 90% bands covered only
 as a research comparison. The source data were already familiar from the
 [online study](MV3_ONLINE.md). This extension is exploratory.
 
+The [follow-up validation](MV3_VALIDATION.md) checks the original decision
+criteria, screens for re-encoded duplicates and separately scores a short
+field from the same release.
+
 ## Held-out results
 
 Each row averages within-spheroid RMSE in initial-radius units. Each of 15

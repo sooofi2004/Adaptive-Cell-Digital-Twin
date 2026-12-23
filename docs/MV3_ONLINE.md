@@ -240,3 +240,40 @@ The runner rejects overlapping IDs and decoded-image hashes, applies the
 same prefix eligibility rule and uses only the original cohort for training.
 It writes under `runs/mv3_search/external/`. Hashes cannot establish that
 two experiments are independent. No external performance is claimed here.
+
+For raw images, use the manifest route so the overlap screen can detect
+re-encoded copies. Keep the unpacked original archive and verified feature
+cache in place. Provide one UTF-8 CSV per study with these columns in order.
+
+```csv
+study,uid,hour,image
+independent-study-ID,control/new01,0,images/new01/frame00.tif
+independent-study-ID,control/new01,1,images/new01/frame01.tif
+```
+
+These rows illustrate the format. Supply a study reference and **all 26**
+hourly frames per specimen. Each image must be a 512 × 512 grayscale or RGB
+image under the CSV directory, in the same bright-field imaging setup as the
+reference. Do not interpolate absent images or turn daily samples into hours.
+Use a new sample ID under `control`, `mmp_inhibitor` or `tgf_beta`. Confirm that
+specimens, batches and acquisitions are independent before interpreting results.
+
+```bash
+python scripts/evaluate_mv3_search.py --images /path/to/frames.csv
+```
+
+The loader rejects duplicate timestamps, repeated decoded frames within a
+series, reused IDs and possible duplicates across specimens. A Pearson
+correlation of at least 0.99 on 64 × 64 grayscale thumbnails stops the
+raw-image run for review. The screen compares with the original archive,
+including excluded and short records, and earlier specimens in the supplied
+study. It can miss cropped or shifted copies and flag genuinely similar images.
+The feature-only route cannot perform this pixel comparison.
+
+Each input cohort writes to its own subdirectory of `runs/mv3_search/external/`,
+keyed by training and target features. It retains the input, fold assignments,
+per-forecast scores, predictions and checkpoints. For multiple eligible
+spheroids the runner additionally compares to the anchored profile and checks
+sensitivity to deleting each spheroid or origin. Single-specimen runs omit
+bootstrap estimates. These diagnostics do not establish provenance.
+See the [validation report](../reports/MV3_VALIDATION.md) for current evidence.

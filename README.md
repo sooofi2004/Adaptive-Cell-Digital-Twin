@@ -116,7 +116,8 @@ compare five radius models and inspect the errors behind each decision.
 The selector scored 0.213 R₀ versus 0.212 for the anchored group profile.
 Its empirical 90% bands covered 80.2% of targets.
 [Try the Streamlit view or export the offline Persian demo](docs/MV3_ONLINE.md#similarity-search-and-model-selection)
-· [Read the held-out comparison](reports/MV3_SEARCH.md).
+· [Read the held-out comparison](reports/MV3_SEARCH.md)
+· [Check validation and the additional short series](reports/MV3_VALIDATION.md).
 
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),

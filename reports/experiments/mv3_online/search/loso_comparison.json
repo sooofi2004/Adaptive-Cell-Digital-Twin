@@ -1,0 +1,25 @@
+{
+  "all_origin_deletions_win": false,
+  "all_spheroid_deletions_win": false,
+  "arm_margin": false,
+  "comparator": "profile",
+  "coverage": 0.8022222222222222,
+  "coverage_in_range": false,
+  "five_percent_gain": false,
+  "lead_margin": false,
+  "n_predictions": 900,
+  "n_spheroids": 15,
+  "paired_95": [
+    -0.03224356407414367,
+    0.025468583902836756
+  ],
+  "positive_lower_bound": false,
+  "reduction": -0.0005726636655407495,
+  "relative_reduction": -0.002700033042587335,
+  "stratified_95": [
+    -0.026470985314964127,
+    0.020538087191352618
+  ],
+  "ties": 0,
+  "wins": 7
+}
