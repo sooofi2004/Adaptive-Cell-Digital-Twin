@@ -175,6 +175,63 @@ def _search_panel(issues, prefix, training):
         st.caption("A frozen estimate uses zero drift. This describes the segmented image area.")
 
 
+def _external_masks(path: Path) -> None:
+    st.markdown("#### How closely does the measured radius match a human outline?")
+    st.caption(
+        "Independent FaDu images · [S-BIAD1637](https://doi.org/10.6019/S-BIAD1637) · "
+        "H1 manual masks. This checks single images only. No MV3 forecasts are scored here."
+    )
+    follow_up = st.radio(
+        "Image split",
+        ["Original test · 104", "Follow-up validation · 108"],
+        horizontal=True,
+        key="external_mask_split",
+    ).startswith("Follow-up")
+    if follow_up:
+        path = path.parent / "transfer" / "scores.csv"
+        st.caption(
+            "After the original audit, the dark core method was calibrated on 32 separate "
+            "FaDu training images. Compare methods within the same split."
+        )
+    scores = pd.read_csv(path)
+    method = st.radio(
+        "Measurement",
+        ["dark core", "k=3.0", "otsu"] if follow_up else ["k=3.0", "otsu", "k=2.5", "k=3.5"],
+        horizontal=True,
+        key="external_transfer_method" if follow_up else "external_mask_method",
+    )
+    rows = scores[scores.method == method].sort_values("iou")
+    poor = rows.iou < 0.5
+    a, b, c = st.columns(3)
+    a.metric("Median Dice", f"{rows.dice.median():.3f}")
+    b.metric("Median absolute radius error", f"{rows.absolute_pct.median():.1f}%")
+    c.metric("IoU below 0.5", f"{poor.sum()} / {len(rows)}")
+    fig, ax = plt.subplots(figsize=(7, 3.6), layout="constrained")
+    limit = 1.05 * scores[["predicted_px", "reference_px"]].max().max()
+    ax.plot([0, limit], [0, limit], ls="--", color="#64748b", label="Equal radii")
+    for flag, color, label in [(False, "#007b73", "IoU ≥ 0.5"), (True, "#bb5128", "IoU < 0.5")]:
+        group = rows[poor == flag]
+        ax.scatter(
+            group.reference_px, group.predicted_px, s=22, alpha=0.8, color=color, label=label
+        )
+    ax.set(
+        xlabel="Human radius (px)",
+        ylabel="Measured radius (px)",
+        xlim=(0, limit),
+        ylim=(-0.02 * limit, limit),
+    )
+    ax.legend(frameon=False, fontsize=8)
+    st.pyplot(fig)
+    plt.close(fig)
+    st.caption(
+        "Each dot represents one image. Points above the line have an overestimated radius. "
+        "Dice and intersection over union (IoU) measure mask overlap, with 1 for a perfect match. "
+        "The table starts with the lowest overlap. The replay uses k=3.0 regardless of this choice."
+    )
+    st.dataframe(rows.round(4).reset_index(drop=True))
+    st.download_button("Download all mask scores", path.read_bytes(), "mask-scores.csv", "text/csv")
+
+
 def render(root: Path = ROOT) -> None:
     st.subheader("Online MV3 replay")
     st.caption(
@@ -182,6 +239,15 @@ def render(root: Path = ROOT) -> None:
         "The model sees only the selected prefix. Bands pool training residuals across "
         "conditions at registered origins 4, 8, 12 and 16 h. Coverage elsewhere is exploratory."
     )
+    external = root / "reports/experiments/external_masks/scores.csv"
+    if (
+        external.is_file()
+        and (external.parent / "transfer/scores.csv").is_file()
+        and st.checkbox("Show independent FaDu mask evaluation", key="external_mask_view")
+    ):
+        _external_masks(external)
+        st.divider()
+        st.markdown("#### MV3 replay controls")
     cache = root / "data/processed/mv3_online.json"
     if not cache.is_file():
         st.info("Prepare the MV3 measurements once from the repository root.")

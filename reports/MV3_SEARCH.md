@@ -43,7 +43,9 @@ will be observed. These cases illustrate the spread of errors.
 In the separate leave-one-condition-out check the selector averaged 0.468
 versus 0.416 for persistence and 0.388 for damped area rate. Overall coverage
 fell to 71.0% and to 14.0% in held-out TGF-β. Do not rely on the bands when
-transferring between conditions. The study has no independent external cohort.
+transferring between conditions. No independent MV3 forecast cohort
+was available. A [separate FaDu experiment](EXTERNAL_MASKS.md) checks
+the segmentation step only.
 
 [Protocol](experiments/mv3_online/search_protocol.md) ·
 [LOSO by origin, horizon and sample](experiments/mv3_online/search/loso.csv) ·

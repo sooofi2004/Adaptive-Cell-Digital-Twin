@@ -277,3 +277,34 @@ spheroids the runner additionally compares to the anchored profile and checks
 sensitivity to deleting each spheroid or origin. Single-specimen runs omit
 bootstrap estimates. These diagnostics do not establish provenance.
 See the [validation report](../reports/MV3_VALIDATION.md) for current evidence.
+
+### Inspecting the independent FaDu mask evaluation
+
+Run `streamlit run app/mv3_replay.py` and check **Show independent FaDu
+mask evaluation**. The committed score tables work without either image
+archive. Switch between the 104-image test audit and the 108-image
+follow-up. Compare methods within one split. The plot compares measured
+and human radii and the table lists the lowest overlaps first. The CSV
+download includes every method in that split.
+
+To recompute from [S-BIAD1637](https://doi.org/10.6019/S-BIAD1637), run
+
+```bash
+python scripts/evaluate_external_masks.py --download
+python scripts/evaluate_external_masks.py --transfer --download
+pytest -q tests/test_external_masks.py
+```
+
+The first command checks the original test pairs. The second fits a
+FaDu-specific cutoff on 32 training images and scores 108 validation
+images. The archive spells its directory `traing_validation`. The two
+commands use separate folders under `data/raw/S-BIAD1637/data/`. Omit
+`--download` for offline runs. Use `--root` for the split directory
+containing `images/` and `labels/`, and `--out` for a separate results
+directory. Transfer outputs go into its `transfer/` subdirectory.
+
+The downloader retries missing files, checks byte count and SHA-256,
+and leaves existing files untouched on mismatches. Recheck a failed file
+against EBI before replacing it. The [report](../reports/EXTERNAL_MASKS.md)
+describes the source, split decisions and measurement limits. These images
+do not enter the MV3 reference bank, checkpoint or forecast evaluation.

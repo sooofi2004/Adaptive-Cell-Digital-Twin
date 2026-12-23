@@ -119,6 +119,12 @@ Its empirical 90% bands covered 80.2% of targets.
 · [Read the held-out comparison](reports/MV3_SEARCH.md)
 · [Check validation and the additional short series](reports/MV3_VALIDATION.md).
 
+**Independent measurement check.** The MV3 texture mask transferred poorly
+to a separate FaDu bright-field study. [Compare the masks and radius errors](reports/EXTERNAL_MASKS.md)
+or [open the interactive results](docs/MV3_ONLINE.md#inspecting-the-independent-fadu-mask-evaluation).
+The FaDu study evaluates image measurement only. Independent MV3 time-series
+validation remains open.
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
@@ -260,6 +266,7 @@ sequential assimilation.
 |---|---|---|
 | MDCK barrier assays | Zenodo 10.5281/zenodo.8377953, 10.5281/zenodo.10594283 | CC BY 4.0 |
 | MV3/A549 spheroids | 4TU 10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c | CC BY 4.0 |
+| FaDu masks and images | [BioImage Archive S-BIAD1637](https://doi.org/10.6019/S-BIAD1637) | CC0 |
 | Interstitial-flow spheroids | 4TU 10.4121/971b58bd-3da6-42fc-bc6f-6b5cc978db31 | CC BY 4.0 |
 | Tumour–stroma spheroids | figshare 10.6084/m9.figshare.c.7357135 (metadata only) | not recorded; article CC BY 4.0 |
 | PREDICT-GBM | huggingface.co/datasets/LZimmer/PREDICT-GBM | MIT |
