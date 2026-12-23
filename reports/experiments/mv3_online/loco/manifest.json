@@ -1,0 +1,1913 @@
+{
+  "archive": {
+    "Rahman_Anouk_ECM_spheroids_2024.zip": {
+      "bytes": 851860211,
+      "md5": "2eb521e1c24563650d8e588c68fb797a"
+    }
+  },
+  "frames_sha256": "c4183850635d52cd76b5d85a51b09ac44094c21d8bf3f4d295293b612acc974a",
+  "audit": {
+    "control/S1": {
+      "category": "out_of_field_or_edge_clipping",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 4,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "extent reaches field-of-view margin in 4/5 frames",
+      "usable_for_twin": true
+    },
+    "control/S2": {
+      "category": "valid",
+      "core_drop_fraction": 0.0012292567645978674,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": 1,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "control/S3": {
+      "category": "out_of_field_or_edge_clipping",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 5,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "extent reaches field-of-view margin in 5/5 frames",
+      "usable_for_twin": true
+    },
+    "control/S4": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "control/S5": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "mmp_inhibitor/S1": {
+      "category": "segmentation_failure",
+      "core_drop_fraction": 0.4597939225878066,
+      "edge_clipped_frames": 5,
+      "extent_retained_at_drop": 1.1827792693454617,
+      "max_drop_frame": 1,
+      "reason": "abrupt 46% core drop at frame 1 (frame-0 segmentation/illumination artefact)",
+      "usable_for_twin": false
+    },
+    "mmp_inhibitor/S2": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "mmp_inhibitor/S3": {
+      "category": "segmentation_failure",
+      "core_drop_fraction": 0.4801151046273736,
+      "edge_clipped_frames": 5,
+      "extent_retained_at_drop": 1.1190993694957883,
+      "max_drop_frame": 1,
+      "reason": "abrupt 48% core drop at frame 1 (frame-0 segmentation/illumination artefact)",
+      "usable_for_twin": false
+    },
+    "mmp_inhibitor/S4": {
+      "category": "out_of_field_or_edge_clipping",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 5,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "extent reaches field-of-view margin in 5/5 frames",
+      "usable_for_twin": true
+    },
+    "mmp_inhibitor/S5": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "mmp_inhibitor/S6": {
+      "category": "out_of_field_or_edge_clipping",
+      "core_drop_fraction": 0.01357176642787924,
+      "edge_clipped_frames": 4,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": 1,
+      "reason": "extent reaches field-of-view margin in 4/5 frames",
+      "usable_for_twin": true
+    },
+    "mmp_inhibitor/S7": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 2,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "tgf_beta/S1": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 1,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "tgf_beta/S2": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "tgf_beta/S3": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "tgf_beta/S4": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    },
+    "tgf_beta/S5": {
+      "category": "valid",
+      "core_drop_fraction": 0.0,
+      "edge_clipped_frames": 0,
+      "extent_retained_at_drop": null,
+      "max_drop_frame": null,
+      "reason": "ok",
+      "usable_for_twin": true
+    }
+  },
+  "seed": 42,
+  "reference_seed": 0,
+  "engine": "mv3-online-1",
+  "revision": "25f66718a47533ffcbe581ed4264ded3e354724e",
+  "origins": {
+    "4": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "8": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "12": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "16": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "units": {
+    "radius": "px",
+    "extent": "px",
+    "occupied": "px\u00b2",
+    "dispersed": "px\u00b2",
+    "core": "px\u00b2",
+    "speed": "px/h",
+    "growth": "px\u00b2/h",
+    "integrity": "A/A\u2080",
+    "sector_0": "px",
+    "sector_1": "px",
+    "sector_2": "px",
+    "sector_3": "px",
+    "sector_4": "px",
+    "sector_5": "px",
+    "sector_6": "px",
+    "sector_7": "px",
+    "sector_8": "px",
+    "sector_9": "px",
+    "sector_10": "px",
+    "sector_11": "px"
+  },
+  "cache_hash": "b4c2e78fc4130f476165f8035bba42e2299006582254a9aefdb723705a6fc6a8",
+  "folds": {
+    "control/S1": {
+      "training": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "mmp_inhibitor/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "f309f0918a9acaedaf89bc38ad9903302c2db4a7a01e61e209d7179b20250240"
+    },
+    "control/S2": {
+      "training": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "mmp_inhibitor/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "f309f0918a9acaedaf89bc38ad9903302c2db4a7a01e61e209d7179b20250240"
+    },
+    "control/S3": {
+      "training": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "mmp_inhibitor/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "f309f0918a9acaedaf89bc38ad9903302c2db4a7a01e61e209d7179b20250240"
+    },
+    "control/S4": {
+      "training": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "mmp_inhibitor/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "f309f0918a9acaedaf89bc38ad9903302c2db4a7a01e61e209d7179b20250240"
+    },
+    "control/S5": {
+      "training": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "mmp_inhibitor/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "tgf_beta/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "f309f0918a9acaedaf89bc38ad9903302c2db4a7a01e61e209d7179b20250240"
+    },
+    "mmp_inhibitor/S2": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S3": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S3": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "7963dd552e953c3c28bb0401f823dd360bdf36240ed4268df79687270109b23d"
+    },
+    "mmp_inhibitor/S4": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S3": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S3": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "7963dd552e953c3c28bb0401f823dd360bdf36240ed4268df79687270109b23d"
+    },
+    "mmp_inhibitor/S5": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S3": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S3": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "7963dd552e953c3c28bb0401f823dd360bdf36240ed4268df79687270109b23d"
+    },
+    "mmp_inhibitor/S6": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S3": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S3": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "7963dd552e953c3c28bb0401f823dd360bdf36240ed4268df79687270109b23d"
+    },
+    "mmp_inhibitor/S7": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "tgf_beta/S1",
+        "tgf_beta/S2",
+        "tgf_beta/S3",
+        "tgf_beta/S4",
+        "tgf_beta/S5"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S2": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S3": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S4": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "control/S5": [
+          "tgf_beta/S1",
+          "tgf_beta/S2",
+          "tgf_beta/S3",
+          "tgf_beta/S4",
+          "tgf_beta/S5"
+        ],
+        "tgf_beta/S1": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S3": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "tgf_beta/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "7963dd552e953c3c28bb0401f823dd360bdf36240ed4268df79687270109b23d"
+    },
+    "tgf_beta/S1": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "mmp_inhibitor/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "369cfade00da1bb0a44972f5331d4b7354783bb659025a948f242c522e67c4f9"
+    },
+    "tgf_beta/S2": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "mmp_inhibitor/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "369cfade00da1bb0a44972f5331d4b7354783bb659025a948f242c522e67c4f9"
+    },
+    "tgf_beta/S3": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "mmp_inhibitor/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "369cfade00da1bb0a44972f5331d4b7354783bb659025a948f242c522e67c4f9"
+    },
+    "tgf_beta/S4": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "mmp_inhibitor/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "369cfade00da1bb0a44972f5331d4b7354783bb659025a948f242c522e67c4f9"
+    },
+    "tgf_beta/S5": {
+      "training": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "calibration": [
+        "control/S1",
+        "control/S2",
+        "control/S3",
+        "control/S4",
+        "control/S5",
+        "mmp_inhibitor/S2",
+        "mmp_inhibitor/S4",
+        "mmp_inhibitor/S5",
+        "mmp_inhibitor/S6",
+        "mmp_inhibitor/S7"
+      ],
+      "inner_training": {
+        "control/S1": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S2": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S3": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S4": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "control/S5": [
+          "mmp_inhibitor/S2",
+          "mmp_inhibitor/S4",
+          "mmp_inhibitor/S5",
+          "mmp_inhibitor/S6",
+          "mmp_inhibitor/S7"
+        ],
+        "mmp_inhibitor/S2": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S4": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S5": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S6": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ],
+        "mmp_inhibitor/S7": [
+          "control/S1",
+          "control/S2",
+          "control/S3",
+          "control/S4",
+          "control/S5"
+        ]
+      },
+      "settings": {
+        "window": 7,
+        "k": 3.0,
+        "margin": 10,
+        "offsets": [
+          -0.5,
+          0.0,
+          0.5
+        ],
+        "quantile": 0.9
+      },
+      "training_digest": "369cfade00da1bb0a44972f5331d4b7354783bb659025a948f242c522e67c4f9"
+    }
+  }
+}

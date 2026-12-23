@@ -1,0 +1,5 @@
+folder,field,matching_field,max_correlation,closest_reference,near_duplicate_frames,distinct,qc
+S1,06,True,0.999934456,tgf_beta/S4,10,False,overlap
+S2,04,True,0.999945018,tgf_beta/S2,10,False,overlap
+S3,03,True,0.999848396,tgf_beta/S1,10,False,overlap
+S4,02,False,0.866993319,tgf_beta/S2,0,True,valid

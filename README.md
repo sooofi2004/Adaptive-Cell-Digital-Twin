@@ -104,6 +104,27 @@ enters the forecast. See
 [reports/PHASE13_FINAL_REPORT.md](reports/PHASE13_FINAL_REPORT.md) and
 [reports/PHASE16_BIOLOGICAL_PHENOTYPES.md](reports/PHASE16_BIOLOGICAL_PHENOTYPES.md).
 
+**Online MV3 replay.** Track B now also supports chronological scoring of all due
+forecasts, empirical intervals and resumable checkpoints. On 15 held-out spheroids
+the adaptive profile averaged 0.214 R₀ versus 0.289 for deceleration. The paired
+interval includes zero and performance worsened in two arms. The existing default
+remains unchanged. [Run the replay](docs/MV3_ONLINE.md) or inspect the
+[results and limitations](reports/MV3_ONLINE.md).
+
+**MV3 similarity search and presentation.** Search the revealed image histories,
+compare five radius models and inspect the errors behind each decision.
+The selector scored 0.213 R₀ versus 0.212 for the anchored group profile.
+Its empirical 90% bands covered 80.2% of targets.
+[Try the Streamlit view or export the offline Persian demo](docs/MV3_ONLINE.md#similarity-search-and-model-selection)
+· [Read the held-out comparison](reports/MV3_SEARCH.md)
+· [Check validation and the additional short series](reports/MV3_VALIDATION.md).
+
+**Independent measurement check.** The MV3 texture mask transferred poorly
+to a separate FaDu bright-field study. [Compare the masks and radius errors](reports/EXTERNAL_MASKS.md)
+or [open the interactive results](docs/MV3_ONLINE.md#inspecting-the-independent-fadu-mask-evaluation).
+The FaDu study evaluates image measurement only. Independent MV3 time-series
+validation remains open.
+
 Robustness analyses of the twin, the discrepancy correction and the operator are in
 [reports/PHASE3_TWIN_ROBUSTNESS.md](reports/PHASE3_TWIN_ROBUSTNESS.md),
 [reports/PHASE4_DISCREPANCY_ROBUSTNESS.md](reports/PHASE4_DISCREPANCY_ROBUSTNESS.md) and
@@ -245,6 +266,7 @@ sequential assimilation.
 |---|---|---|
 | MDCK barrier assays | Zenodo 10.5281/zenodo.8377953, 10.5281/zenodo.10594283 | CC BY 4.0 |
 | MV3/A549 spheroids | 4TU 10.4121/3af75b5a-db30-419c-97ab-a5f632812a6c | CC BY 4.0 |
+| FaDu masks and images | [BioImage Archive S-BIAD1637](https://doi.org/10.6019/S-BIAD1637) | CC0 |
 | Interstitial-flow spheroids | 4TU 10.4121/971b58bd-3da6-42fc-bc6f-6b5cc978db31 | CC BY 4.0 |
 | Tumour–stroma spheroids | figshare 10.6084/m9.figshare.c.7357135 (metadata only) | not recorded; article CC BY 4.0 |
 | PREDICT-GBM | huggingface.co/datasets/LZimmer/PREDICT-GBM | MIT |
