@@ -1,5 +1,29 @@
 # Adaptive Cell Digital Twin
 
+## Start here · in-vitro growth forecasting
+
+**Can early images of a spheroid predict its future diameter, and how much
+does each update help?** The [growth dashboard](docs/GROWTH.md) replays
+60 FaDu and SAS wells from a single plate. It predicts equivalent diameter,
+relative projected area change and average radial expansion. It runs from
+compact measurements without the original image downloads.
+
+Using images through day 7, mean absolute percentage error in diameter was
+**3.28%** over days 10, 12, 14 and 17. The simple proportional model achieved
+3.31%. The comparison does not establish superiority. Reusing the wrong cell
+line increased error to 14.80%. Six incorrect day-zero outlines were corrected
+after the initial analysis. Both versions are reported.
+
+The separate regrowth experiment tests whether images through day 5 help
+rank later spheroid events in a different batch. Experimental conditions
+explain most of the apparent discrimination. Do not use either model for
+patient care or therapy selection.
+
+[Study and limitations](reports/GROWTH_STUDY.md) · [Run instructions](docs/GROWTH.md)
+· [Measurements](data/external/growth/README.md) · [Tables and figures](reports/experiments/growth)
+
+## Historical tracks
+
 A physics-informed digital twin for spatiotemporal cell-invasion and tumour-growth
 data. It forecasts future states, assimilates newly revealed observations without
 access to future frames, updates physical parameters with uncertainty, calibrates
@@ -21,7 +45,7 @@ are never shared across tracks.
 | Track | Data | Observation model | Physics | Headline result |
 |---|---|---|---|---|
 | A | MDCK barrier assays, 8 experiments × 77 frames (cells mm⁻²) | density field reduced to POD coefficients | Fisher–KPP, padded domain, no condition at the image edge | Best forecaster: Fisher–KPP + geometry-conditioned discrepancy correction, selected by nested validation (RMSE 310.1 vs 325.7 uncorrected, 8/8 folds improved, stable over 5 residual samples; persistence 513–768). Assimilation does not beat it: a nested search of twin settings turns parameter updates off in all 8 folds (335.2 ± 8.8). Experiment-level calibration covers 91–95 % of held-out pixels at a supported level of 0.875. |
-| B | MV3 spheroids in 2.4 mg/mL collagen, 26 hourly frames | effective / extent radius of the textured region (px) | front models: constant speed, decelerating, diffusive (r → 0 Fisher–KPP) | Constant speed rejected; diffusive spreading explains most of the deceleration; MMP inhibition halves fitted motility. |
+| B | MV3 spheroids in 2.4 mg/mL collagen, 26 hourly frames | effective / extent radius of the textured region (px) | front models: constant speed, decelerating, diffusive (r → 0 Fisher–KPP) | Constant speed rejected; diffusive spreading explains most of the deceleration; a condition difference in fitted effective motility is descriptive. |
 | B | Interstitial-flow lung spheroids, CAGA12-GFP reporter | background-corrected normalized reporter intensity | first-order reporter kinetics (flow is a simulated covariate) | Initial signalling rate 0.042 → 0.191 h⁻¹ from 0 to 30 mbar; several high-flow amplitudes reach the fit bound. |
 | C | PREDICT-GBM, 234 scorable patients | MRI labels; recurrence used only for scoring | 3-D heterogeneous Fisher–KPP, infiltration length fitted per patient | Ties the standard margin plan (coverage 0.792 vs 0.786, p = 0.36); U-Net and GliODIL plans are better. |
 

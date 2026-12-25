@@ -1,0 +1,9 @@
+# Lightweight growth experiment, dashboard and its tests. Tested with Python 3.12.
+# The historical tracks also need the dependencies in pyproject.toml.
+numpy==2.3.5
+pandas==2.2.3
+scipy==1.17.0
+matplotlib==3.10.8
+pillow==13.0.0
+streamlit==1.69.0
+pytest==9.2.0
