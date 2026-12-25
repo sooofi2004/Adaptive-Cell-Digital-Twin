@@ -137,7 +137,7 @@ These features describe the field and are not measurements of viable cells.
 |---|---:|---:|---:|
 | Line prevalence | 0.561 | 0.244 | 0.500 |
 | Protocol only | 0.992 | 0.045 | 0.500 |
-| Protocol + day 0 | 0.990 | 0.072 | 0.485 |
+| Protocol + day 0 | 0.989 | 0.072 | 0.485 |
 | Protocol + through day 3 | 0.985 | 0.085 | 0.565 |
 | Protocol + through day 5 | 0.985 | 0.056 | 0.567 |
 
