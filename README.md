@@ -73,6 +73,29 @@ pytest -q
 ruff check .
 ```
 
+## Local validation without downloading datasets
+
+The repository includes both code-level tests and workflows that depend on external
+scientific datasets. For a first check of the Python environment, install the
+development extras and run the test suite and linter:
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+ruff check .
+```
+
+Some integration and research workflows additionally require datasets described
+in [Data and licences](#data-and-licences). Downloading the datasets is a separate
+step; it is not required merely to inspect the code, configuration, or reports.
+For an interactive retrospective replay, install the `app` extra and launch
+the Streamlit entry point as shown below. This monitor does not constitute a live
+connection to laboratory equipment or a clinically validated system.
+
+The `main` branch documents its own implementation; experimental research
+branches and their pull requests can contain additional models, reports, and
+validation results that have not been merged into `main`.
+
 ## Reproducing the results
 
 Minimal Track A run (about 6 minutes on two CPU cores):
